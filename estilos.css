@@ -2792,3 +2792,18 @@ mark.privph{background:#FFF1B8;color:#5A4300;border-radius:4px;padding:0 3px}
 .jrs{max-width:980px!important;width:100%}
 .jrs-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px}
 .jrs-cab h3{margin:0;font-size:19px}.jrs-cab p{margin:2px 0 0;color:var(--muted);font-size:14px}.jrs-cab p b{color:var(--ink)}
+
+/* v256: encabezados que ordenan las tablas del resumen */
+.jr-th{font:inherit;font-weight:600;font-size:12.5px;color:var(--muted);background:none;border:0;padding:2px 0;margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.jr-th:hover,.jr-th:focus-visible{color:var(--ink);text-decoration:underline}
+.jr-t th.jr-num .jr-th{flex-direction:row-reverse}
+.jr-fl{display:inline-block;width:10px;font-size:10px;line-height:1;opacity:.35}
+.jr-fl::after{content:"↕"}
+th[aria-sort="ascending"] .jr-fl,th[aria-sort="descending"] .jr-fl{opacity:1;color:var(--ink)}
+th[aria-sort="ascending"] .jr-fl::after{content:"▲"}
+th[aria-sort="descending"] .jr-fl::after{content:"▼"}
+th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--ink)}
+.jrs-bus{margin:4px 0 8px}
+.jrs-q{width:100%;max-width:420px;font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.jrs-q:focus{outline:none;border-color:var(--act)}
+.jrs-nada{margin:8px 2px;color:var(--muted);font-size:14px}
