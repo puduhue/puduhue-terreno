@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 252 | 2026-12-01 | [52377be](https://github.com/puduhue/puduhue-terreno/tree/52377be) | Rendiciones: el kilometraje en vehículo propio se registra con la ubicación del teléfono («Iniciar viaje» al salir y «Terminar viaje» al llegar, con horas; ya no se marca a mano). Contabilidad puede agregar a mano un viaje no registrado, con motivo. |
 | 251 | 2026-11-27 | [6940205](https://github.com/puduhue/puduhue-terreno/tree/6940205) | Ranking del check list en PDF: en «Detalle por visita» ya no aparece «N visitas · X %» junto al nombre de cada predio (el puntaje a la fecha sigue en su columna). |
 | 250 | 2026-11-27 | [7956ce9](https://github.com/puduhue/puduhue-terreno/tree/7956ce9) | Check list de visitas: Tradicional ya no muestra la sección Casa de huéspedes (no tiene; tampoco cuenta en sus visitas ya hechas ni en el ranking). |
 | 249 | 2026-11-27 | [c2f05aa](https://github.com/puduhue/puduhue-terreno/tree/c2f05aa) | Rendiciones: quien revisa (jefatura o Contabilidad) puede marcar «No es duplicado» en un posible duplicado (antes solo podía quitarlo); queda anotado con su nombre. Servidor v238. |
