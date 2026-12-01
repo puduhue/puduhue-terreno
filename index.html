@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-t9lm2SP1Ej+/MMdAE9wYsbOL0qxJBvlj2mGUZk7nr2Y=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Fw8l91KzfCutsgkjmMXlp2IotDc+01mF8293E4kWuuQ=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=252">
+<link rel="stylesheet" href="estilos.css?v=253">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="252";
+const APP_VER="253";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -830,7 +830,7 @@ function saveActa(a,deb){
 }
 function touch(){if(!cur)return;cur.actualizado=new Date().toISOString();if(ME)cur.modificadoPor=yo();saveActa(cur,true)}
 async function flush(){const ps=[];let hubo=false;for(const id of Object.keys(LT)){clearTimeout(LT[id]);delete LT[id];hubo=true;const o=ACTAS[id]||VIS[id]||CONT[id]||REND[id];if(o)ps.push(localPut(o))}await Promise.all(ps);if(hubo||pend())schedSync(600);status()}
-function schedSync(ms){if(syncing){again=true;return}clearTimeout(syncT);syncT=setTimeout(sync,ms)}
+function schedSync(ms){fotosPronto();if(syncing){again=true;return}clearTimeout(syncT);syncT=setTimeout(sync,ms)}
 /* v106 (M-03): errores que afectan a toda la cola (sin red, sesión, permiso, OneDrive saturado) la detienen y se reintenta
    después; cualquier otro es de un registro o una foto: se salta, se cuenta y se sigue con los demás (queda pendiente). */
 const errDeCola=e=>navigator.onLine===false||!!e&&(["network","timeout","wake","auth","forbidden"].includes(e.code)||e.code==="graph"&&(e.status===429||e.status>=500));
@@ -859,6 +859,28 @@ async function fotoSubida(ref,meta,u){
 /* v131 (C-02): el registro abierto sin cambios pendientes pasa a la versión nueva de OneDrive */
 function abiertoAlDia(vistas){if(loaded&&vistas.includes(view)){renderFondo();toast("Se actualizó con cambios hechos en otro teléfono.")}}
 const sinPendiente=o=>!!o&&!LOCAL[o.id]&&!LT[o.id];
+/* v253: las fotos empiezan a subir apenas se guardan (Benja, 01-12-2026). Antes esperaban a que se dejara de tocar la pantalla
+   (cada cambio volvía a postergar schedSync) y a que terminara la bajada. fotosYa sube la cola QF de a 3, aparte de sync(); solo
+   el cambio de la referencia en el registro espera a que termine la bajada; sync() espera a que fotosYa termine. */
+let FOTOS_ACT=false,FOTOS_T=null;const FOTOS_EN={};
+async function subirFotoCola(ref){ /* "ok", "parar" (error de toda la cola) o "" (esta foto no: queda pendiente) */
+  const meta=QF[ref];if(!meta||SIN_ACCESO[meta.col||"actas"])return"";let rec=null;try{rec=await IDB.get("fotos",ref)}catch(e){}
+  const blob=await recBlob(rec);
+  if(!blob){LOST[ref]=true;delete QF[ref];refrescarFotoItem(meta);return""}
+  if(!objetoDeFoto(meta)){delete QF[ref];try{await IDB.del("fotos",ref)}catch(e){}return""}
+  let u;try{u=await TO(AS.upload(blob,Object.assign({ref},meta)),120000)}catch(e){if(e&&e.code==="gone"){delete QF[ref];return""}return errSubida(e,meta.col||"actas")?"parar":""}
+  noWrite=false;while(pulling)await new Promise(r=>setTimeout(r,200));await fotoSubida(ref,meta,u);
+  delete QF[ref];try{await IDB.del("fotos",ref)}catch(e){}
+  if(SYNC_INFO.subida)SYNC_INFO.subida.hechas++;status();return"ok"}
+function fotosPronto(){if(!AS||FOTOS_ACT||FOTOS_T||syncing||noWrite||navigator.onLine===false)return;if(!Object.keys(QF).some(r=>!FOTOS_EN[r]))return;
+  FOTOS_T=setTimeout(()=>{FOTOS_T=null;fotosYa().catch(e=>console.warn("fotos",e))},300)}
+async function fotosYa(){if(!AS||FOTOS_ACT||syncing||noWrite||navigator.onLine===false)return;FOTOS_ACT=true;let subio=false;const vistas=new Set();
+  try{let parar=false,refs;
+    while(!parar&&(refs=Object.keys(QF).filter(r=>!vistas.has(r)&&!FOTOS_EN[r])).length){refs.forEach(r=>vistas.add(r));
+      const propio=!SYNC_INFO.subida;if(propio)SYNC_INFO.subida={total:refs.length,hechas:0};status();
+      const trab=async()=>{while(!parar&&refs.length){const r=refs.shift();FOTOS_EN[r]=1;try{const x=await subirFotoCola(r);if(x==="ok")subio=true;else if(x==="parar")parar=true}finally{delete FOTOS_EN[r]}}};
+      await Promise.all([trab(),trab(),trab()]);if(propio)SYNC_INFO.subida=null}}
+  finally{FOTOS_ACT=false;status();if(subio)schedSync(800)}}
 async function sync(){
   if(syncing||(!DB&&!AS))return;
   if(AS)contarSueltas();
@@ -866,19 +888,12 @@ async function sync(){
   while(pulling)await new Promise(r=>setTimeout(r,200)); /* v106 (M-02): si se está bajando, la subida espera */
   if(syncing)return;
   syncing=true;status();
+  while(FOTOS_ACT)await new Promise(r=>setTimeout(r,200)); /* v253: las fotos que ya se están subiendo terminan primero */
   try{
     if(AS){
       /* v120: de a 3 fotos a la vez (antes de a una); un error de toda la cola (sin red, sesión, permiso) detiene a los 3 */
       const refs=Object.keys(QF);let parar=false;SYNC_INFO.subida={total:refs.length+NSUELTAS,hechas:0};status();
-      const una=async ref=>{
-        const meta=QF[ref];if(!meta||SIN_ACCESO[meta.col||"actas"])return;let rec=null;try{rec=await IDB.get("fotos",ref)}catch(e){}
-        const blob=await recBlob(rec);
-        if(!blob){LOST[ref]=true;delete QF[ref];refrescarFotoItem(meta);return}
-        if(!objetoDeFoto(meta)){delete QF[ref];try{await IDB.del("fotos",ref)}catch(e){}return}
-        let u;try{u=await TO(AS.upload(blob,Object.assign({ref},meta)),120000)}catch(e){if(e&&e.code==="gone"){delete QF[ref];return}if(errSubida(e,meta.col||"actas"))parar=true;return}
-        noWrite=false;await fotoSubida(ref,meta,u);
-        delete QF[ref];try{await IDB.del("fotos",ref)}catch(e){}
-        SYNC_INFO.subida.hechas++;status()};
+      const una=async ref=>{if(await subirFotoCola(ref)==="parar")parar=true}; /* v253: la misma subida que fotosYa */
       const trabajador=async()=>{while(!parar&&refs.length)await una(refs.shift())};
       await Promise.all([trabajador(),trabajador(),trabajador()]);
       if(!parar){
@@ -3985,10 +4000,10 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=252"></script>
-<script src="modulos/bodega.js?v=252"></script>
-<script src="modulos/rendiciones.js?v=252"></script>
-<script src="modulos/actas-entrega.js?v=252"></script>
+<script src="modulos/checklist.js?v=253"></script>
+<script src="modulos/bodega.js?v=253"></script>
+<script src="modulos/rendiciones.js?v=253"></script>
+<script src="modulos/actas-entrega.js?v=253"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA"].every(k=>window[k]===true); /* v103: todos los módulos */
