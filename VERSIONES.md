@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 254 | 2026-12-01 | [b70f7d9](https://github.com/puduhue/puduhue-terreno/tree/b70f7d9) | «Resumen» para jefaturas en el computador (menú de la izquierda): rendiciones por aprobar, gasto del mes por centro de costo y por persona, y check list de visitas con puntaje y hallazgos abiertos. Servidor v240: baja de a 15 registros (un navegador nuevo no terminaba de sincronizar). |
 | 253 | 2026-12-01 | [aaeaa48](https://github.com/puduhue/puduhue-terreno/tree/aaeaa48) | Las fotos empiezan a subir apenas se guardan, aunque se siga usando la app. Actas de entrega: «Quitar» un participante o un activo se puede deshacer (antes pedía confirmar). |
 | 252 | 2026-12-01 | [52377be](https://github.com/puduhue/puduhue-terreno/tree/52377be) | Rendiciones: el kilometraje en vehículo propio se registra con la ubicación del teléfono («Iniciar viaje» al salir y «Terminar viaje» al llegar, con horas; ya no se marca a mano). Contabilidad puede agregar a mano un viaje no registrado, con motivo. |
 | 251 | 2026-11-27 | [6940205](https://github.com/puduhue/puduhue-terreno/tree/6940205) | Ranking del check list en PDF: en «Detalle por visita» ya no aparece «N visitas · X %» junto al nombre de cada predio (el puntaje a la fecha sigue en su columna). |
