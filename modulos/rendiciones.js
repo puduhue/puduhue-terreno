@@ -2823,6 +2823,7 @@ async function rdClick(A,b){
     /* v111: la rendición nueva se guarda al agregar el primer documento (rdAgregarDoc); si se sale antes, no queda nada */
     let r=rdAbiertaDe(p,c);if(!r){const n=rdSiguienteN(p,c);r=nuevaRend(p,c);if(n>1)r.n=n;if(n>1)toast(`Rendición N°${n} de ${periodoTxt(p).toLowerCase()} creada.`)}rdv=r;go("rdv");return true}
   if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
+  if(A==="rdAbrirDoc"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};const d=rdv.docs[b.dataset.k];RD_ELIGE=null;rdd=d||null;go(d?"rdd":"rdv");return true} /* v257: desde el resumen, directo al documento */
   if(A==="rdDoc"){const d=rdv&&rdv.docs[b.dataset.k];if(!d)return true;RD_ELIGE=null;rdd=d;go("rdd");return true}
   if(A==="rdIrDoc"){await rdIrDoc(b.dataset.k);return true}
   if(A==="rdVolver"){await flush();RD_ELIGE=null;rdd=null;RD_COLA=null;go("rdv");return true}
@@ -3498,7 +3499,7 @@ function jrDetalle(k){const per=JR_PER,L=jrDocs(per),[t,...v]=String(k).split(":
     ${D.length>1?`<div class="jrs-bus"><input type="search" class="jrs-q" placeholder="Buscar: persona, emisor, N°, tipo de gasto…" aria-label="Buscar en estos documentos" autocomplete="off" enterkeyhint="search"></div><p class="jrs-nada" hidden>Ningún documento coincide con la búsqueda.</p>`:""}
     <div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Fecha")}${JR_TH(col3)}${JR_TH("Documento")}${JR_TH(t==="g"?"Centro de costo":"Tipo de gasto")}${JR_TH("Total","n","jr-num")}<th></th></tr></thead><tbody>${D.map(x=>`<tr data-val="${x.v}">
       <td class="jr-nw" data-v="${esc(x.d.fecha||"")}">${esc(x.d.fecha?fmtD(x.d.fecha):"")}</td><td>${esc(t==="p"?(x.c?centroNombre(x.c):"Sin centro"):x.p)}</td><td><b>${esc(x.d.emisor||"Sin emisor")}</b><span class="jr-sub">${esc(x.d.tipo==="km"?"Kilometraje":x.d.tipo||"")}${x.d.folio?" N° "+esc(x.d.folio):""}</span></td>
-      <td>${esc(t==="g"?(x.c?centroNombre(x.c):"Sin centro"):x.g.n)}</td><td class="jr-num">${fmtP(x.v)}</td><td class="jr-acc"><button class="btn jr-btn" data-a="rdAbrir" data-id="${esc(x.r.id)}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div>`;
+      <td>${esc(t==="g"?(x.c?centroNombre(x.c):"Sin centro"):x.g.n)}</td><td class="jr-num">${fmtP(x.v)}</td><td class="jr-acc"><button class="btn jr-btn" data-a="rdAbrirDoc" data-id="${esc(x.r.id)}" data-k="${esc(x.d.k)}" title="Abrir este documento">Abrir</button></td></tr>`).join("")}</tbody></table></div></div>`;
   document.body.appendChild(m);document.body.style.overflow="hidden";
   const cerrar=()=>{m.remove();document.body.style.overflow=""};
   const q=m.querySelector(".jrs-q");if(q){const res=m.querySelector(".jrs-res"),nada=m.querySelector(".jrs-nada"),filas=[...m.querySelectorAll("tbody tr")];
@@ -3585,4 +3586,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="256"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="257"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
