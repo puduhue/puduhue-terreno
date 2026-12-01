@@ -2803,3 +2803,7 @@ th[aria-sort="ascending"] .jr-fl,th[aria-sort="descending"] .jr-fl{opacity:1;col
 th[aria-sort="ascending"] .jr-fl::after{content:"▲"}
 th[aria-sort="descending"] .jr-fl::after{content:"▼"}
 th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--ink)}
+.jrs-bus{margin:4px 0 8px}
+.jrs-q{width:100%;max-width:420px;font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.jrs-q:focus{outline:none;border-color:var(--act)}
+.jrs-nada{margin:8px 2px;color:var(--muted);font-size:14px}
