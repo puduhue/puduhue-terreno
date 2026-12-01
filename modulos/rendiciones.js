@@ -3452,6 +3452,65 @@ async function rdPdf(r,subir){
   await guardarPDF(doc,name,"Resumen listo.");
 }
 
+/* ---------- v254: «Resumen» para jefaturas en el computador (Benja, 01-12-2026) ----------
+   Rendiciones por aprobar, gasto del mes por centro de costo y por persona del equipo, y el check list de visitas con su puntaje y
+   hallazgos abiertos. Lo ven las jefaturas (Aprobadores con rol «jef») y el administrador; el botón está en el menú de la izquierda. */
+const JR_ICO=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>`;
+let JR_PER="";
+const jefResPuede=()=>!!(ME&&(esAdmin()||aprobadores().some(a=>a.rol==="jef"&&a.correo===meCorreo())));
+const JR_EST=["enviada","revcont","aprobada","contabilizada"];
+function jrEquipo(){return Object.values(REND).filter(r=>r&&!r.anulada&&!esPropia(r)&&(soyJefeDe(r)||esAdmin()))}
+const jrDias=f=>{if(!f)return null;const d=Math.floor((Date.now()-new Date(String(f).slice(0,10)+"T12:00:00").getTime())/864e5);return d<0?0:d};
+const jrMes=p=>{const [y,m]=String(p).split("-");const t=(FD_MESL[(+m||1)-1]||"");return t.charAt(0).toUpperCase()+t.slice(1)+(y&&y!==today().slice(0,4)?" "+y:"")};
+function jrMeses(){const d=new Date(),L=[];for(let i=0;i<3;i++){const x=new Date(d.getFullYear(),d.getMonth()-i,1);L.push(`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`)}return L}
+function renderJefR(){
+  if(!jefResPuede())return `<main class="wrap"><p class="note">Este resumen es para las jefaturas.</p></main>`;
+  const meses=jrMeses();if(!JR_PER||!meses.includes(JR_PER))JR_PER=meses[0];const per=JR_PER;
+  const E=jrEquipo(),porAp=E.filter(r=>puedeJefatura(r)).sort((a,b)=>String(a.enviada||"").localeCompare(String(b.enviada||"")));
+  const delMes=E.filter(r=>r.periodo===per&&JR_EST.includes(r.estado));
+  const tot=delMes.reduce((s,r)=>s+totalRend(r),0),totAp=porAp.reduce((s,r)=>s+totalRend(r),0);
+  const cen={};delMes.forEach(r=>docsDe(r).forEach(d=>{const c=centroDoc(r,d)||"";cen[c]=(cen[c]||0)+valDoc(d)}));
+  const CE=Object.entries(cen).filter(([,v])=>Math.abs(v)>0.5).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...CE.map(x=>x[1]));
+  const pers={};delMes.forEach(r=>{const n=(r.persona&&r.persona.nombre)||"Sin nombre";const o=pers[n]||(pers[n]={n,t:0,docs:0,R:[]});o.t+=totalRend(r);o.docs+=docsDe(r).length;o.R.push(r)});
+  const PE=Object.values(pers).sort((a,b)=>b.t-a.t);
+  let RK=null;try{RK=rkDatos("visitas","todo")}catch(e){console.warn("resumen, ranking",e)}
+  const hall=p=>{try{return abiertos(p,"visitas").length}catch(e){return 0}};
+  const CL=RK?RK.con.map(x=>({x,h:hall(x.u),ult:x.vis.length?x.vis[x.vis.length-1].fecha:""})):[];
+  const nh=CL.reduce((s,y)=>s+y.h,0);
+  const viejo=porAp.length?jrDias(porAp[0].enviada):null;
+  const tile=(et,val,sub,cls)=>`<div class="jr-k${cls?" "+cls:""}"><span class="jr-ke">${et}</span><b class="jr-kv">${val}</b><span class="jr-ks">${sub}</span></div>`;
+  const chips=meses.map(m=>`<button type="button" class="jr-per${m===per?" on":""}" data-a="jefrPer" data-p="${esc(m)}" aria-pressed="${m===per}">${esc(jrMes(m))}</button>`).join("");
+  const filaAp=r=>{const d=jrDias(r.enviada);return `<tr><td><b>${esc((r.persona&&r.persona.nombre)||"Sin nombre")}</b><span class="jr-sub">${esc(rdTituloCorto(r))} · ${docsDe(r).length} ${docsDe(r).length===1?"documento":"documentos"}</span></td>
+    <td class="jr-num">${fmtP(totalRend(r))}</td><td><span class="jr-dias${d>=5?" urg":""}">${d===null?"":d===0?"Hoy":d===1?"Hace 1 día":`Hace ${d} días`}</span></td>
+    <td class="jr-acc"><button class="btn pri jr-btn" data-a="rdAbrir" data-id="${esc(r.id)}">Revisar</button></td></tr>`};
+  const ap=porAp.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Persona</th><th class="jr-num">Total</th><th>Enviada</th><th></th></tr></thead><tbody>${porAp.map(filaAp).join("")}</tbody></table></div>`
+    :`<p class="jr-vacio">${EST_ICO.ok}<span>No tienes rendiciones por aprobar.</span></p>`;
+  const barras=CE.length?`<div class="jr-bars" role="list">${CE.map(([c,v])=>{const n=c?centroNombre(c):"Sin centro de costo",pc=Math.round(v/tot*100);
+      return `<div class="jr-bar" role="listitem" title="${esc(n)}: ${fmtP(v)} (${pc} % del mes)"><span class="jr-bn">${esc(n)}</span><span class="jr-bt"><i style="width:${Math.max(1.5,v/max*100).toFixed(1)}%"></i></span><span class="jr-bv">${fmtP(v)}</span></div>`}).join("")}</div>`
+    :`<p class="jr-vacio">Sin gastos de tu equipo en ${esc(jrMes(per).toLowerCase())}.</p>`;
+  const estTxt=R=>{const c={};R.forEach(r=>{const t=RD_ESTADO[r.estado]||r.estado;c[t]=(c[t]||0)+1});return Object.entries(c).map(([t,n])=>n>1?`${n} ${t.toLowerCase()}`:t).join(" · ")};
+  const pe=PE.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Persona</th><th class="jr-num">Documentos</th><th class="jr-num">Total</th><th>Estado</th></tr></thead><tbody>${PE.map(o=>`<tr><td><b>${esc(o.n)}</b></td><td class="jr-num">${o.docs}</td><td class="jr-num">${fmtP(o.t)}</td><td class="jr-est">${esc(estTxt(o.R))}</td></tr>`).join("")}</tbody></table></div>`
+    :`<p class="jr-vacio">Nadie de tu equipo ha enviado rendiciones de ${esc(jrMes(per).toLowerCase())}.</p>`;
+  const cl=CL.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Predio</th><th class="jr-num">Puntaje</th><th class="jr-num">Visitas</th><th>Última visita</th><th class="jr-num">Hallazgos abiertos</th></tr></thead><tbody>${CL.map(({x,h,ult})=>`<tr><td><b>${x.pos}. ${esc(x.u)}</b></td>
+      <td class="jr-num"><span class="rkv ${semColor(Math.round(x.acc))} jr-pt">${rkNum(x.acc)} %</span></td><td class="jr-num">${x.vis.length}</td><td>${ult?esc(fmtD(ult)):""}</td><td class="jr-num">${h?`<b class="jr-h">${h}</b>`:"0"}</td></tr>`).join("")}</tbody></table></div>
+      ${RK.sin&&RK.sin.length?`<p class="jr-nota">Sin visitas cerradas: ${esc(RK.sin.join(", "))}.</p>`:""}`
+    :`<p class="jr-vacio">Todavía no hay visitas cerradas.</p>`;
+  return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Resumen</div>${estadoChip()}</div></div></div>
+  <main class="wrap jr">
+    <div class="jr-cab"><div><h1>Resumen de tu equipo</h1><p class="jr-cs">${esAdmin()?"Como administrador ves las rendiciones de todas las personas.":"Rendiciones de las personas que apruebas y check list de los predios."}</p></div><div class="jr-pers" role="group" aria-label="Mes">${chips}</div></div>
+    <div class="jr-kpi">
+      ${tile("Por aprobar",String(porAp.length),porAp.length?`${fmtP(totAp)}${viejo?` · la más antigua hace ${viejo} ${viejo===1?"día":"días"}`:""}`:"Estás al día",porAp.length?"urg":"")}
+      ${tile(`Gasto de ${esc(jrMes(per).toLowerCase())}`,fmtP(tot),`${PE.length} ${PE.length===1?"persona":"personas"} · ${delMes.length} ${delMes.length===1?"rendición":"rendiciones"}`)}
+      ${tile("Check list de visitas",RK&&RK.gen!==null&&RK.gen!==undefined?rkNum(RK.gen)+" %":"Sin datos",RK?`${RK.con.length} predios · meta 90 %`:"")}
+      ${tile("Hallazgos abiertos",String(nh),nh?"en las visitas a predios":"Sin hallazgos abiertos",nh?"warn":"")}
+    </div>
+    <div class="jr-grid">
+      <section class="jr-c jr-ap"><h2>Rendiciones por aprobar${porAp.length?`<span class="cnt">${porAp.length}</span>`:""}</h2>${ap}</section>
+      <div class="jr-col"><section class="jr-c"><h2>Gasto de ${esc(jrMes(per).toLowerCase())} por centro de costo</h2>${barras}</section>
+      <section class="jr-c"><h2>Check list de visitas<button class="lnk jr-lnk" data-a="clRk" data-t="visitas">Ver ranking</button></h2>${cl}</section></div>
+      <div class="jr-col"><section class="jr-c"><h2>Por persona</h2>${pe}</section></div>
+    </div>
+  </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="253"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="254"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
