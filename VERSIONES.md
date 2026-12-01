@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 255 | 2026-12-01 | [52d0bee](https://github.com/puduhue/puduhue-terreno/tree/52d0bee) | «Resumen» para jefaturas con más detalle: las rendiciones propias también cuentan; al tocar un centro de costo, un tipo de gasto o una persona se ven sus documentos; gasto por tipo y de los últimos 6 meses; tiempos de aprobación y devueltas; hallazgos vencidos y predios sin visita; actas y capacitaciones del mes. |
 | 254 | 2026-12-01 | [b70f7d9](https://github.com/puduhue/puduhue-terreno/tree/b70f7d9) | «Resumen» para jefaturas en el computador (menú de la izquierda): rendiciones por aprobar, gasto del mes por centro de costo y por persona, y check list de visitas con puntaje y hallazgos abiertos. Servidor v240: baja de a 15 registros (un navegador nuevo no terminaba de sincronizar). |
 | 253 | 2026-12-01 | [aaeaa48](https://github.com/puduhue/puduhue-terreno/tree/aaeaa48) | Las fotos empiezan a subir apenas se guardan, aunque se siga usando la app. Actas de entrega: «Quitar» un participante o un activo se puede deshacer (antes pedía confirmar). |
 | 252 | 2026-12-01 | [52377be](https://github.com/puduhue/puduhue-terreno/tree/52377be) | Rendiciones: el kilometraje en vehículo propio se registra con la ubicación del teléfono («Iniciar viaje» al salir y «Terminar viaje» al llegar, con horas; ya no se marca a mano). Contabilidad puede agregar a mano un viaje no registrado, con motivo. |
