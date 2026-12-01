@@ -50,7 +50,9 @@ export const MODS = {
 const MOD_DE_COL = Object.fromEntries(Object.entries(MODS).filter(([, m]) => m.col).map(([k, m]) => [m.col, k]));
 export const odModsActivo = env => odRendActivo(env) && String(env.OD_MODS || "").toLowerCase() !== "no";
 export const odModsLeeActivo = env => odModsActivo(env) && String(env.OD_MODS_LEE || "").toLowerCase() !== "no"; /* v215 */
-export const MAX_DATOS = 30; /* registros por pedido (los subpedidos de un Worker tienen límite) */
+export const MAX_DATOS = 15; /* registros por pedido. v240: antes 30; los subpedidos de un Worker tienen límite (50) y Graph responde
+   cada /content con una redirección, que también cuenta: 30 contenidos eran ~60 subpedidos y el pedido se cortaba («No se pudo
+   conectar con OneDrive») en un navegador que bajaba todo desde cero (Benja, Opera GX, 01-12-2026). */
 const ID_OK = /^[A-Za-z0-9_-]{4,80}$/;
 const RUTA_OK = s => typeof s === "string" && s.length > 0 && s.length <= 100 && !/[\\/:*?"<>|#%]/.test(s) && s.trim() === s && s !== "." && s !== "..";
 

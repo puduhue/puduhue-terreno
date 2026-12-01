@@ -51,6 +51,7 @@ async function enParalelo(L, n, fn) { let i = 0; await Promise.all(Array.from({ 
 /* v197: compara OneDrive con el registro de cambios (por si alguien cambió algo directo en OneDrive: Contabilidad o el
    administrador, o un teléfono con una versión anterior) y le da un número nuevo a lo que cambió. Como máximo cada 2 minutos. */
 export const CADA_CONCILIAR = 120000;
+export const MAX_CONCILIAR = 15;
 export async function conciliar(env, avisos, forzar = false, ahora = Date.now()) {
   const est = await avisos.rlEstado(); if (!forzar && ahora - est.lista < CADA_CONCILIAR) return { saltado: true };
   const c = odConfig(env), d = encodeURIComponent(c.drive), datos = await carpetaDatos(env);
@@ -61,7 +62,8 @@ export async function conciliar(env, avisos, forzar = false, ahora = Date.now())
     url = j["@odata.nextLink"] || null;
   }
   const metas = await avisos.rlMetas(), cambios = {};
-  const leer = Object.keys(vistos).filter(id => !metas[id] || metas[id].borrado || metas[id].e !== vistos[id].eTag);
+  /* v240: como máximo MAX_CONCILIAR por vez (cada /content es una redirección que cuenta como otro subpedido); el resto, la vez siguiente */
+  const leer = Object.keys(vistos).filter(id => !metas[id] || metas[id].borrado || metas[id].e !== vistos[id].eTag).slice(0, MAX_CONCILIAR);
   await enParalelo(leer, 6, async id => {
     const r = await graphApp(env, `/drives/${d}/items/${vistos[id].id}/content`); if (!r.ok) return;
     let x = null; try { x = await r.json(); } catch (e) { return; }
