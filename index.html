@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-LX5RZHkx0N4neBvOaHbGMjm8y0ug+twgu5oyJ/qMJoo=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-t9lm2SP1Ej+/MMdAE9wYsbOL0qxJBvlj2mGUZk7nr2Y=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=251">
+<link rel="stylesheet" href="estilos.css?v=252">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="251";
+const APP_VER="252";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -3674,6 +3674,7 @@ function estadoSync(){
 const phItem=(ico,tit,sub,attrs,tono)=>`<button class="lx-cont ph${tono?" ph-"+tono:""}" ${attrs}><span class="ph-ico" aria-hidden="true">${ico}</span><span class="lx-ctx"><span class="lx-ct">${tit}</span>${sub?`<span class="lx-cw">${sub}</span>`:""}</span>${ICO.arrow}</button>`;
 function paraHoyItems(){
   const L=[];
+  try{if(typeof kmParaHoy==="function")kmParaHoy().forEach(x=>L.push(x))}catch(e){console.warn("viaje",e)} /* v252: el viaje en curso, primero */
   /* v120: fotos sin subir: una app web no puede subirlas con la app cerrada (en iPhone no existe esa opción) */
   try{const nf=fotosPend();if(nf&&DB)L.push(phItem(ICO.cloud,`${fotosTxt(nf)} sin subir`,navigator.onLine===false?"Sin señal. Al tener señal, ábrela y déjala abierta.":"Subiendo: deja la app abierta un momento.",`data-a="estadoSync"`,"urg"))}catch(e){}
   try{
@@ -3984,10 +3985,10 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=251"></script>
-<script src="modulos/bodega.js?v=251"></script>
-<script src="modulos/rendiciones.js?v=251"></script>
-<script src="modulos/actas-entrega.js?v=251"></script>
+<script src="modulos/checklist.js?v=252"></script>
+<script src="modulos/bodega.js?v=252"></script>
+<script src="modulos/rendiciones.js?v=252"></script>
+<script src="modulos/actas-entrega.js?v=252"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA"].every(k=>window[k]===true); /* v103: todos los módulos */
