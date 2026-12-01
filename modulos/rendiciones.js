@@ -3453,64 +3453,122 @@ async function rdPdf(r,subir){
 }
 
 /* ---------- v254: «Resumen» para jefaturas en el computador (Benja, 01-12-2026) ----------
-   Rendiciones por aprobar, gasto del mes por centro de costo y por persona del equipo, y el check list de visitas con su puntaje y
-   hallazgos abiertos. Lo ven las jefaturas (Aprobadores con rol «jef») y el administrador; el botón está en el menú de la izquierda. */
+   v255: más detalle (Benja): también las rendiciones propias, detalle al tocar un centro, un tipo de gasto o una persona, tendencia de
+   6 meses, tiempos de aprobación, hallazgos vencidos, predios sin visita y actas del mes. Lo ven las jefaturas (Aprobadores con rol
+   «jef») y el administrador; el botón está en el menú de la izquierda. */
 const JR_ICO=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>`;
 let JR_PER="";
 const jefResPuede=()=>!!(ME&&(esAdmin()||aprobadores().some(a=>a.rol==="jef"&&a.correo===meCorreo())));
 const JR_EST=["enviada","revcont","aprobada","contabilizada"];
-function jrEquipo(){return Object.values(REND).filter(r=>r&&!r.anulada&&!esPropia(r)&&(soyJefeDe(r)||esAdmin()))}
+function jrEquipo(){return Object.values(REND).filter(r=>r&&!r.anulada&&(soyJefeDe(r)||esAdmin()||esPropia(r)))} /* v255: también las propias */
 const jrDias=f=>{if(!f)return null;const d=Math.floor((Date.now()-new Date(String(f).slice(0,10)+"T12:00:00").getTime())/864e5);return d<0?0:d};
 const jrMes=p=>{const [y,m]=String(p).split("-");const t=(FD_MESL[(+m||1)-1]||"");return t.charAt(0).toUpperCase()+t.slice(1)+(y&&y!==today().slice(0,4)?" "+y:"")};
+const jrMesAnt=(p,i)=>{const [y,m]=String(p).split("-").map(Number);const x=new Date(y,m-1-i,1);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`};
 function jrMeses(){const d=new Date(),L=[];for(let i=0;i<3;i++){const x=new Date(d.getFullYear(),d.getMonth()-i,1);L.push(`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`)}return L}
+const jrNom=r=>((r.persona&&r.persona.nombre)||"Sin nombre")+(esPropia(r)?" (tú)":"");
+const jrN1=n=>(Math.round(n*10)/10).toLocaleString("es-CL",{maximumFractionDigits:1});
+const jrGasto=d=>{const g=gastoDe(d);return g?{id:g.id,n:g.n}:{id:"",n:"Sin tipo de gasto"}};
+/* los documentos del mes del equipo, con su rendición, centro y tipo de gasto */
+function jrDocs(per){const L=[];jrEquipo().filter(r=>r.periodo===per&&JR_EST.includes(r.estado)).forEach(r=>docsDe(r).forEach(d=>L.push({r,d,c:centroDoc(r,d)||"",g:jrGasto(d),v:valDoc(d),p:jrNom(r)})));return L}
+function jrBarras(grupos,tot,clave){const max=Math.max(1,...grupos.map(x=>x.v));
+  return `<div class="jr-bars" role="list">${grupos.map(x=>{const pc=tot?Math.round(x.v/tot*100):0;
+    return `<button type="button" class="jr-bar" role="listitem" data-a="jefrDet" data-k="${esc(clave+":"+x.k)}" title="${esc(x.n)}: ${fmtP(x.v)} (${pc} % del mes). Toca para ver los documentos."><span class="jr-bn">${esc(x.n)}</span><span class="jr-bt"><i style="width:${Math.max(1.5,x.v/max*100).toFixed(1)}%"></i></span><span class="jr-bv">${fmtP(x.v)}</span></button>`}).join("")}</div>`}
+const jrAgrupar=(L,kf,nf)=>{const m={};L.forEach(x=>{const k=kf(x);const o=m[k]||(m[k]={k,n:nf(x),v:0,docs:0});o.v+=x.v;o.docs++});return Object.values(m).filter(o=>Math.abs(o.v)>0.5).sort((a,b)=>b.v-a.v)};
+/* tiempos de cada paso, por el historial de la rendición (días con decimal) */
+function jrTiempos(E){const t=(r,re)=>{const h=(r.hist||[]).find(x=>re.test(String(x.a||"")));return h&&h.fecha?new Date(h.fecha).getTime():null};
+  const P={jef:[],cont:[],contab:[]},desde=jrMesAnt(jrMeses()[0],2);
+  E.filter(r=>String(r.periodo)>=desde).forEach(r=>{const e=t(r,/^(enviada|reenviada)/),j=t(r,/^aprobada por jefatura/),c=t(r,/^aprobada por Contabilidad/),z=t(r,/^contabilizada/);
+    if(e&&j&&j>=e)P.jef.push((j-e)/864e5);if(c&&(j||e)&&c>=(j||e))P.cont.push((c-(j||e))/864e5);if(z&&c&&z>=c)P.contab.push((z-c)/864e5)});
+  const prom=L=>L.length?L.reduce((s,x)=>s+x,0)/L.length:null;return {jef:prom(P.jef),cont:prom(P.cont),contab:prom(P.contab),n:[P.jef.length,P.cont.length,P.contab.length]}}
+function jrDetalle(k){const per=JR_PER,L=jrDocs(per),[t,...v]=String(k).split(":"),val=v.join(":");
+  const D=L.filter(x=>t==="c"?x.c===val:t==="g"?x.g.id===val:x.p===val).sort((a,b)=>String(a.d.fecha||"").localeCompare(String(b.d.fecha||"")));
+  const tit=t==="c"?(val?centroNombre(val):"Sin centro de costo"):t==="g"?(D[0]?D[0].g.n:"Sin tipo de gasto"):val,tot=D.reduce((s,x)=>s+x.v,0);
+  const col3=t==="p"?"Centro de costo":"Persona";
+  const m=document.createElement("div");m.className="modal jrm";
+  m.innerHTML=`<div class="sheet jrs" role="dialog" aria-modal="true" aria-label="${esc(tit)}"><div class="jrs-cab"><div><h3>${esc(tit)}</h3><p>${esc(jrMes(per))} · ${D.length} ${D.length===1?"documento":"documentos"} · <b>${fmtP(tot)}</b></p></div><button type="button" class="btn" data-m="cerrar">Cerrar</button></div>
+    <div class="jr-tw"><table class="jr-t"><thead><tr><th>Fecha</th><th>${col3}</th><th>Documento</th><th>${t==="g"?"Centro de costo":"Tipo de gasto"}</th><th class="jr-num">Total</th><th></th></tr></thead><tbody>${D.map(x=>`<tr>
+      <td class="jr-nw">${esc(x.d.fecha?fmtD(x.d.fecha):"")}</td><td>${esc(t==="p"?(x.c?centroNombre(x.c):"Sin centro"):x.p)}</td><td><b>${esc(x.d.emisor||"Sin emisor")}</b><span class="jr-sub">${esc(x.d.tipo==="km"?"Kilometraje":x.d.tipo||"")}${x.d.folio?" N° "+esc(x.d.folio):""}</span></td>
+      <td>${esc(t==="g"?(x.c?centroNombre(x.c):"Sin centro"):x.g.n)}</td><td class="jr-num">${fmtP(x.v)}</td><td class="jr-acc"><button class="btn jr-btn" data-a="rdAbrir" data-id="${esc(x.r.id)}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div>`;
+  document.body.appendChild(m);document.body.style.overflow="hidden";
+  const cerrar=()=>{m.remove();document.body.style.overflow=""};
+  m.addEventListener("click",e=>{if(e.target===m||(e.target.dataset&&e.target.dataset.m==="cerrar")||e.target.closest("[data-a]"))cerrar()})}
 function renderJefR(){
   if(!jefResPuede())return `<main class="wrap"><p class="note">Este resumen es para las jefaturas.</p></main>`;
-  const meses=jrMeses();if(!JR_PER||!meses.includes(JR_PER))JR_PER=meses[0];const per=JR_PER;
+  const meses=jrMeses();if(!JR_PER||!meses.includes(JR_PER))JR_PER=meses[0];const per=JR_PER,mesTxt=jrMes(per).toLowerCase();
   const E=jrEquipo(),porAp=E.filter(r=>puedeJefatura(r)).sort((a,b)=>String(a.enviada||"").localeCompare(String(b.enviada||"")));
-  const delMes=E.filter(r=>r.periodo===per&&JR_EST.includes(r.estado));
-  const tot=delMes.reduce((s,r)=>s+totalRend(r),0),totAp=porAp.reduce((s,r)=>s+totalRend(r),0);
-  const cen={};delMes.forEach(r=>docsDe(r).forEach(d=>{const c=centroDoc(r,d)||"";cen[c]=(cen[c]||0)+valDoc(d)}));
-  const CE=Object.entries(cen).filter(([,v])=>Math.abs(v)>0.5).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...CE.map(x=>x[1]));
-  const pers={};delMes.forEach(r=>{const n=(r.persona&&r.persona.nombre)||"Sin nombre";const o=pers[n]||(pers[n]={n,t:0,docs:0,R:[]});o.t+=totalRend(r);o.docs+=docsDe(r).length;o.R.push(r)});
+  const delMes=E.filter(r=>r.periodo===per&&JR_EST.includes(r.estado)),DOCS=jrDocs(per);
+  const tot=DOCS.reduce((s,x)=>s+x.v,0),totAp=porAp.reduce((s,r)=>s+totalRend(r),0);
+  const CE=jrAgrupar(DOCS,x=>x.c,x=>x.c?centroNombre(x.c):"Sin centro de costo"),GA=jrAgrupar(DOCS,x=>x.g.id,x=>x.g.n);
+  const pers={};delMes.forEach(r=>{const n=jrNom(r);const o=pers[n]||(pers[n]={n,t:0,docs:0,R:[]});o.t+=totalRend(r);o.docs+=docsDe(r).length;o.R.push(r)});
   const PE=Object.values(pers).sort((a,b)=>b.t-a.t);
-  let RK=null;try{RK=rkDatos("visitas","todo")}catch(e){console.warn("resumen, ranking",e)}
-  const hall=p=>{try{return abiertos(p,"visitas").length}catch(e){return 0}};
-  const CL=RK?RK.con.map(x=>({x,h:hall(x.u),ult:x.vis.length?x.vis[x.vis.length-1].fecha:""})):[];
-  const nh=CL.reduce((s,y)=>s+y.h,0);
+  const verCl=permVe("cl"),verAx=permVe("ax");
+  let RK=null;if(verCl)try{RK=rkDatos("visitas","todo")}catch(e){console.warn("resumen, ranking",e)}
+  const hall=p=>{try{return abiertos(p,"visitas")}catch(e){return[]}};
+  const CL=RK?RK.con.map(x=>({x,H:hall(x.u),ult:x.vis.length?x.vis[x.vis.length-1].fecha:""})):[];
+  const nh=CL.reduce((s,y)=>s+y.H.length,0);
   const viejo=porAp.length?jrDias(porAp[0].enviada):null;
   const tile=(et,val,sub,cls)=>`<div class="jr-k${cls?" "+cls:""}"><span class="jr-ke">${et}</span><b class="jr-kv">${val}</b><span class="jr-ks">${sub}</span></div>`;
   const chips=meses.map(m=>`<button type="button" class="jr-per${m===per?" on":""}" data-a="jefrPer" data-p="${esc(m)}" aria-pressed="${m===per}">${esc(jrMes(m))}</button>`).join("");
-  const filaAp=r=>{const d=jrDias(r.enviada);return `<tr><td><b>${esc((r.persona&&r.persona.nombre)||"Sin nombre")}</b><span class="jr-sub">${esc(rdTituloCorto(r))} · ${docsDe(r).length} ${docsDe(r).length===1?"documento":"documentos"}</span></td>
+  const sec=(tit,cuerpo,extra,cls)=>`<section class="jr-c${cls?" "+cls:""}"><h2>${tit}${extra||""}</h2>${cuerpo}</section>`;
+  const vacio=t=>`<p class="jr-vacio">${t}</p>`;
+  /* rendiciones */
+  const filaAp=r=>{const d=jrDias(r.enviada);return `<tr><td><b>${esc(jrNom(r))}</b><span class="jr-sub">${esc(rdTituloCorto(r))} · ${docsDe(r).length} ${docsDe(r).length===1?"documento":"documentos"}</span></td>
     <td class="jr-num">${fmtP(totalRend(r))}</td><td><span class="jr-dias${d>=5?" urg":""}">${d===null?"":d===0?"Hoy":d===1?"Hace 1 día":`Hace ${d} días`}</span></td>
     <td class="jr-acc"><button class="btn pri jr-btn" data-a="rdAbrir" data-id="${esc(r.id)}">Revisar</button></td></tr>`};
   const ap=porAp.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Persona</th><th class="jr-num">Total</th><th>Enviada</th><th></th></tr></thead><tbody>${porAp.map(filaAp).join("")}</tbody></table></div>`
     :`<p class="jr-vacio">${EST_ICO.ok}<span>No tienes rendiciones por aprobar.</span></p>`;
-  const barras=CE.length?`<div class="jr-bars" role="list">${CE.map(([c,v])=>{const n=c?centroNombre(c):"Sin centro de costo",pc=Math.round(v/tot*100);
-      return `<div class="jr-bar" role="listitem" title="${esc(n)}: ${fmtP(v)} (${pc} % del mes)"><span class="jr-bn">${esc(n)}</span><span class="jr-bt"><i style="width:${Math.max(1.5,v/max*100).toFixed(1)}%"></i></span><span class="jr-bv">${fmtP(v)}</span></div>`}).join("")}</div>`
-    :`<p class="jr-vacio">Sin gastos de tu equipo en ${esc(jrMes(per).toLowerCase())}.</p>`;
   const estTxt=R=>{const c={};R.forEach(r=>{const t=RD_ESTADO[r.estado]||r.estado;c[t]=(c[t]||0)+1});return Object.entries(c).map(([t,n])=>n>1?`${n} ${t.toLowerCase()}`:t).join(" · ")};
-  const pe=PE.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Persona</th><th class="jr-num">Documentos</th><th class="jr-num">Total</th><th>Estado</th></tr></thead><tbody>${PE.map(o=>`<tr><td><b>${esc(o.n)}</b></td><td class="jr-num">${o.docs}</td><td class="jr-num">${fmtP(o.t)}</td><td class="jr-est">${esc(estTxt(o.R))}</td></tr>`).join("")}</tbody></table></div>`
-    :`<p class="jr-vacio">Nadie de tu equipo ha enviado rendiciones de ${esc(jrMes(per).toLowerCase())}.</p>`;
-  const cl=CL.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Predio</th><th class="jr-num">Puntaje</th><th class="jr-num">Visitas</th><th>Última visita</th><th class="jr-num">Hallazgos abiertos</th></tr></thead><tbody>${CL.map(({x,h,ult})=>`<tr><td><b>${x.pos}. ${esc(x.u)}</b></td>
-      <td class="jr-num"><span class="rkv ${semColor(Math.round(x.acc))} jr-pt">${rkNum(x.acc)} %</span></td><td class="jr-num">${x.vis.length}</td><td>${ult?esc(fmtD(ult)):""}</td><td class="jr-num">${h?`<b class="jr-h">${h}</b>`:"0"}</td></tr>`).join("")}</tbody></table></div>
-      ${RK.sin&&RK.sin.length?`<p class="jr-nota">Sin visitas cerradas: ${esc(RK.sin.join(", "))}.</p>`:""}`
-    :`<p class="jr-vacio">Todavía no hay visitas cerradas.</p>`;
+  const pe=PE.length?`<div class="jr-tw"><table class="jr-t jr-clic"><thead><tr><th>Persona</th><th class="jr-num">Documentos</th><th class="jr-num">Total</th><th>Estado</th></tr></thead><tbody>${PE.map(o=>`<tr data-a="jefrDet" data-k="${esc("p:"+o.n)}" title="Toca para ver sus documentos"><td><b>${esc(o.n)}</b></td><td class="jr-num">${o.docs}</td><td class="jr-num">${fmtP(o.t)}</td><td class="jr-est">${esc(estTxt(o.R))}</td></tr>`).join("")}</tbody></table></div>`
+    :vacio(`Sin rendiciones enviadas de ${esc(mesTxt)}.`);
+  /* tendencia: los 6 meses hasta el elegido */
+  const M6=[5,4,3,2,1,0].map(i=>jrMesAnt(per,i)).map(m=>({m,v:E.filter(r=>r.periodo===m&&JR_EST.includes(r.estado)).reduce((s,r)=>s+totalRend(r),0)})),m6=Math.max(1,...M6.map(x=>x.v));
+  const tend=`<div class="jr-cols" role="list">${M6.map(x=>`<div class="jr-col1${x.m===per?" on":""}" role="listitem" title="${esc(jrMes(x.m))}: ${fmtP(x.v)}"><span class="jr-cv">${x.v?fmtP(x.v):"–"}</span><span class="jr-ct"><i style="height:${x.v?Math.max(2,x.v/m6*100).toFixed(1):0}%"></i></span><span class="jr-cm">${esc(jrMes(x.m).split(" ")[0].slice(0,3))}</span></div>`).join("")}</div>`;
+  const T=jrTiempos(E),dt=v=>v===null?"Sin datos":`${jrN1(v)} ${Math.round(v*10)===10?"día":"días"}`;
+  const dev=E.filter(r=>(r.hist||[]).some(h=>/^devuelta/.test(String(h.a||""))&&String(h.fecha||"").slice(0,7)===per));
+  const tiempos=`<div class="jr-ti"><div><span>Envío → aprobación de jefatura</span><b>${dt(T.jef)}</b></div><div><span>Jefatura → aprobación contable</span><b>${dt(T.cont)}</b></div><div><span>Aprobación → contabilizada</span><b>${dt(T.contab)}</b></div></div>
+    <p class="jr-nota">Promedio de las rendiciones de los últimos 3 meses.</p>
+    <p class="jr-dev"><b>${dev.length}</b> ${dev.length===1?"rendición devuelta":"rendiciones devueltas"} en ${esc(mesTxt)}${dev.length?`: ${esc(dev.slice(0,4).map(jrNom).join(", "))}${dev.length>4?"…":""}`:""}.</p>`;
+  /* check list */
+  const cl=CL.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Predio</th><th class="jr-num">Puntaje</th><th class="jr-num">Visitas</th><th>Última visita</th><th class="jr-num">Hallazgos abiertos</th></tr></thead><tbody>${CL.map(({x,H,ult})=>`<tr><td><b>${x.pos}. ${esc(x.u)}</b></td>
+      <td class="jr-num"><span class="rkv ${semColor(Math.round(x.acc))} jr-pt">${rkNum(x.acc)} %</span></td><td class="jr-num">${x.vis.length}</td><td class="jr-nw">${ult?esc(fmtD(ult)):""}</td><td class="jr-num">${H.length?`<b class="jr-h">${H.length}</b>`:"0"}</td></tr>`).join("")}</tbody></table></div>`
+    :vacio("Todavía no hay visitas cerradas.");
+  const hoy=today(),VENC=[];CL.forEach(({x,H})=>H.forEach(h=>{const pz=h.plan&&h.plan.plazo;if(pz&&pz<hoy)VENC.push({p:x.u,h,d:jrDias(pz)})}));VENC.sort((a,b)=>b.d-a.d);
+  const venc=VENC.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Predio</th><th>Punto</th><th>Responsable</th><th>Plazo</th><th class="jr-num">Vencido</th></tr></thead><tbody>${VENC.slice(0,10).map(y=>`<tr><td><b>${esc(y.p)}</b></td><td><span class="jr-cod">${esc(codigo(y.h.it))}</span> ${esc(String(y.h.it.txt||"").slice(0,60))}${String(y.h.it.txt||"").length>60?"…":""}</td><td>${esc(y.h.plan.resp||"Sin responsable")}</td><td class="jr-nw">${esc(fmtD(y.h.plan.plazo))}</td><td class="jr-num"><b class="jr-h">${y.d} ${y.d===1?"día":"días"}</b></td></tr>`).join("")}</tbody></table></div>${VENC.length>10?`<p class="jr-nota">Y ${VENC.length-10} más.</p>`:""}`
+    :`<p class="jr-vacio">${EST_ICO.ok}<span>Ningún hallazgo con el plazo vencido.</span></p>`;
+  const SV=CL.filter(y=>y.ult&&jrDias(y.ult)>30).map(y=>({p:y.x.u,d:jrDias(y.ult)})).concat((RK&&RK.sin||[]).map(p=>({p,d:null}))).sort((a,b)=>(b.d===null?1e9:b.d)-(a.d===null?1e9:a.d));
+  const sinv=SV.length?`<div class="jr-chips">${SV.map(y=>`<span class="jr-chip">${esc(y.p)} · ${y.d===null?"sin visitas cerradas":`hace ${y.d} días`}</span>`).join("")}</div>`:`<p class="jr-vacio">${EST_ICO.ok}<span>Todos los predios tienen una visita en los últimos 30 días.</span></p>`;
+  /* actas del mes */
+  let actas="";if(verAx){const A=Object.values(ACTAS).filter(a=>a&&!a.anulada);
+    const tipoDeA=a=>esAx(a)?a.tipo:"vivienda",NOM={vivienda:"Viviendas",vehiculo:"Vehículos",activo:"Activos fijos"};
+    const fila=t=>{const L=A.filter(a=>tipoDeA(a)===t);const mes=L.filter(a=>String(a.fecha||"").slice(0,7)===per&&a.estado==="cerrada");
+      return `<tr><td><b>${NOM[t]}</b></td><td class="jr-num">${mes.filter(a=>a.mov!=="devolucion").length}</td><td class="jr-num">${mes.filter(a=>a.mov==="devolucion").length}</td><td class="jr-num">${(n=>n?`<b class="jr-h">${n}</b>`:"0")(L.filter(a=>a.estado!=="cerrada").length)}</td></tr>`};
+    const CAP=A.filter(a=>a.tipo==="capacitacion"&&String(a.fecha||"").slice(0,7)===per).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+    actas=`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Actas de ${esc(mesTxt)}</th><th class="jr-num">Entregas</th><th class="jr-num">Devoluciones</th><th class="jr-num">En borrador (todas)</th></tr></thead><tbody>${["vivienda","vehiculo","activo"].map(fila).join("")}</tbody></table></div>
+      <h3 class="jr-h3">Capacitaciones de ${esc(mesTxt)}</h3>${CAP.length?`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Fecha</th><th>Tema</th><th class="jr-num">Participantes</th><th>Estado</th></tr></thead><tbody>${CAP.map(a=>`<tr><td>${esc(fmtD(a.fecha))}</td><td><b>${esc(a.tema||"Sin tema")}</b></td><td class="jr-num">${(a.participantes||[]).filter(p=>p.nombre).length}</td><td class="jr-est">${a.estado==="cerrada"?"Cerrada":"En borrador"}</td></tr>`).join("")}</tbody></table></div>`:vacio(`Sin capacitaciones en ${esc(mesTxt)}.`)}`}
   return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Resumen</div>${estadoChip()}</div></div></div>
   <main class="wrap jr">
-    <div class="jr-cab"><div><h1>Resumen de tu equipo</h1><p class="jr-cs">${esAdmin()?"Como administrador ves las rendiciones de todas las personas.":"Rendiciones de las personas que apruebas y check list de los predios."}</p></div><div class="jr-pers" role="group" aria-label="Mes">${chips}</div></div>
+    <div class="jr-cab"><div><h1>Resumen de tu equipo</h1><p class="jr-cs">${esAdmin()?"Como administrador ves las rendiciones de todas las personas":"Ves las rendiciones de las personas que apruebas y las tuyas"}${verCl?", y el check list de los predios":""}. Toca un centro, un tipo de gasto o una persona para ver sus documentos.</p></div><div class="jr-pers" role="group" aria-label="Mes">${chips}</div></div>
     <div class="jr-kpi">
       ${tile("Por aprobar",String(porAp.length),porAp.length?`${fmtP(totAp)}${viejo?` · la más antigua hace ${viejo} ${viejo===1?"día":"días"}`:""}`:"Estás al día",porAp.length?"urg":"")}
-      ${tile(`Gasto de ${esc(jrMes(per).toLowerCase())}`,fmtP(tot),`${PE.length} ${PE.length===1?"persona":"personas"} · ${delMes.length} ${delMes.length===1?"rendición":"rendiciones"}`)}
-      ${tile("Check list de visitas",RK&&RK.gen!==null&&RK.gen!==undefined?rkNum(RK.gen)+" %":"Sin datos",RK?`${RK.con.length} predios · meta 90 %`:"")}
-      ${tile("Hallazgos abiertos",String(nh),nh?"en las visitas a predios":"Sin hallazgos abiertos",nh?"warn":"")}
+      ${tile(`Gasto de ${esc(mesTxt)}`,fmtP(tot),`${PE.length} ${PE.length===1?"persona":"personas"} · ${delMes.length} ${delMes.length===1?"rendición":"rendiciones"}`)}
+      ${verCl?tile("Check list de visitas",RK&&RK.gen!==null&&RK.gen!==undefined?rkNum(RK.gen)+" %":"Sin datos",RK?`${RK.con.length} predios · meta 90 %`:""):""}
+      ${verCl?tile("Hallazgos abiertos",String(nh),VENC.length?`${VENC.length} con el plazo vencido`:nh?"ninguno vencido":"Sin hallazgos abiertos",VENC.length?"urg":nh?"warn":""):""}
     </div>
+    <h2 class="jr-grupo">Rendiciones</h2>
+    ${sec(`Rendiciones por aprobar${porAp.length?`<span class="cnt">${porAp.length}</span>`:""}`,ap,"","jr-ap")}
     <div class="jr-grid">
-      <section class="jr-c jr-ap"><h2>Rendiciones por aprobar${porAp.length?`<span class="cnt">${porAp.length}</span>`:""}</h2>${ap}</section>
-      <div class="jr-col"><section class="jr-c"><h2>Gasto de ${esc(jrMes(per).toLowerCase())} por centro de costo</h2>${barras}</section>
-      <section class="jr-c"><h2>Check list de visitas<button class="lnk jr-lnk" data-a="clRk" data-t="visitas">Ver ranking</button></h2>${cl}</section></div>
-      <div class="jr-col"><section class="jr-c"><h2>Por persona</h2>${pe}</section></div>
+      <div class="jr-col">${sec(`Gasto de ${esc(mesTxt)} por centro de costo`,CE.length?jrBarras(CE,tot,"c"):vacio(`Sin gastos en ${esc(mesTxt)}.`))}
+        ${sec(`Por tipo de gasto`,GA.length?jrBarras(GA,tot,"g"):vacio(`Sin gastos en ${esc(mesTxt)}.`))}
+        ${sec("Gasto de los últimos 6 meses",tend)}</div>
+      <div class="jr-col">${sec("Por persona",pe)}${sec("Tiempos de aprobación",tiempos)}</div>
     </div>
+    ${verCl?`<h2 class="jr-grupo">Check list de visitas</h2>
+    <div class="jr-grid">
+      <div class="jr-col">${sec("Puntaje por predio",cl,`<button class="lnk jr-lnk" data-a="clRk" data-t="visitas">Ver ranking</button>`)}</div>
+      <div class="jr-col">${sec(`Hallazgos con el plazo vencido${VENC.length?`<span class="cnt">${VENC.length}</span>`:""}`,venc)}${sec("Predios sin visita hace más de 30 días",sinv)}</div>
+    </div>`:""}
+    ${verAx?`<h2 class="jr-grupo">Actas y capacitaciones</h2>${sec(`Actas y capacitaciones de ${esc(mesTxt)}`,actas)}`:""}
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="254"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="255"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
