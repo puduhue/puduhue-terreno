@@ -2700,3 +2700,18 @@ mark.privph{background:#FFF1B8;color:#5A4300;border-radius:4px;padding:0 3px}
 .kmres .kmsin{color:var(--m-ink)}
 .kmatr{font-size:12px}
 .rdkmf .rdok-em .ic{width:18px;height:18px;vertical-align:-3px;margin-right:4px}
+
+/* v252: viaje registrado con la ubicación del teléfono */
+.kmpt.fija{cursor:default}
+.kmpt.fija .kmpn{display:block;overflow:visible}
+.kmpnn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kmpn small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.kmmapa.bajo{height:38vh;min-height:220px}
+.kmaqui{margin:10px 2px 4px;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kmcanc{text-align:center;margin:10px 0 0}
+.kmfe{margin:4px 2px 10px;font-size:15px;color:var(--ink)}
+.kmviaje{display:flex;align-items:center;gap:10px;margin:10px 0;padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--act);box-shadow:0 0 0 3px color-mix(in srgb,var(--act) 14%,transparent)}
+.kmvi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--act) 14%,transparent);color:var(--act)}
+.kmvt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.3;color:var(--muted)}
+.kmvt b{color:var(--ink);font-size:15px}
+.kmviaje .btn{flex:none;min-height:40px;padding:0 14px}

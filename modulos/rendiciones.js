@@ -2326,6 +2326,7 @@ function renderRDV(){
   else if(con)acciones=`${esPropia(r)?`<p class="note">Es tu propia rendición: la revisas tú porque está activa «Contabilidad revisa sus propias rendiciones». La aprobación queda anotada como propia.</p>`:""}${A&&A.bloq?`<p class="note">Corrige lo que está en «Por corregir» (toca el documento) para poder aprobar.</p>`:""}`;
   else if(ctz)acciones=`<div class="btns"><button class="btn pri" data-a="rdFinnEnviar" style="flex:1" ${RD_FINN?"disabled":""}>${RD_FINN?"Enviando a FinnegansGO…":"Contabilizar en FinnegansGO"}</button></div><div class="btns"><button class="btn" data-a="rdImpUna">Excel para FinnegansGO</button><button class="btn" data-a="rdContabilizar" style="flex:1">Marcar contabilizada</button></div><div class="btns"><button class="btn" data-a="rdReabrir">Volver a revisión contable</button></div><p class="note">«Contabilizar en FinnegansGO» envía el asiento directo, le adjunta el resumen y cada documento, y la deja contabilizada con el número de asiento. El Excel y «Marcar contabilizada» son para cargarla a mano.</p>`; /* v163 */
   else if(esContab()&&r.estado==="contabilizada")acciones=`${(n=>rdPuedeAdjuntar(r)?n?`<div class="btns"><button class="btn pri" data-a="rdFinnAdj" style="flex:1" ${RD_FINN?"disabled":""}>${RD_FINN==="adj"?"Adjuntando en FinnegansGO…":`Adjuntar documentos en FinnegansGO (${n})`}</button></div><p class="note">Sube al asiento el resumen y cada documento que todavía no está adjunto.</p>`:`<p class="note">El resumen y ${(m=>m===1?"el documento":`los ${m} documentos`)(rdAdjLista(r).length-1)} están adjuntos al asiento en FinnegansGO.</p>`:"")(rdPuedeAdjuntar(r)?rdAdjFaltan(r).length:0)}<div class="btns"><button class="btn" data-a="rdImpUna">Excel para FinnegansGO</button></div>`; /* v182 */
+  acciones+=kmContabBotonHTML(r); /* v252: Contabilidad agrega a mano el viaje no registrado */
   const resR=accRes(fmtP(totalRend(r)),`${D.length} ${D.length===1?"documento":"documentos"}${inc&&edit?` · <em>faltan datos en ${inc}</em>`:(jef||con)?`${(n=>n?` · ${n} ${n===1?"revisado":"revisados"}`:"")(D.filter(d=>d.estadoRev==="ok").length)}${obs?` · ${obs} por corregir`:""}`:""}`);
   const barra=edit&&D.length?accBar("rdbar",resR,`<button class="btn pri" data-a="rdEnviar" ${inc?"disabled":""}>${r.estado==="observada"?"Reenviar":"Enviar a aprobación"}</button>`)
     :jef?accBar("rdbar",resR,`<button class="btn" data-a="rdDevolver">Devolver${obs?` (${obs})`:""}</button><button class="btn pri" data-a="rdAprobarJef">Aprobar</button>`)
@@ -3011,11 +3012,32 @@ const KM_GASTO="kilometraje",KM_LIB="lib/leaflet-1.9.4/",KM_CENTRO=[-40.574,-73.
 const esKm=d=>!!d&&d.tipo==="km";
 const kmTarifa=r=>{const c=colabDe(r);const t=c?Math.round(num(c.tarifaKm)):0;return t>0?t:0};
 const kmTxt=n=>{n=Math.round(num(n)*10)/10;return n.toLocaleString("es-CL",{minimumFractionDigits:n%1?1:0,maximumFractionDigits:1})};
-const kmLinea=d=>{const k=d.km||{};if(!k.o||!k.d)return"";return `${d.glosa?"  · ":""}${k.o.n} – ${k.d.n}${k.ida?" (ida y vuelta)":""} · ${kmTxt(k.km)} km x ${fmtP(k.tarifa)}`};
+const kmLinea=d=>{const k=d.km||{};if(!k.o||!k.d)return"";return `${d.glosa?"  · ":""}${k.o.n} – ${k.d.n}${k.hIni?` (${kmHora(k.hIni)} a ${kmHora(k.hFin)})`:""}${k.ida?" (ida y vuelta)":""} · ${kmTxt(k.km)} km x ${fmtP(k.tarifa)}`};
 const kmPuede=()=>catalogo().some(t=>t.id===KM_GASTO);
 const ICO_KM=`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/></svg>`;
+/* v252: viaje registrado con la ubicación del teléfono (Benja, 01-12-2026: obligatorio, solo de A a B, con ida y vuelta).
+   «Iniciar viaje» guarda dónde y a qué hora parte; el viaje en curso (KMV) queda en el teléfono aunque se cierre la app.
+   «Terminar viaje» guarda la llegada, la app calcula los km por camino y se agrega a la rendición. Ya no se marca a mano. */
+const KMV_K="pdh-kmviaje";
+function kmVLeer(){try{const v=JSON.parse(localStorage.getItem(KMV_K)||"null");return v&&v.o&&ME&&v.cu===ME.id?v:null}catch(e){return null}}
+function kmVGuardar(v){try{localStorage.setItem(KMV_K,JSON.stringify(v))}catch(e){console.warn("viaje",e)}}
+function kmVBorrar(){try{localStorage.removeItem(KMV_K)}catch(e){}}
+const kmHora=h=>{if(!h)return"";const d=new Date(h);return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
+const kmFechaDe=h=>{const d=new Date(h);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const kmDist=(a,b)=>{const r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon),s=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*6371*Math.asin(Math.sqrt(s))};
+function kmGps(){return new Promise((res,rej)=>{if(!navigator.geolocation){rej("Este teléfono no entrega la ubicación.");return}
+  navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude,prec:Math.round(p.coords.accuracy||0),t:Date.now()}),
+    e=>rej(e&&e.code===1?"La app no tiene permiso para ver tu ubicación. Actívalo en los ajustes del teléfono y vuelve a intentar.":"No se pudo obtener tu ubicación. Revisa que la ubicación del teléfono esté encendida y vuelve a intentar."),
+    {enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
+async function kmNombre(pt){try{const x=await srvFetch(`/lugar?lat=${pt.lat.toFixed(6)}&lon=${pt.lon.toFixed(6)}`);const j=await x.json();pt.n=(x.ok&&j.lugares&&j.lugares[0]&&j.lugares[0].n)||`${pt.lat.toFixed(4)}, ${pt.lon.toFixed(4)}`}
+  catch(e){pt.n=`${pt.lat.toFixed(4)}, ${pt.lon.toFixed(4)}`}return pt}
+const kmVTxt=v=>`Desde ${kmPuntoTxt(v.o)} · salida ${kmHora(v.hIni)}${v.d?` · llegada ${kmHora(v.hFin)}`:""}`;
+function kmParaHoy(){const v=kmVLeer();if(!v)return[];
+  return [phItem(ICO_KM,v.d?"Viaje terminado: falta agregarlo a la rendición":"Viaje en curso",`${kmVTxt(v)}. ${v.d?"Toca para agregarlo.":"Al llegar, toca para terminarlo."}`,`data-a="rdKmIr"`,"urg")]}
 function kmBotonHTML(r){if(!kmPuede()||!kmTarifa(r))return""; /* por ahora solo quien tiene tarifa en Colaboradores (Benja, 25-11-2026) */
-  return `<div class="btns"><button class="btn" data-a="rdKmNuevo" style="flex:1"><span class="icw" aria-hidden="true">${ICO_KM}</span> Kilometraje en vehículo propio</button></div>`}
+  const v=kmVLeer();
+  if(v)return `<div class="kmviaje"><span class="kmvi" aria-hidden="true">${ICO_KM}</span><span class="kmvt"><b>${v.d?"Viaje terminado":"Viaje en curso"}</b><span>${kmVTxt(v)}</span></span><button class="btn pri" data-a="rdKmNuevo">${v.d?"Agregar":"Terminar viaje"}</button></div>`;
+  return `<div class="btns"><button class="btn" data-a="rdKmNuevo" style="flex:1"><span class="icw" aria-hidden="true">${ICO_KM}</span> Iniciar viaje en vehículo propio</button></div>`}
 let KM_P=null;
 function kmLib(){if(window.L&&window.L.map)return Promise.resolve();if(KM_P)return KM_P;
   KM_P=new Promise((res,rej)=>{if(!document.querySelector("link[data-km]")){const l=document.createElement("link");l.rel="stylesheet";l.href=KM_LIB+"leaflet.css";l.dataset.km="1";document.head.appendChild(l)}
@@ -3023,55 +3045,95 @@ function kmLib(){if(window.L&&window.L.map)return Promise.resolve();if(KM_P)retu
   return KM_P}
 /* KMED: el recorrido que se está marcando. o/d = {lat,lon,n}; ruta = {km, geo:[[lat,lon]…]} del servidor */
 let KMED=null,KM_MAP=null,KM_CAPAS=null;
-function kmAbrir(r,d){const c=colabDe(r),k=d&&d.km||{};
-  KMED={rid:r.id,r,k:d?d.k:null, /* v246: la rendición abierta (una nueva no está en REND hasta guardar) */o:k.o||null,d:k.d||null,ida:d?!!k.ida:true,ruta:k.o&&k.d&&k.kmRuta?{km:k.kmRuta,geo:k.geo||[]}:null,est:"",err:"",activo:k.o?"d":"o",
-    fecha:d?d.fecha||today():today(),glosa:d?d.glosa||"":"",centro:d?d.centro||"":(c&&centroExiste(c.centro)?c.centro:""),res:null};
+function kmAbrir(r){const c=colabDe(r),v=kmVLeer(); /* v252: inicio, viaje en curso o viaje terminado (sin marcar a mano) */
+  KMED={rid:r.id,r,k:null,modo:v?(v.d?"fin":"curso"):"inicio",v,o:v?v.o:null,d:v&&v.d||null,ida:v?v.ida!==false:true,ruta:v&&v.ruta||null,est:"",err:"",aqui:null,errGps:"",
+    fecha:v?kmFechaDe(v.hIni):today(),glosa:v&&v.glosa||"",centro:c&&centroExiste(c.centro)?c.centro:"",res:null};
+  go("rdkm");if(KMED&&KMED.modo==="fin"&&!KMED.ruta)kmCalcular()}
+/* Contabilidad agrega a mano el viaje que la persona no registró (con motivo); no en su propia rendición */
+const kmContabPuede=r=>!!(r&&!r.anulada&&kmPuede()&&puedeContab(r)&&!esPropia(r));
+function kmContabBotonHTML(r){return kmContabPuede(r)?`<div class="btns"><button class="btn" data-a="rdKmManual" style="flex:1"><span class="icw" aria-hidden="true">${ICO_KM}</span> Agregar kilometraje a mano</button></div>`:""}
+function kmAbrirManual(r,mot){const c=colabDe(r);
+  KMED={rid:r.id,r,k:null,modo:"manual",v:null,o:null,d:null,ida:true,ruta:null,est:"",err:"",activo:"o",motM:mot,fecha:today(),glosa:"",centro:c&&centroExiste(c.centro)?c.centro:"",res:null};
   go("rdkm")}
 const kmPuntoTxt=p=>p?esc(p.n||`${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`):"";
 function kmResumenHTML(){const E=KMED,r=E.r,t=kmTarifa(r);
-  if(!E.o||!E.d)return `<p class="kmres vacio">${E.o?"Ahora marca el destino (B): toca el mapa o búscalo.":"Marca el origen (A): toca el mapa, búscalo o usa tu ubicación."}</p>`;
+  if(!E.o||!E.d)return `<p class="kmres vacio">${E.o?"Ahora marca el destino (B): toca el mapa o búscalo.":"Marca el origen (A): toca el mapa o búscalo."}</p>`;
   if(E.est==="calculando")return `<p class="kmres"><span class="spin" aria-hidden="true"></span> Calculando los km por camino…</p>`;
   if(E.est==="error"||!E.ruta)return `<p class="kmres err">${esc(E.err||"No se pudo calcular la ruta.")} <button type="button" class="lnk" data-a="rdKmCalc">Reintentar</button></p>`;
   const km=Math.round(E.ruta.km*(E.ida?2:1)*10)/10,tot=Math.round(km*t);
   return `<div class="kmres ok"><span>${kmTxt(E.ruta.km)} km por camino${E.ida?" × 2 (ida y vuelta)":""} = <b>${kmTxt(km)} km</b></span>
     <span>${t?`${kmTxt(km)} km × ${fmtP(t)} por km = <b class="kmtot">${fmtP(tot)}</b>`:`<b class="kmsin">Tu tarifa por km no está registrada.</b> Pídela a Contabilidad.`}</span></div>`}
-function renderRDKm(){const E=KMED,r=E&&E.r;if(!r)return renderRD();const t=kmTarifa(r);
-  const seg=(v,l,p)=>`<button type="button" class="kmpt${E.activo===v?" act":""}" data-a="rdKmAct" data-v="${v}" aria-pressed="${E.activo===v}"><span class="kmlet ${v}">${l}</span><span class="kmpn${p?"":" vacio"}">${p?kmPuntoTxt(p):v==="o"?"Origen: toca para marcarlo":"Destino: toca para marcarlo"}</span></button>`;
-  return `<div class="top"><div class="in"><div class="bar" style="padding-bottom:10px"><button class="back" data-a="rdKmVolver">${esc(rdTituloCorto(r))}</button><div class="ttl">Kilometraje</div>${estadoChip()}</div></div></div>
-  <main class="wrap kmw">
-    <p class="note">Marca dónde partiste (A) y adónde fuiste (B). La app calcula los km por camino y el monto con tu tarifa${t?` (${fmtP(t)} por km)`:""}.</p>
+function renderRDKm(){const E=KMED,r=E&&E.r;if(!r)return renderRD();const t=kmTarifa(r),v=E.v;
+  const fila=(l,c,p,h,vac)=>`<div class="kmpt fija"><span class="kmlet ${c}">${l}</span><span class="kmpn${p?"":" vacio"}"><span class="kmpnn">${p?kmPuntoTxt(p):vac}</span>${h?`<small>${h}</small>`:""}</span></div>`;
+  const tit=E.modo==="manual"?"Kilometraje a mano":E.modo==="inicio"?"Nuevo viaje":E.modo==="curso"?"Viaje en curso":"Viaje terminado";
+  const cab=`<div class="top"><div class="in"><div class="bar" style="padding-bottom:10px"><button class="back" data-a="rdKmVolver">${esc(rdTituloCorto(r))}</button><div class="ttl">${tit}</div>${estadoChip()}</div></div></div>`;
+  const mapa=`<div id="kmMapa" class="kmmapa${E.modo==="fin"?"":" bajo"}" role="img" aria-label="Mapa del viaje"><div class="kmcarga">Cargando el mapa…</div></div>`;
+  if(E.modo==="manual"){const seg=(x,l,p)=>`<button type="button" class="kmpt${E.activo===x?" act":""}" data-a="rdKmAct" data-v="${x}" aria-pressed="${E.activo===x}"><span class="kmlet ${x}">${l}</span><span class="kmpn${p?"":" vacio"}">${p?kmPuntoTxt(p):x==="o"?"Origen: toca para marcarlo":"Destino: toca para marcarlo"}</span></button>`;
+    return cab+`<main class="wrap kmw">
+    <div class="info netbox"><b>Agregado a mano por Contabilidad</b> · ${esc(r.persona&&r.persona.nombre||"")}<br>Motivo: ${esc(E.motM||"")}</div>
+    <p class="note">Marca dónde partió (A) y adónde fue (B). La app calcula los km por camino y el monto con su tarifa${t?` (${fmtP(t)} por km)`:""}.</p>
     <div class="kmpts">${seg("o","A",E.o)}${seg("d","B",E.d)}</div>
-    <div class="kmbus"><input id="kmQ" type="search" placeholder="Buscar un lugar o dirección" autocomplete="off" enterkeyhint="search" value=""><button type="button" class="btn" data-a="rdKmBuscar">Buscar</button><button type="button" class="btn" data-a="rdKmYo" aria-label="Usar mi ubicación">Mi ubicación</button></div>
+    <div class="kmbus"><input id="kmQ" type="search" placeholder="Buscar un lugar o dirección" autocomplete="off" enterkeyhint="search" value=""><button type="button" class="btn" data-a="rdKmBuscar">Buscar</button></div>
     <div id="kmLug" class="kmlug"></div>
     <div id="kmMapa" class="kmmapa" role="application" aria-label="Mapa: toca para marcar el punto ${E.activo==="o"?"A (origen)":"B (destino)"}"><div class="kmcarga">Cargando el mapa…</div></div>
     <label class="kmida"><input type="checkbox" id="kmIda" ${E.ida?"checked":""}> Ida y vuelta (se cuentan los km dos veces)</label>
     <div id="kmRes">${kmResumenHTML()}</div>
     <div class="f"><label for="kmFe">Fecha del viaje</label><input id="kmFe" type="date" value="${esc(E.fecha)}" max="${today()}"></div>
     <div class="f"><label for="kmGl">Motivo del viaje</label><input id="kmGl" value="${esc(E.glosa)}" placeholder="Ej.: visita a Coipomó por la revisión de la sala" autocomplete="off"></div>
-    <div class="btns"><button class="btn" data-a="rdKmVolver">Cancelar</button><button class="btn pri" data-a="rdKmGuardar" style="flex:1" ${t?"":"disabled"}>${E.k?"Guardar el recorrido":"Agregar a la rendición"}</button></div>
-    <p class="note kmatr">Mapa: © OpenStreetMap. Ruta: openrouteservice.org. Los km quedan como los calcula la app; si el camino fue otro, marca el recorrido de nuevo.</p>
+    <div class="btns"><button class="btn" data-a="rdKmVolver">Cancelar</button><button class="btn pri" data-a="rdKmGuardar" style="flex:1" ${t?"":"disabled"}>Agregar a la rendición</button></div>
+    <p class="note kmatr">Mapa: © OpenStreetMap. Ruta: openrouteservice.org.</p>
   </main>`}
-function kmPintar(){const el=document.getElementById("kmRes");if(el)el.innerHTML=kmResumenHTML();
-  document.querySelectorAll(".kmpt").forEach(b=>{const v=b.dataset.v,p=KMED[v];b.classList.toggle("act",KMED.activo===v);b.setAttribute("aria-pressed",KMED.activo===v);const s=b.querySelector(".kmpn");s.classList.toggle("vacio",!p);s.innerHTML=p?kmPuntoTxt(p):v==="o"?"Origen: toca para marcarlo":"Destino: toca para marcarlo"});
+  if(E.modo==="inicio")return cab+`<main class="wrap kmw">
+    <p class="note">Toca <b>Iniciar viaje</b> al salir: la app guarda dónde y a qué hora partes. Al llegar, abre la app y toca <b>Terminar viaje</b>. Los km se calculan por camino con tu tarifa${t?` (${fmtP(t)} por km)`:""}.</p>
+    ${mapa}
+    <p class="kmaqui" id="kmAqui">${kmAquiTxt()}</p>
+    <div class="btns"><button class="btn" data-a="rdKmVolver">Cancelar</button><button class="btn pri" data-a="rdKmIniciar" style="flex:1">Iniciar viaje</button></div>
+  </main>`;
+  if(E.modo==="curso")return cab+`<main class="wrap kmw">
+    <div class="kmpts">${fila("A","o",E.o,`Salida ${kmHora(v.hIni)}`)}${fila("B","d",null,"","Se marca al terminar el viaje")}</div>
+    ${mapa}
+    <p class="note">Puedes cerrar la app durante el viaje. Al llegar, ábrela y toca <b>Terminar viaje</b>: la app guarda dónde llegaste. El viaje también aparece en «Para hoy».</p>
+    <div class="btns"><button class="btn pri" data-a="rdKmTerminar" style="flex:1">Terminar viaje</button></div>
+    <p class="kmcanc"><button type="button" class="lnk" data-a="rdKmCancelarV">Cancelar el viaje</button></p>
+  </main>`;
+  return cab+`<main class="wrap kmw">
+    <div class="kmpts">${fila("A","o",E.o,`Salida ${kmHora(v.hIni)}`)}${fila("B","d",E.d,`Llegada ${kmHora(v.hFin)}`)}</div>
+    ${mapa}
+    <label class="kmida"><input type="checkbox" id="kmIda" ${E.ida?"checked":""}> Ida y vuelta (se cuentan los km dos veces)</label>
+    <div id="kmRes">${kmResumenHTML()}</div>
+    <p class="kmfe">Fecha del viaje: <b>${esc(fmtD(E.fecha))}</b></p>
+    <div class="f"><label for="kmGl">Motivo del viaje</label><input id="kmGl" value="${esc(E.glosa)}" placeholder="Ej.: visita a Coipomó por la revisión de la sala" autocomplete="off"></div>
+    <div class="btns"><button class="btn pri" data-a="rdKmGuardar" style="flex:1" ${t?"":"disabled"}>Agregar a la rendición</button></div>
+    <p class="kmcanc"><button type="button" class="lnk" data-a="rdKmCancelarV">Cancelar el viaje</button></p>
+    <p class="note kmatr">Mapa: © OpenStreetMap. Ruta: openrouteservice.org. Los km se calculan por camino entre la salida y la llegada registradas por el teléfono.</p>
+  </main>`}
+function kmAquiTxt(){const E=KMED;return E.aqui?`Estás en <b>${kmPuntoTxt(E.aqui)}</b>${E.aqui.prec>100?` (± ${E.aqui.prec} m)`:""}`:E.errGps?esc(E.errGps):`<span class="spin" aria-hidden="true"></span> Buscando tu ubicación…`}
+function kmPintar(){const el=document.getElementById("kmRes");if(el)el.innerHTML=kmResumenHTML();const a=document.getElementById("kmAqui");if(a&&KMED)a.innerHTML=kmAquiTxt();
+  if(KMED&&KMED.modo==="manual")document.querySelectorAll(".kmpt[data-v]").forEach(b=>{const x=b.dataset.v,p=KMED[x];b.classList.toggle("act",KMED.activo===x);b.setAttribute("aria-pressed",KMED.activo===x);const s=b.querySelector(".kmpn");s.classList.toggle("vacio",!p);s.innerHTML=p?kmPuntoTxt(p):x==="o"?"Origen: toca para marcarlo":"Destino: toca para marcarlo"});
   kmCapas()}
 /* el mapa (Leaflet): se arma de nuevo en cada render y dibuja lo que está en KMED */
-async function kmMontar(){if(view!=="rdkm"||!KMED)return;const el=document.getElementById("kmMapa");if(!el)return;
-  ["kmFe","kmGl"].forEach(id=>{const i=document.getElementById(id);if(i)i.addEventListener("input",()=>{if(id==="kmFe")KMED.fecha=i.value;else KMED.glosa=i.value})});
-  const ida=document.getElementById("kmIda");if(ida)ida.addEventListener("change",()=>{KMED.ida=ida.checked;kmPintar()});
+async function kmMontar(){if(view!=="rdkm"||!KMED)return;const el=document.getElementById("kmMapa");if(!el)return;const E=KMED;
+  const gl=document.getElementById("kmGl");if(gl)gl.addEventListener("input",()=>{E.glosa=gl.value;if(E.v){E.v.glosa=gl.value;kmVGuardar(E.v)}});
+  const ida=document.getElementById("kmIda");if(ida)ida.addEventListener("change",()=>{E.ida=ida.checked;if(E.v){E.v.ida=ida.checked;kmVGuardar(E.v)}kmPintar()});
+  const fe=document.getElementById("kmFe");if(fe)fe.addEventListener("input",()=>{E.fecha=fe.value});
   const q=document.getElementById("kmQ");if(q)q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();kmBuscar()}});
+  if(E.modo==="inicio"&&!E.aqui&&!E.buscando){E.buscando=true;E.errGps="";
+    kmGps().then(p=>{E.buscando=false;if(KMED!==E)return;E.aqui=Object.assign(p,{n:"Buscando el nombre…"});kmPintar();kmCapas(true);kmNombre(E.aqui).then(()=>{if(KMED===E)kmPintar()})})
+      .catch(m=>{E.buscando=false;if(KMED!==E)return;E.errGps=String(m);kmPintar()})}
   try{await kmLib()}catch(e){el.innerHTML=`<div class="kmcarga">No se pudo cargar el mapa. Revisa la señal y vuelve a intentar.</div>`;return}
   if(view!=="rdkm"||!document.body.contains(el))return;
   if(KM_MAP){try{KM_MAP.remove()}catch(e){}KM_MAP=null}el.innerHTML="";
   const m=L.map(el,{zoomControl:true,attributionControl:true}).setView(KM_CENTRO,10);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(m);
-  m.on("click",e=>kmPoner({lat:e.latlng.lat,lon:e.latlng.lng}));
+  if(E.modo==="manual")m.on("click",e=>kmPoner({lat:e.latlng.lat,lon:e.latlng.lng}));
   KM_MAP=m;KM_CAPAS=L.layerGroup().addTo(m);kmCapas(true)}
 function kmCapas(ajustar){if(!KM_MAP||!KM_CAPAS||!KMED)return;KM_CAPAS.clearLayers();const E=KMED,B=[];
   const ic=(t,c)=>L.divIcon({className:"kmpin "+c,html:`<span>${t}</span>`,iconSize:[30,30],iconAnchor:[15,15]});
   if(E.ruta&&E.ruta.geo&&E.ruta.geo.length>1){L.polyline(E.ruta.geo,{color:"#ffffff",weight:8,opacity:.9}).addTo(KM_CAPAS);L.polyline(E.ruta.geo,{color:"#2c4ca4",weight:5}).addTo(KM_CAPAS);E.ruta.geo.forEach(p=>B.push(p))}
   if(E.o){L.marker([E.o.lat,E.o.lon],{icon:ic("A","o"),keyboard:false}).addTo(KM_CAPAS);B.push([E.o.lat,E.o.lon])}
   if(E.d){L.marker([E.d.lat,E.d.lon],{icon:ic("B","d"),keyboard:false}).addTo(KM_CAPAS);B.push([E.d.lat,E.d.lon])}
-  if(ajustar&&B.length>1)KM_MAP.fitBounds(B,{padding:[30,30]});else if(ajustar&&B.length===1)KM_MAP.setView(B[0],13)}
+  if(E.modo==="inicio"&&E.aqui){L.circle([E.aqui.lat,E.aqui.lon],{radius:Math.max(30,E.aqui.prec||0),color:"#2c4ca4",weight:1,fillOpacity:.12}).addTo(KM_CAPAS);L.circleMarker([E.aqui.lat,E.aqui.lon],{radius:8,color:"#fff",weight:3,fillColor:"#2c4ca4",fillOpacity:1}).addTo(KM_CAPAS);B.push([E.aqui.lat,E.aqui.lon])} /* v252: dónde estás */
+  if(ajustar&&B.length>1)KM_MAP.fitBounds(B,{padding:[30,30],animate:false});else if(ajustar&&B.length===1)KM_MAP.setView(B[0],15,{animate:false})} /* v252: sin animación (el mapa se vuelve a armar al terminar el viaje) */
 async function kmPoner(p,nombre){const E=KMED;if(!E)return;const v=E.activo;E[v]={lat:+p.lat,lon:+p.lon,n:nombre||"Buscando el nombre…"};
   E.ruta=null;E.est="";if(v==="o"&&!E.d)E.activo="d";kmPintar();
   if(!nombre){const pt=E[v];try{const x=await srvFetch(`/lugar?lat=${pt.lat.toFixed(6)}&lon=${pt.lon.toFixed(6)}`);const j=await x.json();pt.n=(x.ok&&j.lugares&&j.lugares[0]&&j.lugares[0].n)||`${pt.lat.toFixed(4)}, ${pt.lon.toFixed(4)}`}catch(e){pt.n=`${pt.lat.toFixed(4)}, ${pt.lon.toFixed(4)}`}
@@ -3080,7 +3142,7 @@ async function kmPoner(p,nombre){const E=KMED;if(!E)return;const v=E.activo;E[v]
 async function kmCalcular(){const E=KMED;if(!E||!E.o||!E.d)return;if(navigator.onLine===false){E.est="error";E.err="Sin señal: los km se calculan con conexión.";kmPintar();return}
   E.est="calculando";E.ruta=null;kmPintar();
   try{const x=await srvFetch("/ruta",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({puntos:[[E.o.lat,E.o.lon],[E.d.lat,E.d.lon]]})});const j=await x.json().catch(()=>({}));
-    if(KMED!==E)return;if(!x.ok||!(num(j.km)>0))throw{error:j.error||"No se pudo calcular la ruta."};E.ruta={km:Math.round(num(j.km)*10)/10,geo:Array.isArray(j.geo)?j.geo:[]};E.est=""}
+    if(KMED!==E)return;if(!x.ok||!(num(j.km)>0))throw{error:j.error||"No se pudo calcular la ruta."};E.ruta={km:Math.round(num(j.km)*10)/10,geo:Array.isArray(j.geo)?j.geo:[]};E.est="";if(E.v){E.v.ruta={km:E.ruta.km,geo:kmGeoCorta(E.ruta.geo)};kmVGuardar(E.v)}} /* v252 */
   catch(e){if(KMED!==E)return;E.est="error";E.err=(e&&e.error)||"No se pudo calcular la ruta. Revisa la señal y vuelve a intentar."}
   kmPintar();kmCapas(true)}
 async function kmBuscar(){const q=(document.getElementById("kmQ")||{}).value||"",box=document.getElementById("kmLug");if(!box)return;
@@ -3117,19 +3179,20 @@ async function kmImagen(E,tarifa){const W=900,H=600,PIE=118,MH=H-PIE,cv=document
   const dataURL=cv.toDataURL("image/jpeg",0.86),blob=await new Promise(res=>cv.toBlob(res,"image/jpeg",0.86));return{dataURL,blob}}
 /* simplifica la ruta para guardarla (hasta ~120 puntos) */
 const kmGeoCorta=G=>{if(!Array.isArray(G)||G.length<=120)return G||[];const p=Math.ceil(G.length/120),o=G.filter((x,i)=>i%p===0);if(o[o.length-1]!==G[G.length-1])o.push(G[G.length-1]);return o.map(x=>[Math.round(x[0]*1e5)/1e5,Math.round(x[1]*1e5)/1e5])};
-async function kmGuardar(){const E=KMED,r=E&&E.r;if(!r||!editaPersona(r))return;const t=kmTarifa(r);
-  const fe=document.getElementById("kmFe"),gl=document.getElementById("kmGl");if(fe)E.fecha=fe.value;if(gl)E.glosa=gl.value.trim();
-  const falta=!E.o?"Marca el origen (A).":!E.d?"Marca el destino (B).":!E.ruta?"Espera a que se calculen los km.":!t?"Tu tarifa por km no está registrada: pídela a Contabilidad.":!E.fecha?"Indica la fecha del viaje.":E.fecha>today()?"La fecha no puede ser futura.":!E.glosa?"Escribe el motivo del viaje.":"";
+async function kmGuardar(){const E=KMED,r=E&&E.r;if(!r)return;const t=kmTarifa(r),v=E.v,man=E.modo==="manual";
+  if(man?!kmContabPuede(r):!editaPersona(r)){toast(man?"Esta rendición ya no está en revisión contable.":"Esta rendición ya no se puede cambiar. Abre una rendición en borrador y agrega el viaje desde ahí.",6000);return}
+  const gl=document.getElementById("kmGl");if(gl)E.glosa=gl.value.trim();const fe=document.getElementById("kmFe");if(man&&fe)E.fecha=fe.value;
+  const falta=man?(!E.o?"Marca el origen (A).":!E.d?"Marca el destino (B).":!E.ruta?"Espera a que se calculen los km.":!t?"La persona no tiene tarifa por km: regístrala en Colaboradores.":!E.fecha?"Indica la fecha del viaje.":E.fecha>today()?"La fecha no puede ser futura.":!E.glosa?"Escribe el motivo del viaje.":"")
+    :!v||!E.o?"Primero inicia el viaje.":!E.d?"Primero termina el viaje.":!E.ruta?"Espera a que se calculen los km.":!t?"Tu tarifa por km no está registrada: pídela a Contabilidad.":!E.glosa?"Escribe el motivo del viaje.":"";
   if(falta){toast(falta,5000);return}
   const km=Math.round(E.ruta.km*(E.ida?2:1)*10)/10,tot=Math.round(km*t);
   let img;try{img=await kmImagen(E,t)}catch(e){console.warn(e);toast("No se pudo armar la imagen del recorrido.");return}
-  let d=E.k&&r.docs[E.k];const nuevo=!d,ant=d&&d.foto;
-  if(nuevo)d={k:"d"+uid(),creado:new Date().toISOString(),tipo:"km",emisor:"Vehículo propio",rut:"",folio:"",neto:0,iva:0,gasto:KM_GASTO,centro:E.centro||""};
-  Object.assign(d,{fecha:E.fecha,total:tot,glosa:E.glosa,revisadoManual:true,km:{o:E.o,d:E.d,ida:!!E.ida,kmRuta:E.ruta.km,km,tarifa:t,geo:kmGeoCorta(E.ruta.geo),hora:new Date().toISOString()}});
-  if(d.estadoRev==="obs"){d.corregido=true}
+  const d={k:"d"+uid(),creado:new Date().toISOString(),tipo:"km",emisor:"Vehículo propio",rut:"",folio:"",neto:0,iva:0,gasto:KM_GASTO,centro:E.centro||"",
+    fecha:E.fecha,total:tot,glosa:E.glosa,revisadoManual:true,km:{o:E.o,d:E.d,ida:!!E.ida,kmRuta:E.ruta.km,km,tarifa:t,geo:kmGeoCorta(E.ruta.geo),hora:new Date().toISOString(),...(man?{manual:{por:yo(),motivo:E.motM}}:{hIni:v.hIni,hFin:v.hFin,gps:true})}};
+  if(man){d.estadoRev="ok";d.obsRev=""}
   const foto=await rdGuardarFoto(r,d,img);if(!foto)return;
-  if(!r.docs)r.docs={};if(nuevo)r.docs[d.k]=d;d.foto=foto;if(ant&&ant!==foto)try{borrarFotoRef(ant)}catch(e){}
-  rdv=r;rdTouch();KMED=null;rdd=d;go("rdd");toast(nuevo?"Kilometraje agregado.":"Recorrido guardado.")}
+  if(!r.docs)r.docs={};r.docs[d.k]=d;d.foto=foto;if(man)rdHist(r,"kilometraje agregado a mano por Contabilidad",E.motM);else kmVBorrar();
+  rdv=r;rdTouch();KMED=null;if(KM_MAP){try{KM_MAP.remove()}catch(e){}KM_MAP=null}rdd=d;go("rdd");toast(man?"Kilometraje agregado a mano.":"Viaje agregado a la rendición.")}
 /* ficha del documento de kilometraje (quien rinde y quien revisa) */
 function kmFichaHTML(r,d,P,edita,persona){const k=d.km||{},cat=gastoDe(d),centro=centroDoc(r,d),rev=rdRevisa(r),tot=num(d.total);
   const L=rdcItems(r,d,P,{cont:esContab()&&rev});
@@ -3142,28 +3205,48 @@ function kmFichaHTML(r,d,P,edita,persona){const k=d.km||{},cat=gastoDe(d),centro
   return `<section class="rdok rdfic rdkmf" aria-label="Kilometraje en vehículo propio">${est}
     <div class="rdok-cab fija"><span class="rdok-em">${ICO_KM} Kilometraje en vehículo propio</span><span class="rdok-meta">${esc(d.fecha?fmtD(d.fecha):"sin fecha")}</span><span class="rdok-tot">${tot?fmtP(tot):"Sin total"}</span>${k.km?`<span class="rdok-iva">${kmTxt(k.km)} km × ${fmtP(k.tarifa)} por km</span>`:""}</div>
     <div class="rdok-l">
-      ${fija(`<span class="kmlet o">A</span> Origen`,k.o?kmPuntoTxt(k.o):"Sin marcar")}
-      ${fija(`<span class="kmlet d">B</span> Destino`,k.d?kmPuntoTxt(k.d):"Sin marcar")}
+      ${fija(`<span class="kmlet o">A</span> Origen`,k.o?kmPuntoTxt(k.o)+(k.hIni?` · salida ${kmHora(k.hIni)}`:""):"Sin marcar")}
+      ${fija(`<span class="kmlet d">B</span> Destino`,k.d?kmPuntoTxt(k.d)+(k.hFin?` · llegada ${kmHora(k.hFin)}`:""):"Sin marcar")}
       ${fija("Recorrido",k.kmRuta?`${kmTxt(k.kmRuta)} km por camino${k.ida?" · ida y vuelta":" · solo ida"}`:"Sin calcular")}
+      ${fija("Registro",k.gps?"Con la ubicación del teléfono":k.manual?`A mano por ${esc(quien(k.manual.por))}${k.manual.motivo?` (${esc(k.manual.motivo)})`:""}`:"Marcado a mano en el mapa")}
       ${fila(`data-a="rdPick" data-f="centro"`,"Centro de costo",centro?esc(centroNombre(centro)):"Elegir",!centro,"rdCe")}
       ${fija("Tipo de gasto",cat?esc(cat.n):"Kilometraje en vehículo propio")}
       ${fila(`data-a="rdDetalle"`,"Motivo",d.glosa?esc(d.glosa):"Agregar el motivo del viaje",!d.glosa,"rdGl")}
     </div>
     ${av.length?`<p class="rdok-av">${ICO_ALERTA}<span>${esc(av.slice(0,3).join(" "))}</span></p>`:""}
-    ${persona&&edita?`<button type="button" class="btn rdok-ed" data-a="rdKmEditar">Cambiar el recorrido</button>`:""}
   </section>`}
 async function kmClick(A,b){
   if(A==="rdKmNuevo"){const r=rdv;if(!r||!editaPersona(r))return true;if(!kmTarifa(r)){await ask("Falta tu tarifa por km","Para rendir kilometraje, Contabilidad tiene que registrar tu tarifa (pesos por km) en la lista de colaboradores. Pídesela y vuelve a intentar.","Entendido");return true}
-    await flush();kmAbrir(r,null);return true}
-  if(A==="rdKmEditar"){if(!rdv||!rdd||!editaPersona(rdv)||!esKm(rdd))return true;kmAbrir(rdv,rdd);return true}
-  if(A==="rdKmVolver"){const E=KMED;KMED=null;if(KM_MAP){try{KM_MAP.remove()}catch(e){}KM_MAP=null}if(E&&E.k&&rdv&&rdv.docs[E.k]){rdd=rdv.docs[E.k];go("rdd")}else go("rdv");return true}
-  if(!KMED)return false;
-  if(A==="rdKmAct"){KMED.activo=b.dataset.v==="d"?"d":"o";kmPintar();return true}
-  if(A==="rdKmBuscar"){await kmBuscar();return true}
-  if(A==="rdKmLugar"){const l=KMED.res&&KMED.res[+b.dataset.i];if(!l)return true;const box=document.getElementById("kmLug");if(box)box.innerHTML="";const q=document.getElementById("kmQ");if(q)q.value="";
-    if(KM_MAP)KM_MAP.setView([l.lat,l.lon],13);await kmPoner({lat:l.lat,lon:l.lon},l.n);return true}
-  if(A==="rdKmYo"){if(!navigator.geolocation){toast("Este teléfono no entrega la ubicación.");return true}toast("Buscando tu ubicación…");
-    navigator.geolocation.getCurrentPosition(p=>{if(!KMED)return;if(KM_MAP)KM_MAP.setView([p.coords.latitude,p.coords.longitude],14);kmPoner({lat:p.coords.latitude,lon:p.coords.longitude})},()=>toast("No se pudo obtener tu ubicación. Toca el lugar en el mapa."),{enableHighAccuracy:true,timeout:15000});return true}
+    await flush();kmAbrir(r);return true}
+  if(A==="rdKmIr"){const v=kmVLeer();if(!v)return true;let r=REND[v.r];if(!r||!editaPersona(r))r=rdv&&editaPersona(rdv)?rdv:null; /* v252: desde «Para hoy» */
+    if(!r){toast("Abre una rendición en borrador para terminar el viaje.",5000);go("rd");return true}rdv=r;rdd=null;kmAbrir(r);return true}
+  if(A==="rdKmManual"){const r=rdv;if(!kmContabPuede(r))return true;
+    if(!kmTarifa(r)){await ask("Falta la tarifa por km",`${(r.persona&&r.persona.nombre)||"Quien rinde"} no tiene tarifa por km. Regístrala en Colaboradores y vuelve a intentar.`,"Entendido");return true}
+    let mot="";const leer=()=>{const x=document.querySelector("#kmMotM");if(x)mot=x.value.trim()};document.addEventListener("input",leer,true);let ok;
+    try{ok=await ask("Agregar kilometraje a mano","Úsalo solo cuando la persona no pudo registrar el viaje con su teléfono. Queda anotado con tu nombre y el motivo.","Seguir",false,`<div class="f"><label for="kmMotM">¿Por qué se agrega a mano?</label><input id="kmMotM" data-obl="3" placeholder="Ej.: olvidó iniciar el viaje" autocomplete="off"></div>`)}
+    finally{leer();document.removeEventListener("input",leer,true)}
+    if(!ok||mot.length<3)return true;await flush();kmAbrirManual(r,mot);return true}
+  if(A==="rdKmVolver"){KMED=null;if(KM_MAP){try{KM_MAP.remove()}catch(e){}KM_MAP=null}go("rdv");return true}
+  if(!KMED)return false;const E=KMED;
+  if(E.modo==="manual"){ /* el mapa de antes, solo para Contabilidad */
+    if(A==="rdKmAct"){E.activo=b.dataset.v==="d"?"d":"o";kmPintar();return true}
+    if(A==="rdKmBuscar"){await kmBuscar();return true}
+    if(A==="rdKmLugar"){const l=E.res&&E.res[+b.dataset.i];if(!l)return true;const box=document.getElementById("kmLug");if(box)box.innerHTML="";const q=document.getElementById("kmQ");if(q)q.value="";
+      if(KM_MAP)KM_MAP.setView([l.lat,l.lon],13);await kmPoner({lat:l.lat,lon:l.lon},l.n);return true}}
+  if(A==="rdKmIniciar"){if(E.modo!=="inicio")return true;b.disabled=true;
+    let p;try{p=E.aqui&&Date.now()-E.aqui.t<60000?E.aqui:await kmGps()}catch(m){b.disabled=false;await ask("No se pudo iniciar el viaje",String(m),"Entendido");return true}
+    if(KMED!==E)return true;const o={lat:p.lat,lon:p.lon,prec:p.prec,n:p.n&&p.n!=="Buscando el nombre…"?p.n:"Buscando el nombre…"};
+    const v={cu:ME.id,r:E.rid,o,hIni:new Date().toISOString(),ida:true};kmVGuardar(v);
+    Object.assign(E,{modo:"curso",v,o,fecha:kmFechaDe(v.hIni)});render();toast("Viaje iniciado.");
+    if(o.n==="Buscando el nombre…"){await kmNombre(o);kmVGuardar(v);if(KMED===E)render()}return true}
+  if(A==="rdKmTerminar"){const v=E.v;if(E.modo!=="curso"||!v)return true;b.disabled=true;
+    let p;try{p=await kmGps()}catch(m){b.disabled=false;await ask("No se pudo terminar el viaje",String(m),"Entendido");return true}
+    if(KMED!==E)return true;
+    if(kmDist(v.o,p)<0.3&&!await ask("¿Terminar el viaje aquí?","Estás a menos de 300 m de donde partiste. Si todavía no llegas, toca «Seguir el viaje».","Terminar aquí",false,"","Seguir el viaje")){b.disabled=false;return true}
+    const d={lat:p.lat,lon:p.lon,prec:p.prec,n:"Buscando el nombre…"};v.d=d;v.hFin=new Date().toISOString();kmVGuardar(v);
+    Object.assign(E,{modo:"fin",d,ruta:null,est:""});render();kmCalcular();await kmNombre(d);kmVGuardar(v);if(KMED===E)render();return true}
+  if(A==="rdKmCancelarV"){if(!await ask("¿Cancelar el viaje?","Se borra el viaje y no se agrega a la rendición. Para rendirlo tendrás que iniciar uno nuevo.","Cancelar el viaje",true,"","Volver"))return true;
+    kmVBorrar();KMED=null;if(KM_MAP){try{KM_MAP.remove()}catch(e){}KM_MAP=null}go("rdv");toast("Viaje cancelado.");return true}
   if(A==="rdKmCalc"){await kmCalcular();return true}
   if(A==="rdKmGuardar"){await kmGuardar();return true}
   return false}
@@ -3371,4 +3454,4 @@ async function rdPdf(r,subir){
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="251"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="252"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
