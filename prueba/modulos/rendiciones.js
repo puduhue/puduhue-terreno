@@ -3494,12 +3494,17 @@ function jrDetalle(k){const per=JR_PER,L=jrDocs(per),[t,...v]=String(k).split(":
   const tit=t==="c"?(val?centroNombre(val):"Sin centro de costo"):t==="g"?(D[0]?D[0].g.n:"Sin tipo de gasto"):val,tot=D.reduce((s,x)=>s+x.v,0);
   const col3=t==="p"?"Centro de costo":"Persona";
   const m=document.createElement("div");m.className="modal jrm";
-  m.innerHTML=`<div class="sheet jrs" role="dialog" aria-modal="true" aria-label="${esc(tit)}"><div class="jrs-cab"><div><h3>${esc(tit)}</h3><p>${esc(jrMes(per))} · ${D.length} ${D.length===1?"documento":"documentos"} · <b>${fmtP(tot)}</b></p></div><button type="button" class="btn" data-m="cerrar">Cerrar</button></div>
-    <div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Fecha")}${JR_TH(col3)}${JR_TH("Documento")}${JR_TH(t==="g"?"Centro de costo":"Tipo de gasto")}${JR_TH("Total","n","jr-num")}<th></th></tr></thead><tbody>${D.map(x=>`<tr>
+  m.innerHTML=`<div class="sheet jrs" role="dialog" aria-modal="true" aria-label="${esc(tit)}"><div class="jrs-cab"><div><h3>${esc(tit)}</h3><p class="jrs-res">${esc(jrMes(per))} · ${D.length} ${D.length===1?"documento":"documentos"} · <b>${fmtP(tot)}</b></p></div><button type="button" class="btn" data-m="cerrar">Cerrar</button></div>
+    ${D.length>1?`<div class="jrs-bus"><input type="search" class="jrs-q" placeholder="Buscar: persona, emisor, N°, tipo de gasto…" aria-label="Buscar en estos documentos" autocomplete="off" enterkeyhint="search"></div><p class="jrs-nada" hidden>Ningún documento coincide con la búsqueda.</p>`:""}
+    <div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Fecha")}${JR_TH(col3)}${JR_TH("Documento")}${JR_TH(t==="g"?"Centro de costo":"Tipo de gasto")}${JR_TH("Total","n","jr-num")}<th></th></tr></thead><tbody>${D.map(x=>`<tr data-val="${x.v}">
       <td class="jr-nw" data-v="${esc(x.d.fecha||"")}">${esc(x.d.fecha?fmtD(x.d.fecha):"")}</td><td>${esc(t==="p"?(x.c?centroNombre(x.c):"Sin centro"):x.p)}</td><td><b>${esc(x.d.emisor||"Sin emisor")}</b><span class="jr-sub">${esc(x.d.tipo==="km"?"Kilometraje":x.d.tipo||"")}${x.d.folio?" N° "+esc(x.d.folio):""}</span></td>
       <td>${esc(t==="g"?(x.c?centroNombre(x.c):"Sin centro"):x.g.n)}</td><td class="jr-num">${fmtP(x.v)}</td><td class="jr-acc"><button class="btn jr-btn" data-a="rdAbrir" data-id="${esc(x.r.id)}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div>`;
   document.body.appendChild(m);document.body.style.overflow="hidden";
   const cerrar=()=>{m.remove();document.body.style.overflow=""};
+  const q=m.querySelector(".jrs-q");if(q){const res=m.querySelector(".jrs-res"),nada=m.querySelector(".jrs-nada"),filas=[...m.querySelectorAll("tbody tr")];
+    q.addEventListener("input",()=>{const t=normTxt(q.value.trim());let n=0,s=0;filas.forEach(tr=>{const ok=!t||normTxt(tr.innerText).includes(t);tr.hidden=!ok;if(ok){n++;s+=+tr.dataset.val||0}});
+      res.innerHTML=`${esc(jrMes(per))} · ${t?`${n} de ${D.length}`:D.length} ${D.length===1?"documento":"documentos"} · <b>${fmtP(s)}</b>`;nada.hidden=n>0});
+    if(ESCRITORIO())setTimeout(()=>{try{q.focus()}catch(e){}},50)} /* v256: buscador */
   m.addEventListener("click",e=>{if(e.target===m||(e.target.dataset&&e.target.dataset.m==="cerrar")||e.target.closest("[data-a]")&&!e.target.closest("[data-a=jefrOrd]"))cerrar()})} /* v256: ordenar no cierra */
 function renderJefR(){
   if(!jefResPuede())return `<main class="wrap"><p class="note">Este resumen es para las jefaturas.</p></main>`;
