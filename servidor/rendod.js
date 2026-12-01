@@ -132,7 +132,7 @@ export function revisarRendicion(M, antes, despues, quien) {
     if (prohibidas.some(k => ks.includes(k) && despues[k])) v.push("quien rinde no puede ponerse aprobaciones ni contabilizar su propia rendición");
     if (!propiaOk && ["aprobada", "contabilizada"].includes(est1) && est1 !== est0) v.push(`quien rinde no puede pasar su rendición a «${est1}»`);
     if (!antes || ["borrador", "observada"].includes(est0)) {
-      if (despues.anulada && !(antes && antes.anulada)) { if (!quien.contab) v.push("quien rinde no puede anular su rendición"); }
+      if (despues.anulada && !(antes && antes.anulada)) { if (!quien.contab && !despues.anulada.eliminada) v.push("quien rinde no puede anular su rendición"); } /* v239: sí puede eliminarla (anulada.eliminada) en borrador u observada */
       if (!["borrador", "observada", "enviada", "revcont"].includes(est1)) v.push(`estado no permitido al enviar: «${est1}»`);
       const esp = jefaturaEsperada(M, despues), j1 = String((despues.jefatura || {}).correo || "").toLowerCase();
       if (est1 === "enviada" && est1 !== est0 && j1 !== esp) v.push(esp ? `la jefatura debe ser ${esp}, no ${j1 || "ninguna"}` : "sin jefatura en la lista: debe ir directo a Contabilidad");
