@@ -462,12 +462,19 @@ async function axClick(A,b){
   if(A==="axCapEdit"){if(ro()||!cur)return true;capEdit=b.dataset.r||null;const keep=window.scrollY;render();window.scrollTo(0,keep);if(capEdit){const el=$("#x_"+capEdit+"_nombre");if(el)el.focus({preventScroll:true})}return true}
   if(A==="axCapAdd"){if(ro()||!cur)return true;capEdit=null;const p={id:uid().slice(-6)};cur.participantes.push(p);touch();render();const el=$("#x_"+p.id+"_nombre");if(el){el.scrollIntoView({block:"center"});el.focus()}return true}
   if(A==="axCapQuitar"){if(ro()||!cur)return true;const r=b.dataset.r,p=cur.participantes.find(y=>y.id===r);if(!p)return true;
-    if((p.nombre||p.rut||p.cargo||capFirma(cur,p).img)&&!(await ask("¿Quitar este participante?",[p.nombre,p.rut?rutFmt(p.rut):""].filter(Boolean).join(" · ")+(capFirma(cur,p).img?". Se borra también su firma.":""),"Quitar",true)))return true;
-    cur.participantes=cur.participantes.filter(y=>y.id!==r);delete cur.firmas["p_"+r];touch();const keep=window.scrollY;render();window.scrollTo(0,keep);return true}
+    /* v253: se quita al tiro, con «Deshacer» (antes pedía confirmar) */
+    const a=cur,i=a.participantes.indexOf(p),fi=a.firmas["p_"+r],con=!!(p.nombre||p.rut||p.cargo||capFirma(a,p).img);
+    a.participantes=a.participantes.filter(y=>y.id!==r);delete a.firmas["p_"+r];touch();const keep=window.scrollY;render();window.scrollTo(0,keep);
+    if(con)deshacer("Participante quitado.",()=>{if(cur!==a||a.participantes.some(y=>y.id===r))return;a.participantes.splice(Math.max(0,i),0,p);if(fi)a.firmas["p_"+r]=fi;touch();const k2=window.scrollY;render();window.scrollTo(0,k2)},()=>{});
+    return true}
   if(A==="axAddAct"){if(ro())return true;cur.activos.push({id:uid().slice(-6),estado:""});touch();render();const l=cur.activos[cur.activos.length-1];const el=$("#x_"+l.id+"_tipo");if(el){el.scrollIntoView({block:"center"});el.focus()}return true}
   if(A==="axDelAct"){if(ro())return true;const r=b.dataset.r,x=cur.activos.find(y=>y.id===r);if(!x)return true;
-    if((x.tipo||x.marca||x.ref)&&!(await ask("¿Quitar este activo?",[x.tipo,x.marca,x.ref].filter(Boolean).join(" · "),"Quitar",true)))return true;
-    cur.activos=cur.activos.filter(y=>y.id!==r);const it=cur.items["a_"+r];if(it){(it.fotos||[]).forEach(f=>borrarFotoRef(f));delete cur.items["a_"+r]}touch();const keep=window.scrollY;render();window.scrollTo(0,keep);return true}
+    /* v253: se quita al tiro, con «Deshacer»; sus fotos se borran de verdad al terminar el plazo */
+    const a=cur,i=a.activos.indexOf(x),it=a.items["a_"+r],con=!!(x.tipo||x.marca||x.ref||it&&(it.fotos||[]).length);
+    a.activos=a.activos.filter(y=>y.id!==r);if(it)delete a.items["a_"+r];touch();const keep=window.scrollY;render();window.scrollTo(0,keep);
+    const borrar=()=>{if(it)(it.fotos||[]).forEach(f=>borrarFotoRef(f))};
+    if(con)deshacer("Activo quitado.",()=>{if(cur!==a||a.activos.some(y=>y.id===r))return;a.activos.splice(Math.max(0,i),0,x);if(it)a.items["a_"+r]=it;touch();const k2=window.scrollY;render();window.scrollTo(0,k2)},borrar);else borrar();
+    return true}
   if(A==="axDel"){const a=b.dataset.id?ACTAS[b.dataset.id]:cur;if(!a||a.estado==="cerrada")return true;if(!puedeBorrar(a)){toast(NO_BORRAR);return true}
     if(!(await ask("¿Eliminar este borrador?",`${axTitulo(a)} · ${axQuien(a)}. Se borran el acta y sus fotos. No se puede deshacer.`,"Eliminar",true)))return true;
     await removeActa(a.id);Object.values(a.items||{}).forEach(r=>(r.fotos||[]).forEach(f=>borrarFotoRef(f)));
@@ -825,4 +832,4 @@ function axXlsx(tipo,manual){return subirExcel("ax:"+tipo,manual,()=>axXlsxUploa
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_ACTAS_ENTREGA=true;
-window.MODV=window.MODV||{};window.MODV["actas-entrega"]="252"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["actas-entrega"]="253"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
