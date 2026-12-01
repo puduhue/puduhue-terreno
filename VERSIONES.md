@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 253 | 2026-12-01 | [aaeaa48](https://github.com/puduhue/puduhue-terreno/tree/aaeaa48) | Las fotos empiezan a subir apenas se guardan, aunque se siga usando la app. Actas de entrega: «Quitar» un participante o un activo se puede deshacer (antes pedía confirmar). |
 | 252 | 2026-12-01 | [52377be](https://github.com/puduhue/puduhue-terreno/tree/52377be) | Rendiciones: el kilometraje en vehículo propio se registra con la ubicación del teléfono («Iniciar viaje» al salir y «Terminar viaje» al llegar, con horas; ya no se marca a mano). Contabilidad puede agregar a mano un viaje no registrado, con motivo. |
 | 251 | 2026-11-27 | [6940205](https://github.com/puduhue/puduhue-terreno/tree/6940205) | Ranking del check list en PDF: en «Detalle por visita» ya no aparece «N visitas · X %» junto al nombre de cada predio (el puntaje a la fecha sigue en su columna). |
 | 250 | 2026-11-27 | [7956ce9](https://github.com/puduhue/puduhue-terreno/tree/7956ce9) | Check list de visitas: Tradicional ya no muestra la sección Casa de huéspedes (no tiene; tampoco cuenta en sus visitas ya hechas ni en el ranking). |
