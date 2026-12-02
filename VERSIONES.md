@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 260 | 2026-12-02 | [2f6dadc](https://github.com/puduhue/puduhue-terreno/tree/2f6dadc) | Rendiciones: botón «Guardar borrador» (devuelta: «Guardar y salir») junto a «Enviar a aprobación»; vuelve a «Mis rendiciones» y avisa que quedó guardada. |
 | 259 | 2026-12-02 | [88cb3cb](https://github.com/puduhue/puduhue-terreno/tree/88cb3cb) | «Resumen» para jefaturas también en el celular: tarjeta en el Inicio, tablas como listas con «Ordenar por» y detalle en tarjetas. |
 | 258 | 2026-12-01 | [eee4e93](https://github.com/puduhue/puduhue-terreno/tree/eee4e93) | Rendiciones: la foto de un documento aparece apenas llega, aunque se entre directo al documento (por ejemplo, desde el «Resumen»). |
 | 257 | 2026-12-01 | [4493c08](https://github.com/puduhue/puduhue-terreno/tree/4493c08) | «Resumen»: en el detalle de un centro, tipo de gasto o persona, «Abrir» lleva directo al documento (no a la rendición completa). |
