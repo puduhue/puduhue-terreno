@@ -1255,7 +1255,7 @@ async function clClick(A,b){
   if(A==="clPat"){if(clRO())return true;const k=b.dataset.k,p=b.dataset.v,r=clv.items[k]||{};const S=new Set(r.pat||[]);S.has(p)?S.delete(p):S.add(p);r.pat=[...S].sort();if(!r.pat.length)delete r.pat;clv.items[k]=r;clTouch();clRefreshItem(clv,k);return true}
   if(A==="clPatOtra"){if(clRO())return true;const k=b.dataset.k;const o=await askVal("Otra patente","Escribe la patente de la camioneta.","Agregar",`<div class="f"><label for="clPatIn">Patente</label><input id="clPatIn" data-v="pat" autocapitalize="characters" autocomplete="off" placeholder="Ej.: WBHD30"></div>`);
     const p=normPat(o&&o.pat);if(!p)return true;const r=clv.items[k]||{};r.pat=[...new Set((r.pat||[]).concat([p]))].sort();clv.items[k]=r;clTouch();clRefreshItem(clv,k);return true}
-  if(A==="clRate"){if(clRO())return true;const k=b.dataset.k,e=b.dataset.e;const r=clv.items[k]||{};r.e=r.e===e?undefined:e;if(!r.e)delete r.e;clv.items[k]=r;clTouch();clFocoA(k);clRefreshItem(clv,k);{const s=$("#chres");if(s)s.outerHTML=chResHTML(clv,false)}if(DIS.uno&&(r.e==="C"||r.e==="NA"))disUnoAuto(k);return true}
+  if(A==="clRate"){if(clRO())return true;clEncAuto();const k=b.dataset.k,e=b.dataset.e;const r=clv.items[k]||{};r.e=r.e===e?undefined:e;if(!r.e)delete r.e;clv.items[k]=r;clTouch();clFocoA(k);clRefreshItem(clv,k);{const s=$("#chres");if(s)s.outerHTML=chResHTML(clv,false)}if(DIS.uno&&(r.e==="C"||r.e==="NA"))disUnoAuto(k);return true}
   if(A==="clAbrirIt"){clAbrirIt(b.dataset.k);return true}
   if(A==="clEncEd"){clEncAb[clv.id]=true;render();const f=$("#clfecha");if(f)f.focus();return true}
   if(A==="clEncOk"){clEncAb[clv.id]=false;render();return true}
@@ -1547,4 +1547,4 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="260"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="261"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
