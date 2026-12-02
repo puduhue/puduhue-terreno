@@ -2849,3 +2849,7 @@ th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--i
   /* tendencia: montos cortos */
   .jr-cv .l{display:none}.jr-cv .c{display:inline}
 }
+
+/* v260: «Guardar borrador» y «Enviar a aprobación» caben en pantallas angostas */
+#rdbar .rd-ct{display:none}
+@media (max-width:360px){#rdbar .rd-lg{display:none}#rdbar .rd-ct{display:inline}}
