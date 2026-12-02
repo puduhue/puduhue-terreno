@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0qb3LoLv7Y1eeRxpLe1dAASB3eDGAG5fkohOE57SjA0=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-u/0k7qLSWrZa/68I+aJefjBjN8Y60G25SEWaMFSOT1w=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=260">
+<link rel="stylesheet" href="estilos.css?v=261">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="260";
+const APP_VER="261";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -3727,8 +3727,11 @@ function clBarHTML(){
   return accBar("clbar",accRes(`${sc.rev} de ${T}`,`${falta?`${falta} sin revisar`:"Todo revisado"}${sc.pct!==null?` · ${sc.pct} % cumpl.`:""}`),
     falta?`<button class="btn pri" data-a="clSig">Siguiente sin revisar</button>`:`<button class="btn pri" data-a="clCerrar">Cerrar visita</button>`);
 }
+/* v261: los datos de la visita se ocultan solos al marcar el primer punto o al seguir con «Siguiente sin revisar» */
+function clEncAuto(){const v=clv;if(!v||clEncAb[v.id]===false)return;const el=document.querySelector(".cl-encc");if(!el)return;clEncAb[v.id]=false;
+  try{el.outerHTML=clEncHTML(v,clRO(),CLK[tipoDe(v)])}catch(e){console.warn("datos de la visita",e)}}
 function clSiguiente(){
-  const v=clv;if(!v)return;if(DIS.uno&&!clRO()){disUnoPend();return}const AR=areasDe(tipoDe(v)).map(a=>a.id);
+  const v=clv;if(!v)return;clEncAuto();if(DIS.uno&&!clRO()){disUnoPend();return}const AR=areasDe(tipoDe(v)).map(a=>a.id);
   const orden=itemsDe(v).map((it,i)=>({it,i})).sort((a,b)=>(AR.indexOf(a.it.area)-AR.indexOf(b.it.area))||(a.i-b.i)).map(x=>x.it);
   const i0=Math.max(0,orden.findIndex(i=>i.area===clArea));
   const it=orden.slice(i0).concat(orden.slice(0,i0)).find(i=>!(v.items[i.key]||{}).e);
@@ -3777,14 +3780,14 @@ function clEncHTML(v,ro,KV){
   const ab=!ro&&(clEncAb[v.id]!==undefined?clEncAb[v.id]:puntaje(v).rev===0);
   /* v151: casas de huéspedes: casa, capacidad, tipo de uso y ocupación */
   const CHX=tipoDe(v)==="huespedes",opc=(k,L)=>`<option value="">Elige</option>${L.map(x=>`<option ${v[k]===x?"selected":""}>${esc(x)}</option>`).join("")}`;
-  if(ab)return `<div class="enc"><div class="f"><label for="clfecha">Fecha de la visita</label><input id="clfecha" type="date" data-clenc="fecha" value="${esc(v.fecha)}"></div>
+  if(ab)return `<section class="cl-encc" aria-label="Datos de la visita"><h3 class="cl-enct">Datos de la visita</h3><div class="enc"><div class="f"><label for="clfecha">Fecha de la visita</label><input id="clfecha" type="date" data-clenc="fecha" value="${esc(v.fecha)}"></div>
       <div class="f"><label for="clrev">${esc(KV.rev||"Revisor(es)")}</label><input id="clrev" data-clenc="revisor" value="${esc(v.revisor||"")}"></div>
       <div class="f"><label for="cladm">${KV.acomp}</label><input id="cladm" data-clenc="administrador" value="${esc(v.administrador||"")}" placeholder="${esc(KV.acompPh)}"></div>
       ${CHX?`<div class="f"><label for="chcasa">Casa</label><input id="chcasa" data-clenc="casa" value="${esc(v.casa||"")}" placeholder="Si el predio tiene más de una, cuál es"></div>
       <div class="f"><label for="chcap">Capacidad (personas)</label><input id="chcap" data-clenc="capacidad" inputmode="numeric" value="${esc(v.capacidad||"")}" placeholder="Ej.: 6"></div>
       <div class="grid2"><div class="f"><label for="chuso">Tipo de uso</label><select id="chuso" data-clenc="uso">${opc("uso",["Huéspedes","Trabajadores","Mixto"])}</select></div>
       <div class="f"><label for="chocu">Ocupación</label><select id="chocu" data-clenc="ocup">${opc("ocup",["Hombres","Mujeres","Mixta"])}</select></div></div>`:""}</div>
-    <div class="cl-enc-ok"><button class="btn" data-a="clEncOk">Listo</button></div>`;
+    <div class="btns cl-enc-ok"><button class="btn" data-a="clEncOk" style="flex:1">Listo, empezar la revisión</button></div></section>`; /* v261 */
   const chTx=CHX?[v.casa,v.capacidad?v.capacidad+" personas":"",v.uso,v.ocup].filter(Boolean).map(esc).join(" · "):"";
   return `<div class="cl-datos"><span class="cld-tx"><b>${esc(fmtD(v.fecha))}</b> · ${esc(v.revisor||"Sin revisor")}${v.administrador?` · ${esc(KV.acompX)}: ${esc(v.administrador)}`:""}${chTx?` · ${chTx}`:""}</span>${ro?"":`<button class="lnk" data-a="clEncEd">Editar</button>`}</div>`;
 }
@@ -4008,10 +4011,10 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=260"></script>
-<script src="modulos/bodega.js?v=260"></script>
-<script src="modulos/rendiciones.js?v=260"></script>
-<script src="modulos/actas-entrega.js?v=260"></script>
+<script src="modulos/checklist.js?v=261"></script>
+<script src="modulos/bodega.js?v=261"></script>
+<script src="modulos/rendiciones.js?v=261"></script>
+<script src="modulos/actas-entrega.js?v=261"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA"].every(k=>window[k]===true); /* v103: todos los módulos */

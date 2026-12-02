@@ -2853,3 +2853,9 @@ th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--i
 /* v260: «Guardar borrador» y «Enviar a aprobación» caben en pantallas angostas */
 #rdbar .rd-ct{display:none}
 @media (max-width:360px){#rdbar .rd-lg{display:none}#rdbar .rd-ct{display:inline}}
+
+/* v261: «Datos de la visita» del check list en una tarjeta, con «Listo, empezar la revisión» al final */
+.cl-encc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;margin:10px 0 14px}
+.cl-enct{margin:0;font-size:16px;color:var(--ink)}
+.cl-encc .enc{margin-top:10px}
+.cl-encc .cl-enc-ok{display:flex;margin:14px 0 0;justify-content:stretch}
