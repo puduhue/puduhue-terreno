@@ -3490,6 +3490,19 @@ function jrOrdenar(th){const tb=th&&th.closest("table"),body=tb&&tb.tBodies[0];i
     const n=dv!==undefined?parseFloat(dv):parseFloat(td.innerText.replace(/[^\d,-]/g,"").replace(",",".")); /* el texto: $1.234 o 84,8 % */
     return isNaN(n)?-Infinity:n};
   [...body.rows].map((r,k)=>({r,k,v:val(r)})).sort((a,b)=>{const c=num?a.v-b.v:a.v.localeCompare(b.v,"es");return (asc?c:-c)||a.k-b.k}).forEach(x=>body.appendChild(x.r))}
+/* v259: en el teléfono, cada celda lleva el nombre de su columna (data-l) y cada tabla un «Ordenar por» */
+const jrThTxt=th=>String(th.innerText||"").replace(/[↕▲▼]/g,"").trim();
+function jrTrasRender(root){if(!root)return;root.querySelectorAll("table.jr-t").forEach(tb=>{const ths=[...(tb.tHead?tb.tHead.rows[0].cells:[])];if(!ths.length)return;
+    const nom=ths.map(jrThTxt);[...tb.tBodies[0].rows].forEach(tr=>[...tr.cells].forEach((td,i)=>{if(i>0&&nom[i]&&!td.dataset.l)td.dataset.l=nom[i]}));
+    const ord=ths.filter(th=>th.dataset.o),w=tb.closest(".jr-tw")||tb;if(!ord.length||tb.tBodies[0].rows.length<2||(w.previousElementSibling&&w.previousElementSibling.classList.contains("jr-ordsel")))return;
+    const ops=[];ord.forEach(th=>{const n=jrThTxt(th),i=ths.indexOf(th),fe=/^(Fecha|Plazo|Última)/.test(n);
+      if(th.dataset.o==="n"){ops.push([i,"d",`${n}: mayor a menor`]);ops.push([i,"a",`${n}: menor a mayor`])}else if(fe){ops.push([i,"d",`${n}: más reciente`]);ops.push([i,"a",`${n}: más antigua`])}else ops.push([i,"a",`${n}: A a Z`])});
+    const lb=document.createElement("label");lb.className="jr-ordsel";lb.innerHTML=`<span>Ordenar por</span><select><option value="">Como viene</option>${ops.map(o=>`<option value="${o[0]}:${o[1]}">${esc(o[2])}</option>`).join("")}</select>`;
+    lb.querySelector("select").addEventListener("change",e=>{const [i,dir]=e.target.value.split(":");const th=ths[+i];if(!th)return;th.setAttribute("aria-sort",dir==="a"?"none":"ascending");jrOrdenar(th)});
+    w.parentNode.insertBefore(lb,w)})}
+/* tarjeta del Inicio (sin el menú de la izquierda: teléfono y tablet) */
+function jrInicioHTML(){try{if(!jefResPuede()||latAncho())return"";const per=today().slice(0,7),n=Object.values(REND).filter(r=>!r.anulada&&puedeJefatura(r)).length,tot=jrDocs(per).reduce((s,x)=>s+x.v,0);
+  return `<button class="jr-ini" data-a="jefr"><span class="jr-ini-i" aria-hidden="true">${JR_ICO}</span><span class="jr-ini-t"><b>Resumen de tu equipo</b><span>${n?`<em>${n} por aprobar</em> · `:""}gasto de ${esc(jrMes(per).toLowerCase())} ${fmtP(tot)}</span></span><span class="jr-ini-c" aria-hidden="true">›</span></button>`}catch(e){console.warn("resumen inicio",e);return""}}
 function jrDetalle(k){const per=JR_PER,L=jrDocs(per),[t,...v]=String(k).split(":"),val=v.join(":");
   const D=L.filter(x=>t==="c"?x.c===val:t==="g"?x.g.id===val:x.p===val).sort((a,b)=>String(a.d.fecha||"").localeCompare(String(b.d.fecha||"")));
   const tit=t==="c"?(val?centroNombre(val):"Sin centro de costo"):t==="g"?(D[0]?D[0].g.n:"Sin tipo de gasto"):val,tot=D.reduce((s,x)=>s+x.v,0);
@@ -3500,7 +3513,7 @@ function jrDetalle(k){const per=JR_PER,L=jrDocs(per),[t,...v]=String(k).split(":
     <div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Fecha")}${JR_TH(col3)}${JR_TH("Documento")}${JR_TH(t==="g"?"Centro de costo":"Tipo de gasto")}${JR_TH("Total","n","jr-num")}<th></th></tr></thead><tbody>${D.map(x=>`<tr data-val="${x.v}">
       <td class="jr-nw" data-v="${esc(x.d.fecha||"")}">${esc(x.d.fecha?fmtD(x.d.fecha):"")}</td><td>${esc(t==="p"?(x.c?centroNombre(x.c):"Sin centro"):x.p)}</td><td><b>${esc(x.d.emisor||"Sin emisor")}</b><span class="jr-sub">${esc(x.d.tipo==="km"?"Kilometraje":x.d.tipo||"")}${x.d.folio?" N° "+esc(x.d.folio):""}</span></td>
       <td>${esc(t==="g"?(x.c?centroNombre(x.c):"Sin centro"):x.g.n)}</td><td class="jr-num">${fmtP(x.v)}</td><td class="jr-acc"><button class="btn jr-btn" data-a="rdAbrirDoc" data-id="${esc(x.r.id)}" data-k="${esc(x.d.k)}" title="Abrir este documento">Abrir</button></td></tr>`).join("")}</tbody></table></div></div>`;
-  document.body.appendChild(m);document.body.style.overflow="hidden";
+  document.body.appendChild(m);document.body.style.overflow="hidden";jrTrasRender(m); /* v259 */
   const cerrar=()=>{m.remove();document.body.style.overflow=""};
   const q=m.querySelector(".jrs-q");if(q){const res=m.querySelector(".jrs-res"),nada=m.querySelector(".jrs-nada"),filas=[...m.querySelectorAll("tbody tr")];
     q.addEventListener("input",()=>{const t=normTxt(q.value.trim());let n=0,s=0;filas.forEach(tr=>{const ok=!t||normTxt(tr.innerText).includes(t);tr.hidden=!ok;if(ok){n++;s+=+tr.dataset.val||0}});
@@ -3537,7 +3550,7 @@ function renderJefR(){
     :vacio(`Sin rendiciones enviadas de ${esc(mesTxt)}.`);
   /* tendencia: los 6 meses hasta el elegido */
   const M6=[5,4,3,2,1,0].map(i=>jrMesAnt(per,i)).map(m=>({m,v:E.filter(r=>r.periodo===m&&JR_EST.includes(r.estado)).reduce((s,r)=>s+totalRend(r),0)})),m6=Math.max(1,...M6.map(x=>x.v));
-  const tend=`<div class="jr-cols" role="list">${M6.map(x=>`<div class="jr-col1${x.m===per?" on":""}" role="listitem" title="${esc(jrMes(x.m))}: ${fmtP(x.v)}"><span class="jr-cv">${x.v?fmtP(x.v):"–"}</span><span class="jr-ct"><i style="height:${x.v?Math.max(2,x.v/m6*100).toFixed(1):0}%"></i></span><span class="jr-cm">${esc(jrMes(x.m).split(" ")[0].slice(0,3))}</span></div>`).join("")}</div>`;
+  const tend=`<div class="jr-cols" role="list">${M6.map(x=>`<div class="jr-col1${x.m===per?" on":""}" role="listitem" title="${esc(jrMes(x.m))}: ${fmtP(x.v)}"><span class="jr-cv">${x.v?`<span class="l">${fmtP(x.v)}</span><span class="c">${x.v>=1e6?"$"+jrN1(x.v/1e6)+" M":"$"+Math.round(x.v/1000)+" mil"}</span>`:"–"}</span><span class="jr-ct"><i style="height:${x.v?Math.max(2,x.v/m6*100).toFixed(1):0}%"></i></span><span class="jr-cm">${esc(jrMes(x.m).split(" ")[0].slice(0,3))}</span></div>`).join("")}</div>`;
   const T=jrTiempos(E),dt=v=>v===null?"Sin datos":`${jrN1(v)} ${Math.round(v*10)===10?"día":"días"}`;
   const dev=E.filter(r=>(r.hist||[]).some(h=>/^devuelta/.test(String(h.a||""))&&String(h.fecha||"").slice(0,7)===per));
   const tiempos=`<div class="jr-ti"><div><span>Envío → aprobación de jefatura</span><b>${dt(T.jef)}</b></div><div><span>Jefatura → aprobación contable</span><b>${dt(T.cont)}</b></div><div><span>Aprobación → contabilizada</span><b>${dt(T.contab)}</b></div></div>
@@ -3560,6 +3573,7 @@ function renderJefR(){
     const CAP=A.filter(a=>a.tipo==="capacitacion"&&String(a.fecha||"").slice(0,7)===per).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
     actas=`<div class="jr-tw"><table class="jr-t"><thead><tr><th>Actas de ${esc(mesTxt)}</th><th class="jr-num">Entregas</th><th class="jr-num">Devoluciones</th><th class="jr-num">En borrador (todas)</th></tr></thead><tbody>${["vivienda","vehiculo","activo"].map(fila).join("")}</tbody></table></div>
       <h3 class="jr-h3">Capacitaciones de ${esc(mesTxt)}</h3>${CAP.length?`<div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Fecha")}${JR_TH("Tema")}${JR_TH("Participantes","n","jr-num")}${JR_TH("Estado")}</tr></thead><tbody>${CAP.map(a=>`<tr><td data-v="${esc(a.fecha||"")}">${esc(fmtD(a.fecha))}</td><td><b>${esc(a.tema||"Sin tema")}</b></td><td class="jr-num">${(a.participantes||[]).filter(p=>p.nombre).length}</td><td class="jr-est">${a.estado==="cerrada"?"Cerrada":"En borrador"}</td></tr>`).join("")}</tbody></table></div>`:vacio(`Sin capacitaciones en ${esc(mesTxt)}.`)}`}
+  setTimeout(()=>jrTrasRender(document.querySelector("main.jr")),0); /* v259 */
   return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Resumen</div>${estadoChip()}</div></div></div>
   <main class="wrap jr">
     <div class="jr-cab"><div><h1>Resumen de tu equipo</h1><p class="jr-cs">${esAdmin()?"Como administrador ves las rendiciones de todas las personas":"Ves las rendiciones de las personas que apruebas y las tuyas"}${verCl?", y el check list de los predios":""}. Toca un centro, un tipo de gasto o una persona para ver sus documentos.</p></div><div class="jr-pers" role="group" aria-label="Mes">${chips}</div></div>
@@ -3586,4 +3600,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="258"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="259"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
