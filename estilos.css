@@ -2807,3 +2807,45 @@ th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--i
 .jrs-q{width:100%;max-width:420px;font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
 .jrs-q:focus{outline:none;border-color:var(--act)}
 .jrs-nada{margin:8px 2px;color:var(--muted);font-size:14px}
+
+/* v259: «Resumen» en el teléfono */
+.jr-ini{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:14px 16px;border-radius:18px;background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 6px 18px rgba(16,40,70,.08)}
+.jr-ini-i{flex:none;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:var(--soft);color:var(--act)}
+.jr-ini-i svg{width:24px;height:24px}
+.jr-ini-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.jr-ini-t b{font-size:16px}.jr-ini-t span{font-size:13.5px;color:var(--muted)}.jr-ini-t em{font-style:normal;font-weight:700;color:var(--m-ink)}
+.jr-ini-c{font-size:24px;color:var(--muted);line-height:1}
+.jr-ordsel{display:none}
+.jr-cv .c{display:none}
+@media (max-width:699px){
+  .jr-ordsel{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13.5px;color:var(--muted)}
+  .jr-ordsel select{flex:1;min-width:0;font:inherit;font-size:14px;padding:7px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+  .jr-tw .jr-t{min-width:0}
+  .jr-t thead{display:none}
+  .jr-t,.jr-t tbody{display:block}
+  .jr-t tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .jr-t tr:last-child{border-bottom:0}
+  .jr-t td{display:block;padding:0;border:0!important;text-align:left!important;font-size:14px}
+  .jr-t td:first-child{flex:1 1 100%;font-size:15px}
+  .jr-t td[data-l]::before{content:attr(data-l) ": ";color:var(--muted);font-size:12.5px;font-weight:400}
+  .jr-t td.jr-acc{flex:1 1 100%;display:flex;justify-content:flex-end;margin-top:4px}
+  .jr-t td.jr-acc::before{content:none}
+  .jr-clic tbody tr:hover td{background:none}
+  .jr-cab{margin-top:8px}
+  .jrs-cab{position:sticky;top:-16px;background:var(--card);z-index:1;padding-top:4px}
+  .jr-t td.jr-acc{flex:0 0 auto;margin:0 0 0 auto}
+  /* el detalle: tarjeta compacta (documento y total arriba; persona o centro; tipo de gasto o centro; fecha) */
+  .jrs .jr-t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:start}
+  .jrs .jr-t td[data-l]::before{content:none}
+  .jrs .jr-t td:nth-child(3){grid-column:1;grid-row:1;font-size:15px}
+  .jrs .jr-t td:nth-child(2){grid-column:1;grid-row:2}
+  .jrs .jr-t td:nth-child(4){grid-column:1;grid-row:3;color:var(--muted);font-size:13px}
+  .jrs .jr-t td:nth-child(1){grid-column:1;grid-row:4;color:var(--muted);font-size:13px}
+  .jrs .jr-t td:nth-child(5){grid-column:2;grid-row:1;font-weight:700;font-size:15px;text-align:right!important}
+  .jrs .jr-t td:nth-child(6){grid-column:2;grid-row:2/span 3;align-self:end;margin:0}
+  /* barras: el nombre arriba, entero */
+  .jr-bar{grid-template-columns:minmax(0,1fr) auto;row-gap:3px}
+  .jr-bn{grid-column:1/-1;white-space:normal}
+  /* tendencia: montos cortos */
+  .jr-cv .l{display:none}.jr-cv .c{display:inline}
+}
