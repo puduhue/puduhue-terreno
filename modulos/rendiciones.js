@@ -2328,7 +2328,7 @@ function renderRDV(){
   else if(esContab()&&r.estado==="contabilizada")acciones=`${(n=>rdPuedeAdjuntar(r)?n?`<div class="btns"><button class="btn pri" data-a="rdFinnAdj" style="flex:1" ${RD_FINN?"disabled":""}>${RD_FINN==="adj"?"Adjuntando en FinnegansGO…":`Adjuntar documentos en FinnegansGO (${n})`}</button></div><p class="note">Sube al asiento el resumen y cada documento que todavía no está adjunto.</p>`:`<p class="note">El resumen y ${(m=>m===1?"el documento":`los ${m} documentos`)(rdAdjLista(r).length-1)} están adjuntos al asiento en FinnegansGO.</p>`:"")(rdPuedeAdjuntar(r)?rdAdjFaltan(r).length:0)}<div class="btns"><button class="btn" data-a="rdImpUna">Excel para FinnegansGO</button></div>`; /* v182 */
   acciones+=kmContabBotonHTML(r); /* v252: Contabilidad agrega a mano el viaje no registrado */
   const resR=accRes(fmtP(totalRend(r)),`${D.length} ${D.length===1?"documento":"documentos"}${inc&&edit?` · <em>faltan datos en ${inc}</em>`:(jef||con)?`${(n=>n?` · ${n} ${n===1?"revisado":"revisados"}`:"")(D.filter(d=>d.estadoRev==="ok").length)}${obs?` · ${obs} por corregir`:""}`:""}`);
-  const barra=edit&&D.length?accBar("rdbar",resR,`<button class="btn pri" data-a="rdEnviar" ${inc?"disabled":""}>${r.estado==="observada"?"Reenviar":"Enviar a aprobación"}</button>`)
+  const barra=edit&&D.length?accBar("rdbar",resR,`<button class="btn" data-a="rdGuardarBorr"><span class="rd-lg">${r.estado==="observada"?"Guardar y salir":"Guardar borrador"}</span><span class="rd-ct">Guardar</span></button><button class="btn pri" data-a="rdEnviar" ${inc?"disabled":""}><span class="rd-lg">${r.estado==="observada"?"Reenviar":"Enviar a aprobación"}</span><span class="rd-ct">${r.estado==="observada"?"Reenviar":"Enviar"}</span></button>`)
     :jef?accBar("rdbar",resR,`<button class="btn" data-a="rdDevolver">Devolver${obs?` (${obs})`:""}</button><button class="btn pri" data-a="rdAprobarJef">Aprobar</button>`)
     :con?accBar("rdbar",resR,`<button class="btn" data-a="rdDevolver">Devolver${obs?` (${obs})`:""}</button><button class="btn pri" data-a="rdAprobarCont" ${A&&A.bloq?"disabled":""}>Aprobar imputación</button>`):"";
   const perSel=con?`<select id="rdPer" data-rdr="persona"><option value="">${esc(r.persona&&r.persona.nombre||"Elegir…")}${r.persona&&r.persona.rut?"":" (sin RUT)"}</option>${colabs().slice().sort((a,b)=>cmpEs(a.nombre,b.nombre)).map(x=>`<option value="${esc(x.rut)}" ${r.persona&&normRut(r.persona.rut)===normRut(x.rut)?"selected":""}>${esc(x.nombre)} · ${esc(x.rut)}</option>`).join("")}</select>`:"";
@@ -2827,6 +2827,8 @@ async function rdClick(A,b){
   if(A==="rdDoc"){const d=rdv&&rdv.docs[b.dataset.k];if(!d)return true;RD_ELIGE=null;rdd=d;go("rdd");return true}
   if(A==="rdIrDoc"){await rdIrDoc(b.dataset.k);return true}
   if(A==="rdVolver"){await flush();RD_ELIGE=null;rdd=null;RD_COLA=null;go("rdv");return true}
+  if(A==="rdGuardarBorr"){const r=rdv;if(!r||!editaPersona(r))return true;await flush();const id=r.id,dev=r.estado==="observada"; /* v260: dice que se guardó */
+    rdv=null;rdd=null;RD_COLA=null;rdTab="mias";go("rd");toast(dev?"Cambios guardados. Recuerda reenviarla cuando esté lista.":"Rendición guardada como borrador. Puedes seguir cuando quieras.",4500);esperarFotos(id);return true}
   if(A==="rdReleer"){if(!rdd)return true;if(editaPersona(rdv)){rdd.revisadoManual=false;await leerDoc(rdv,rdd)}else if(rdRevLee(rdv))await leerDoc(rdv,rdd);return true} /* v236: también Contabilidad */
   if(A==="rdReleerTodo"){const r=rdv;if(!r||!(editaPersona(r)||rdRevLee(r)))return true;const L=docsLecFallo(r);if(!L.length)return true;toast(L.length===1?"Leyendo la foto…":`Leyendo ${L.length} fotos…`);
     for(const d of L){if(r.docs[d.k]===d)await leerDoc(r,d)}const n=L.filter(d=>d.lectura&&d.lectura.estado==="ok").length;
@@ -3600,4 +3602,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="259"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="260"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
