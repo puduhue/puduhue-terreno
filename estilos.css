@@ -2859,3 +2859,9 @@ th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--i
 .cl-enct{margin:0;font-size:16px;color:var(--ink)}
 .cl-encc .enc{margin-top:10px}
 .cl-encc .cl-enc-ok{display:flex;margin:14px 0 0;justify-content:stretch}
+
+/* v263: viaje en curso: recuadro «Viaje iniciado» y los dos botones (terminar o salir) */
+.kmok{display:flex;flex-direction:column;gap:3px;background:var(--b-bg);border-left:5px solid var(--b-ink);border-radius:12px;padding:12px 14px;margin:6px 0 12px;font-size:15px;color:var(--ink)}
+.kmok b{color:var(--b-ink);font-size:16px}
+.kmbtns{flex-direction:column;align-items:stretch}
+.kmbtns .btn{width:100%}
