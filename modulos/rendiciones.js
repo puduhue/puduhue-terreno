@@ -1561,10 +1561,19 @@ const esMonMsg=m=>/^En (dólares|euros):/.test(m);
 function msgCorto(m){m=String(m||"");{const q=/^Documento duplicado: ya lo rindió (.+?)(?: el \d\d-\d\d)?\./.exec(m);if(q)return "Ya lo rindió "+q[1];const q2=/^Posible duplicado: (.+?) rindió uno igual/.exec(m);if(q2)return "¿El mismo que "+q2[1]+"?";if(/^Posible repetido/.test(m))return "¿Repetido aquí?";if(/^Documento duplicado: ya está en otra rendición tuya/.test(m))return "Ya está en otra rendición tuya"} /* v233: corto */
   const T=[[/^Falta el tipo de gasto/,"Falta el tipo de gasto"],[/^Falta el centro de costo/,"Falta el centro de costo"],[/^Falta la foto/,"Falta la foto"],[/^Falta el total/,"Falta el total"],
     [/^Falta el RUT/,"Falta el RUT del emisor"],[/^Revisa el N°/,"N° repetido con otra boleta"],[/^Total cambiado a mano/,"Total cambiado a mano"],[/^No es boleta ni factura/,"No es boleta ni factura"],[/^Documento duplicado/,"Documento repetido"],
-    [/^Posible duplicado/,"Posible duplicado"],[/^En (dólares|euros):.*= \$[\d.]+\.$/,"En dólares, pasado a pesos"],[/^En (dólares|euros)/,"En dólares: revisa el total en pesos"],[/^La fecha es futura/,"Fecha futura"],[/^Tipo de documento no válido/,"Tipo de documento no válido"],[/^El RUT .* no calza|^El RUT .* incompleto/,"RUT con error"]];
+    [/^Posible duplicado/,"Posible duplicado"],[/^En (dólares|euros):.*= \$[\d.]+\.$/,"En dólares, pasado a pesos"],[/^En (dólares|euros)/,"En dólares: revisa el total en pesos"],[/^La fecha es futura/,"Fecha futura"],[/^Revisa la fecha/,"¿Día y mes al revés?"],[/^Tipo de documento no válido/,"Tipo de documento no válido"],[/^El RUT .* no calza|^El RUT .* incompleto/,"RUT con error"]];
   const x=T.find(([r])=>r.test(m));if(x)return x[1];const s=m.split(/(?<=\.)\s/)[0].replace(/\.$/,"");return s.length>60?s.slice(0,57)+"…":s}
 const esNoBolMsg=m=>/^No es boleta ni factura/.test(m),esNumMsg=m=>/^Revisa el N°/.test(m);
 const docAntes=(x,y)=>{const a=String(x.creado||""),b=String(y.creado||"");return a<b||(a===b&&String(x.k||"")<String(y.k||""))};
+/* v262: fechas. fISO completa con ceros (2026-12-2 → 2026-12-02); fInvertida dice si el día y el mes pudieron leerse al revés
+   (la fecha tiene más de 60 días al subir el documento y, dada vuelta, queda dentro de esos 60 días); fechaRevesDoc la aplica a un documento */
+const fISO=s=>{const m=String(s||"").trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(!m||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)return "";return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`};
+const fDias=(a,b)=>Math.round((new Date(b+"T12:00:00Z")-new Date(a+"T12:00:00Z"))/864e5);
+function fInvertida(f,hoy,futura){const m=String(f||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m||+m[3]>12||m[3]===m[2])return "";
+  const sw=fISO(`${m[1]}-${m[3]}-${m[2]}`);if(!sw||sw>hoy||new Date(sw+"T12:00:00Z").getUTCDate()!==+m[2])return "";
+  return futura?(f>hoy?sw:""):(fDias(f,hoy)>60&&fDias(sw,hoy)<=60?sw:"")}
+const fechaRevesDoc=(d,futura)=>d.fecha&&!d.fechaMano&&!(d.timbre&&d.timbre.fe)&&!esKm(d)?fInvertida(d.fecha,futura?today():(String(d.creado||"").slice(0,10)||today()),futura):"";
+const fechaRevesTxt=f=>{const [,m,d]=f.split("-");return `¿Es el ${+d} de ${FD_MESL[+m-1]}? Puede que el día y el mes se hayan leído al revés.`};
 /* Problemas de un documento: b impide enviar · a advertencia (se envía igual y quien revisa la ve) */
 function problemasDoc2(r,d){
   const b=[],a=[];
@@ -1588,7 +1597,8 @@ function problemasDoc2(r,d){
     const msg=c.length<8?`El RUT ${d.rut} está incompleto.`:`El RUT ${d.rut} no calza: con esos números el dígito verificador sería -${rutDV(d.rut)}. Revisa la foto; la lectura pudo confundir un número.`;
     if(rutObl)b.push(msg);else a.push(msg+" Mientras no se corrija, no se usa (en boletas el RUT es opcional).")}
   if(rutObl&&!String(d.rut||"").trim())b.push(`Falta el RUT del emisor: en ${d.tipo==="factura"?"facturas":"boletas de honorarios"} es obligatorio (viene impreso en el documento).`);
-  if(d.fecha&&d.fecha>today())b.push("La fecha es futura.");
+  if(d.fecha&&d.fecha>today()){const sw=fechaRevesDoc(d,true);b.push("La fecha es futura."+(sw?" "+fechaRevesTxt(sw):""))}
+  else if(r.estado!=="aprobada"&&r.estado!=="contabilizada"){const sw=fechaRevesDoc(d);if(sw)a.push("Revisa la fecha: "+fechaRevesTxt(sw).replace("¿Es","¿es"))} /* v262 */
   if(!esNC(d)){if(!centroDoc(r,d))b.push("Falta el centro de costo.");
   if(!gastoDe(d))b.push("Falta el tipo de gasto.")} /* v230: la nota de crédito usa los del documento que rebaja */
   /* v133 (M-17): el N° se compara sin ceros a la izquierda; solo la copia más nueva queda bloqueada (la original sigue su curso) */
@@ -1917,8 +1927,8 @@ async function leerDoc(r,d){
     if(!res.ok)throw j;
     const x=j.datos||{};
     d.lectura={estado:"ok",totalIA:Math.round(num(x.total))||0,confianza:+x.confianza||0,problemas:Array.isArray(x.problemas)?x.problemas:[],legible:x.legible!==false,hora:j.hora,modelo:j.modelo};if(j.revision)d.lectura.revision={modelo:j.revision.modelo,motivos:(j.revision.motivos||[]).slice(0,6),error:j.revision.error||undefined};
-    if(!d.revisadoManual){if(x.tipo&&TIPO_DOC[x.tipo])d.tipo=x.tipo;if(x.emisor)d.emisor=String(x.emisor).slice(0,80);if(x.rut_emisor)d.rut=rutLimpio(x.rut_emisor);if(x.folio)d.folio=String(x.folio).trim();if(x.fecha&&/^\d{4}-\d{2}-\d{2}$/.test(x.fecha))d.fecha=x.fecha;if(num(x.total)>0)d.total=Math.round(num(x.total));if(num(x.neto)>0)d.neto=Math.round(num(x.neto));if(num(x.iva)>0)d.iva=Math.round(num(x.iva));if(x.glosa&&(!d.glosa||d.glosaTimbre)){d.glosa=String(x.glosa).slice(0,120);delete d.glosaTimbre}}
-    if(d.revisadoManual){if(!d.emisor&&x.emisor)d.emisor=String(x.emisor).slice(0,80);if(!d.rut&&x.rut_emisor)d.rut=rutLimpio(x.rut_emisor);if(!d.folio&&x.folio)d.folio=String(x.folio).trim();if(!d.fecha&&x.fecha&&/^\d{4}-\d{2}-\d{2}$/.test(x.fecha))d.fecha=x.fecha} /* v235: al releer, solo lo que falta */
+    if(!d.revisadoManual){if(x.tipo&&TIPO_DOC[x.tipo])d.tipo=x.tipo;if(x.emisor)d.emisor=String(x.emisor).slice(0,80);if(x.rut_emisor)d.rut=rutLimpio(x.rut_emisor);if(x.folio)d.folio=String(x.folio).trim();if(fISO(x.fecha))d.fecha=fISO(x.fecha);if(num(x.total)>0)d.total=Math.round(num(x.total));if(num(x.neto)>0)d.neto=Math.round(num(x.neto));if(num(x.iva)>0)d.iva=Math.round(num(x.iva));if(x.glosa&&(!d.glosa||d.glosaTimbre)){d.glosa=String(x.glosa).slice(0,120);delete d.glosaTimbre}}
+    if(d.revisadoManual){if(!d.emisor&&x.emisor)d.emisor=String(x.emisor).slice(0,80);if(!d.rut&&x.rut_emisor)d.rut=rutLimpio(x.rut_emisor);if(!d.folio&&x.folio)d.folio=String(x.folio).trim();if(!d.fecha&&fISO(x.fecha))d.fecha=fISO(x.fecha)} /* v235: al releer, solo lo que falta */
     if(x.rut_receptor)d.rutReceptor=rutLimpio(x.rut_receptor);if(x.receptor)d.receptor=String(x.receptor).slice(0,80);
     if(num(x.propina)>0)d.propina=Math.round(num(x.propina));else delete d.propina; /* v135: propina aparte (el total la incluye) */
     {const h=/^(\d{1,2}):(\d{2})/.exec(String(x.hora||""));if(h&&+h[1]<24&&+h[2]<60)d.horaDoc=h[1].padStart(2,"0")+":"+h[2];else delete d.horaDoc} /* v234: la hora impresa distingue dos pasadas del mismo peaje */
@@ -2990,7 +3000,7 @@ function rdInput(ev){const t=ev.target;if(!rdv||!rdd)return false;const f=t.data
   if(f==="tipo"&&rdd.tipo==="peaje"&&!rdd.gasto&&catalogo().some(c=>c.id===GASTO_PEAJE))rdd.gasto=GASTO_PEAJE;
   if(f==="tipo"&&esNC(rdd))ncAuto(rdv,rdd); /* v230 */
   rdd.revisadoManual=true;rdTouch();
-  if(f==="fecha"){rdFechaLuego(t);return true}
+  if(f==="fecha"){rdd.fechaMano=true;rdFechaLuego(t);return true} /* v262: escrita a mano, no se avisa «¿día y mes al revés?» */
   if(ev.type==="change")sinPerderFoco(render);else if(["tipo","centro","gasto","bu","dist"].includes(f))render();return true}
 /* v108: la fecha se redibuja al salir del campo. Al escribirla con el teclado (computador), Chrome dispara input/change
    en cuanto el valor es válido y, entre un número y otro, document.activeElement pasa a <body> sin blur: redibujar ahí
@@ -3602,4 +3612,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="261"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="262"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

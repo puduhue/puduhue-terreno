@@ -53,8 +53,8 @@ export async function convertirMoneda(datos, fetchFn) {
 }
 
 export const PROMPT_BOLETA = `Eres un asistente contable chileno. Lee la foto de este documento tributario (boleta, factura, boleta de honorarios, vale o comprobante) y devuelve SOLO un objeto JSON, sin texto adicional ni marcas de código, con esta forma exacta:
-{"legible":true,"tipo":"boleta|factura|boleta_honorarios|vale|otro","emisor":"razón social o nombre del comercio","rut_emisor":"12.345.678-9 o cadena vacía","folio":"número de boleta o factura, cadena vacía si no se ve","fecha":"AAAA-MM-DD o cadena vacía","hora":"HH:MM impresa en el documento, o cadena vacía","neto":0,"iva":0,"total":0,"propina":0,"moneda":"CLP","glosa":"descripción breve de lo comprado, máximo 12 palabras","rut_receptor":"RUT del cliente al que se emitió (solo facturas), o cadena vacía","receptor":"razón social del cliente (solo facturas), o cadena vacía","problemas":["lista de problemas: foto borrosa, documento cortado, no se lee el total, no se lee el folio, no se lee la fecha, no es un documento tributario, etc."],"confianza":0.0}
-Reglas: los montos son números enteros en pesos chilenos, sin puntos ni símbolos; si el documento no desglosa IVA (boletas), deja neto e iva en 0 y pon solo el total; si el total no se lee con claridad, pon 0 y agrégalo a problemas; la fecha en formato AAAA-MM-DD, interpretando día/mes/año como en Chile; el RUT con puntos y guion si aparece; verifica el dígito verificador del RUT (módulo 11) y, si no calza, vuelve a mirar cada número (es común confundir 0, 6, 8 y 9, o 1 y 7); si aun así no calza, déjalo tal como se ve y agrega "RUT con dígito verificador que no calza" a problemas; en facturas, revisa que neto + IVA = total y que el IVA sea el 19 % del neto (salvo facturas exentas); confianza entre 0 y 1 según cuán seguro estés del total, la fecha y el folio. Comprobantes de pago con tarjeta: si dice «VÁLIDO COMO BOLETA» (Mercado Pago, Getnet, SumUp, Transbank u otro), tipo "boleta" y en "folio" el número de operación o transacción impreso (por ejemplo «Operación #188215521371» → "188215521371"); si no dice «válido como boleta» (solo «comprobante de venta», «copia cliente», «acepto pagar según contrato»), tipo "vale". En "folio" va solo el número del documento: nunca uses números de la dirección del comercio (calle, número o local), del terminal, de la caja, de la tienda, de la tarjeta ni del código de autorización. Moneda: si el documento está en otra moneda (por ejemplo dólares, «USD», «US$»), pon en "moneda" su código ("USD" o "EUR") y en "total_moneda" el total con decimales tal como aparece, como número con punto decimal (por ejemplo 23.8); en ese caso deja "total", "neto" e "iva" en 0 (el servidor calcula los pesos). Si la imagen no es un documento tributario, legible=false y explica en problemas. "propina": la propina o el servicio voluntario si el comprobante lo muestra aparte (0 si no); el total es lo que se pagó, con la propina incluida si está en el mismo comprobante. Comprobantes de peaje o de autopista (concesionarias): en "folio" va el número que identifica el ticket, el que sigue a «Id:», «N°» o «Ticket», o el número impreso junto al código de barras, sin espacios (ese número distingue cada pasada); en "hora" la hora impresa. En "problemas" anota solo lo que pueda dejar mal leído un dato (total, fecha, folio, RUT, neto o IVA); si los datos se leen bien, deja la lista vacía (no anotes manchas, arrugas, propinas ni redondeos que no cambian los datos).`;
+{"legible":true,"tipo":"boleta|factura|boleta_honorarios|vale|otro","emisor":"razón social o nombre del comercio","rut_emisor":"12.345.678-9 o cadena vacía","folio":"número de boleta o factura, cadena vacía si no se ve","fecha":"AAAA-MM-DD o cadena vacía","fecha_impresa":"la fecha tal como está impresa, con sus separadores (por ejemplo 2026-12-2, 02/12/2026 o 2 DIC 26), o cadena vacía","hora":"HH:MM impresa en el documento, o cadena vacía","neto":0,"iva":0,"total":0,"propina":0,"moneda":"CLP","glosa":"descripción breve de lo comprado, máximo 12 palabras","rut_receptor":"RUT del cliente al que se emitió (solo facturas), o cadena vacía","receptor":"razón social del cliente (solo facturas), o cadena vacía","problemas":["lista de problemas: foto borrosa, documento cortado, no se lee el total, no se lee el folio, no se lee la fecha, no es un documento tributario, etc."],"confianza":0.0}
+Reglas: los montos son números enteros en pesos chilenos, sin puntos ni símbolos; si el documento no desglosa IVA (boletas), deja neto e iva en 0 y pon solo el total; si el total no se lee con claridad, pon 0 y agrégalo a problemas; la fecha en formato AAAA-MM-DD: si la fecha impresa empieza con el año de 4 dígitos (2026-12-2 o 2026/12/02, común en tickets de peaje y comprobantes de tarjeta), el orden es año-mes-día (2026-12-2 es el 2 de diciembre: 2026-12-02); si termina con el año (02-12-2026 o 2/12/26), es día-mes-año como en Chile; nunca inviertas el día y el mes; el RUT con puntos y guion si aparece; verifica el dígito verificador del RUT (módulo 11) y, si no calza, vuelve a mirar cada número (es común confundir 0, 6, 8 y 9, o 1 y 7); si aun así no calza, déjalo tal como se ve y agrega "RUT con dígito verificador que no calza" a problemas; en facturas, revisa que neto + IVA = total y que el IVA sea el 19 % del neto (salvo facturas exentas); confianza entre 0 y 1 según cuán seguro estés del total, la fecha y el folio. Comprobantes de pago con tarjeta: si dice «VÁLIDO COMO BOLETA» (Mercado Pago, Getnet, SumUp, Transbank u otro), tipo "boleta" y en "folio" el número de operación o transacción impreso (por ejemplo «Operación #188215521371» → "188215521371"); si no dice «válido como boleta» (solo «comprobante de venta», «copia cliente», «acepto pagar según contrato»), tipo "vale". En "folio" va solo el número del documento: nunca uses números de la dirección del comercio (calle, número o local), del terminal, de la caja, de la tienda, de la tarjeta ni del código de autorización. Moneda: si el documento está en otra moneda (por ejemplo dólares, «USD», «US$»), pon en "moneda" su código ("USD" o "EUR") y en "total_moneda" el total con decimales tal como aparece, como número con punto decimal (por ejemplo 23.8); en ese caso deja "total", "neto" e "iva" en 0 (el servidor calcula los pesos). Si la imagen no es un documento tributario, legible=false y explica en problemas. "propina": la propina o el servicio voluntario si el comprobante lo muestra aparte (0 si no); el total es lo que se pagó, con la propina incluida si está en el mismo comprobante. Comprobantes de peaje o de autopista (concesionarias): en "folio" va el número que identifica el ticket, el que sigue a «Id:», «N°» o «Ticket», o el número impreso junto al código de barras, sin espacios (ese número distingue cada pasada); en "hora" la hora impresa. En "problemas" anota solo lo que pueda dejar mal leído un dato (total, fecha, folio, RUT, neto o IVA); si los datos se leen bien, deja la lista vacía (no anotes manchas, arrugas, propinas ni redondeos que no cambian los datos).`;
 
 const TD_NOMBRE = { 33: "factura electrónica", 34: "factura exenta electrónica", 39: "boleta electrónica", 41: "boleta exenta electrónica", 46: "factura de compra electrónica", 48: "comprobante de pago electrónico", 52: "guía de despacho electrónica", 56: "nota de débito electrónica", 61: "nota de crédito electrónica" };
 const TD_TIPO = { 33: "factura", 34: "factura", 46: "factura", 39: "boleta", 41: "boleta", 48: "boleta" };
@@ -96,6 +96,35 @@ async function llamar(env, modelo, contenido, revision) {
   if (!datos || typeof datos !== "object") throw { status: 502, error: j.stop_reason === "max_tokens" ? "La lectura quedó incompleta." : "No se pudo interpretar la lectura de la boleta.", detalle: texto.slice(0, 300) };
   return { datos, uso: j.usage || null, modelo: j.model || modelo };
 }
+/* v241: fechas. La impresa manda: 2026-12-2 es año-mes-día; 02-12-26 y 2 DIC 2026 son día-mes-año. AAAA-M-D se completa con ceros. */
+const MESES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, jan: 1, apr: 4, aug: 8, dec: 12 };
+export function isoValida(y, m, d) {
+  y = +y; m = +m; d = +d; if (y < 100) y += 2000;
+  if (!(y >= 2020 && y <= 2099 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return "";
+  const t = new Date(Date.UTC(y, m - 1, d)); if (t.getUTCMonth() !== m - 1) return "";
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+export function fechaDeTexto(s) {
+  s = String(s || "").trim().toLowerCase(); if (!s) return ""; let m;
+  if ((m = s.match(/(?:^|\D)(\d{4})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})(?!\d)/))) return isoValida(m[1], m[2], m[3]);
+  if ((m = s.match(/(?:^|\D)(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{4}|\d{2})(?!\d)/))) return isoValida(m[3], m[2], m[1]);
+  if ((m = s.match(/(?:^|[^\da-zñ])(\d{1,2})\s*(?:de\s+)?[-\/.]?\s*([a-zñ]{3})[a-zñ]*\.?\s*(?:del?\s+)?[-\/.]?\s*(\d{4}|\d{2})(?!\d)/))) return MESES[m[2]] ? isoValida(m[3], MESES[m[2]], m[1]) : "";
+  return "";
+}
+export function normalizarFecha(x) {
+  if (!x || typeof x !== "object") return x;
+  const f = String(x.fecha || "").trim(), m = f.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) x.fecha = isoValida(m[1], m[2], m[3]) || f;
+  const fi = fechaDeTexto(x.fecha_impresa); if (fi && fi !== x.fecha) { x.fecha_lectura = x.fecha; x.fecha = fi }
+  return x;
+}
+/* ¿día y mes al revés? La fecha tiene más de 60 días y, dada vuelta, queda dentro de los últimos 60 (hasta «hoy») */
+const diasEntre = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
+export function fechaInvertida(f, hoy) {
+  const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m || !/^\d{4}-\d{2}-\d{2}$/.test(String(hoy || ""))) return "";
+  if (+m[3] > 12 || m[3] === m[2]) return "";
+  const sw = isoValida(m[1], m[3], m[2]); if (!sw || sw > hoy) return "";
+  return diasEntre(f, hoy) > 60 && diasEntre(sw, hoy) <= 60 ? sw : "";
+}
 /* el timbre manda: tipo, RUT, número, fecha y total quedan como dice el SII */
 export function aplicarTimbre(d, t) {
   if (!t) return d;
@@ -122,6 +151,7 @@ export function revisarLectura(x, timbre, hoy, op) {
     if (!(tot > 0)) m.push("no se leyó el total");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.fecha || ""))) m.push("no se leyó la fecha");
     else if (hoy && x.fecha > hoy) m.push("la fecha quedó en el futuro");
+    else if (hoy && fechaInvertida(x.fecha, hoy)) m.push("el día y el mes de la fecha podrían estar invertidos (si la fecha impresa empieza con el año, es año-mes-día)"); /* v241 */
     if (x.rut_emisor && !rutOk(x.rut_emisor)) m.push("el RUT del emisor no cuadra con su dígito verificador");
     if ((tipo === "boleta" || tipo === "factura") && !String(x.folio || "").trim()) m.push("no se leyó el número del documento");
     else if (!String(x.folio || "").trim() && /peaje|concesionari|autopista|autov[ií]a|t[uú]nel/i.test(`${x.emisor || ""} ${x.glosa || ""}`)) m.push("no se leyó el número del ticket de peaje"); /* v234: sin número no se distingue una pasada de una foto repetida */
@@ -168,14 +198,14 @@ export async function leerBoleta(env, { imagen, mime, tipos, timbre, escaneo }) 
   const m1 = env.MODELO_LECTURA || MODELO_LECTURA, m2 = env.MODELO_REVISION || MODELO_REVISION;
   const esc = !!(escaneo && t), p = promptBoleta(tipos, t, esc);
   const r1 = await llamar(env, m1, [img, { type: "text", text: p }], false);
-  aplicarTimbre(r1.datos, t);
+  normalizarFecha(r1.datos); aplicarTimbre(r1.datos, t);
   const hoy = new Date(Date.now() - 3 * 3600 * 1000 + 86400000).toISOString().slice(0, 10); /* mañana en Chile: margen por zona horaria */
   const motivos = revisarLectura(r1.datos, t, hoy, { escaneo: esc });
   if (!motivos.length || !m2 || m2 === "no") return { datos: marcarDiferencia(r1.datos, t), uso: r1.uso, modelo: r1.modelo, revision: null };
   try {
     const p2 = p + `\n\nUna primera lectura automática devolvió este JSON:\n${JSON.stringify(r1.datos)}\nHay que revisar: ${motivos.join("; ")}. Mira la imagen con mucho cuidado, corrige lo que esté mal y devuelve el JSON completo, con la misma forma.`;
     const r2 = await llamar(env, m2, [img, { type: "text", text: p2 }], true);
-    aplicarTimbre(r2.datos, t);
+    normalizarFecha(r2.datos); aplicarTimbre(r2.datos, t);
     return { datos: marcarDiferencia(r2.datos, t), uso: r1.uso, modelo: r1.modelo, revision: { modelo: r2.modelo, motivos, uso: r2.uso, pendientes: revisarLectura(r2.datos, t, hoy, { escaneo: esc }) } };
   } catch (e) {
     return { datos: marcarDiferencia(r1.datos, t), uso: r1.uso, modelo: r1.modelo, revision: { modelo: m2, motivos, error: (e && e.error) || "no se pudo revisar" } };
