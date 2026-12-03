@@ -3103,10 +3103,11 @@ function renderRDKm(){const E=KMED,r=E&&E.r;if(!r)return renderRD();const t=kmTa
     <div class="btns"><button class="btn" data-a="rdKmVolver">Cancelar</button><button class="btn pri" data-a="rdKmIniciar" style="flex:1">Iniciar viaje</button></div>
   </main>`;
   if(E.modo==="curso")return cab+`<main class="wrap kmw">
+    <div class="kmok" role="status"><b>Viaje iniciado a las ${kmHora(v.hIni)}</b><span>Ya puedes salir de la app o cerrarla: el viaje queda guardado en el teléfono.</span></div>
     <div class="kmpts">${fila("A","o",E.o,`Salida ${kmHora(v.hIni)}`)}${fila("B","d",null,"","Se marca al terminar el viaje")}</div>
     ${mapa}
-    <p class="note">Puedes cerrar la app durante el viaje. Al llegar, ábrela y toca <b>Terminar viaje</b>: la app guarda dónde llegaste. El viaje también aparece en «Para hoy».</p>
-    <div class="btns"><button class="btn pri" data-a="rdKmTerminar" style="flex:1">Terminar viaje</button></div>
+    <p class="note">Al llegar, abre la app y toca <b>Terminar viaje</b> apenas llegues: la llegada se marca donde estés en ese momento. Mientras tanto, el viaje aparece en «Para hoy» y en la rendición.</p>
+    <div class="btns kmbtns"><button class="btn pri" data-a="rdKmTerminar">Terminar viaje</button><button class="btn" data-a="rdKmVolver">Salir y seguir viajando</button></div>
     <p class="kmcanc"><button type="button" class="lnk" data-a="rdKmCancelarV">Cancelar el viaje</button></p>
   </main>`;
   return cab+`<main class="wrap kmw">
@@ -3612,4 +3613,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="262"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="263"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
