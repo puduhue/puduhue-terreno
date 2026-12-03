@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 263 | 2026-12-03 | [83155bb](https://github.com/puduhue/puduhue-terreno/tree/83155bb) | Rendiciones: viaje en curso más claro: «Viaje iniciado a las HH:MM · Ya puedes salir de la app o cerrarla», «Terminar viaje» y «Salir y seguir viajando», y aviso de terminarlo apenas se llega. |
 | 262 | 2026-12-03 | [d25f498](https://github.com/puduhue/puduhue-terreno/tree/d25f498) | Rendiciones: fechas con el año primero (2026-12-2) se leen como año-mes-día (servidor v241); aviso «Revisa la fecha: ¿es el …?» si el día y el mes parecen invertidos. |
 | 261 | 2026-12-02 | [0d47518](https://github.com/puduhue/puduhue-terreno/tree/0d47518) | Check list: los datos de la visita en una tarjeta con «Listo, empezar la revisión»; se ocultan solos al marcar el primer punto o con «Siguiente sin revisar». |
 | 260 | 2026-12-02 | [2f6dadc](https://github.com/puduhue/puduhue-terreno/tree/2f6dadc) | Rendiciones: botón «Guardar borrador» (devuelta: «Guardar y salir») junto a «Enviar a aprobación»; vuelve a «Mis rendiciones» y avisa que quedó guardada. |
