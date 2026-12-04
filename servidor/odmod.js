@@ -71,13 +71,32 @@ export async function permisosSrv(env, ahora = Date.now()) {
   }
   PERM = x; PERM_T = ahora; return x;
 }
-/* lo mismo que permDe y permMio en la app: «no», «ver» o «agregar» (en un módulo que solo se ve, «ver» cuenta como «agregar») */
+/* lo mismo que permDe y permMio en la app: «no», «ver» o «agregar» (en un módulo que solo se ve, «ver» cuenta como «agregar»).
+   v242: el Check list por tipo: clv (visitas a predios y casas de huéspedes), clb (bodegas) y clc (camionetas); sin la clave vale
+   la de "cl"; y "cl" es la más amplia de las tres. */
+export const CL_SUB = ["clv", "clb", "clc"];
+export const TIPO_SUB = { visitas: "clv", huespedes: "clv", bodega: "clb", camionetas: "clc" };
+const permMax = L => L.includes("agregar") ? "agregar" : L.includes("ver") ? "ver" : "no";
 export function permDe(P, mod, correos) {
   const m = MODS[mod], per = (P && P.personas) || {};
   const c = correos.find(x => x && per[x]); if (!c) return "agregar";
-  const v = per[c][mod];
-  return v === "no" || (v === "ver" && !(m && m.soloVer)) ? v : "agregar";
+  const p = per[c] || {}, n = v => v === "no" || (v === "ver" && !(m && m.soloVer)) ? v : "agregar";
+  if (CL_SUB.includes(mod)) return n(p[mod] !== undefined ? p[mod] : p.cl);
+  if (mod === "cl" && CL_SUB.some(k => p[k] !== undefined)) return permMax(CL_SUB.map(k => permDe(P, k, correos)));
+  return n(p[mod]);
 }
+/* v242: ¿puede leer o editar este tipo de check list? (el administrador, todo) */
+export const veTipo = (P, correos, quien, tipo) => quien.admin || permDe(P, TIPO_SUB[tipo || "visitas"] || "clv", correos) !== "no";
+export function revisarTipo(P, correos, quien, tipo, op = {}) {
+  if (quien.admin) return [];
+  const k = TIPO_SUB[tipo || "visitas"] || "clv", p = permDe(P, k, correos);
+  if (p === "agregar") return [];
+  if ((tipo === "bodega") && (op.traspaso || op.archivo) && permDe(P, "clv", correos) === "agregar") return []; /* la copia de bodega de una visita (v58) */
+  const nom = { clv: "el check list de visitas a predios", clb: "el check list de bodegas", clc: "el check list de camionetas" }[k];
+  return [p === "ver" ? `en ${nom} solo puede ver` : `no tiene acceso a ${nom}`];
+}
+const clParcial = (P, correos, quien) => !quien.admin && CL_SUB.some(k => permDe(P, k, correos) !== "agregar");
+const TIPOS_VISTOS = new Map(); /* v242: id|eTag → tipo, para no volver a leer un registro oculto */
 async function correosDeQuien(env, correo) {
   const L = [correo];
   try { const M = await maestrosSrv(env); (M.colab || []).filter(k => k && k.activo !== false && correosDe(k).includes(correo)).forEach(k => correosDe(k).forEach(y => { if (!L.includes(y)) L.push(y); })); } catch (e) {}
@@ -181,7 +200,9 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
         if (!r0.ok) return json({ error: `No se pudo leer el registro (${r0.status}).`, status: r0.status }, 502);
         const m = await r0.json(), rc = await graphApp(env, `/drives/${d}/items/${m.id}/content`);
         if (!rc.ok) return json({ error: `No se pudo leer el registro (${rc.status}).`, status: rc.status }, 502);
-        return json({ ok: true, eTag: m.eTag, datos: await rc.json() });
+        const x = await rc.json();
+        if (mod === "cl" && !veTipo(P, correos, quien, x && x.tipo)) { const no2 = await anotarOBloquear(env, ctx, avisos, json, { op: "cl:leer", id, correo, reglas: revisarTipo(P, correos, quien, x && x.tipo).map(r => r.replace(/^en (.*) solo puede ver$/, "no tiene acceso a $1")) }); if (no2) return no2; } /* v242 */
+        return json({ ok: true, eTag: m.eTag, datos: x });
       }
       const con = (b && typeof b.conocidos === "object" && b.conocidos) || {}, lista = [], cambiados = [];
       let u = `/drives/${d}/items/${datos}/children?$select=id,name,eTag,file&$top=200`;
@@ -193,9 +214,20 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
           lista.push([id, it.eTag]); if (con[id] !== it.eTag) cambiados.push(it); }
         u = pg["@odata.nextLink"] || null;
       }
-      const out = {}, toca = cambiados.slice(0, MAX_DATOS);
+      /* v242: a quien no ve un tipo de check list no le llegan esos registros (ni en la lista) */
+      const filtra = mod === "cl" && !quien.admin && CL_SUB.some(k => permDe(P, k, correos) === "no");
+      const ocu = filtra && b.ocultos && typeof b.ocultos === "object" ? b.ocultos : {}, ocultos = {}, fuera = new Set();
+      let camb = cambiados;
+      if (filtra) {
+        for (const [id, e] of lista) { const t = TIPOS_VISTOS.get(id + "|" + e); if ((ocu[id] === e && t === undefined) || (t !== undefined && !veTipo(P, correos, quien, t))) { ocultos[id] = e; fuera.add(id); } }
+        camb = cambiados.filter(it => !fuera.has(it.name.replace(/\.json$/i, "")));
+      }
+      const out = {}, toca = camb.slice(0, MAX_DATOS);
       await Promise.all(toca.map(async it => { const rc = await graphApp(env, `/drives/${d}/items/${it.id}/content`); if (rc.ok) { try { out[it.name.replace(/\.json$/i, "")] = await rc.json(); } catch (e) {} } }));
-      return json({ ok: true, lista, datos: out, mas: cambiados.length > toca.length });
+      if (mod === "cl") for (const it of toca) { const id = it.name.replace(/\.json$/i, ""), x = out[id]; if (!x) continue;
+        const t = String(x.tipo || "visitas"); if (TIPOS_VISTOS.size > 20000) TIPOS_VISTOS.clear(); TIPOS_VISTOS.set(id + "|" + it.eTag, t);
+        if (filtra && !veTipo(P, correos, quien, t)) { delete out[id]; ocultos[id] = it.eTag; fuera.add(id); } }
+      return json({ ok: true, lista: filtra ? lista.filter(([id]) => !fuera.has(id)) : lista, datos: out, mas: camb.length > toca.length, ...(filtra ? { ocultos } : {}) });
     }
     if (url.pathname === "/od/mod/jsonleer") {
       const mod = String(b.mod || ""), m = MODS[mod]; if (!m || !m.archivo) return json({ error: "Módulo no válido." }, 400);
@@ -211,6 +243,7 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
       const mod = String(b.mod || ""), m = MODS[mod], ruta = b.ruta || [], arch = String(b.nombre || ""), tipo = m && m.tipos ? String(b.tipo || "visitas") : "";
       if (!m || (m.tipos && !m.tipos[tipo]) || !Array.isArray(ruta) || ruta.length > (m.prof || 0) + 1 || !ruta.every(RUTA_OK) || !RUTA_OK(arch)) return json({ error: "Archivo no válido." }, 400);
       const no = await negar(mod, ruta.concat([arch]).join("/")); if (no) return no;
+      if (mod === "cl" && !veTipo(P, correos, quien, tipo)) return json({ error: "No tienes acceso a este check list.", status: 403 }, 403); /* v242 */
       let p = await raizMod(env, mod, tipo);
       for (const sg of ruta) { const q = await graphApp(env, `/drives/${d}/items/${p}:/${encodeURIComponent(sg)}?$select=id`); if (q.status === 404) return json({ error: "No está.", status: 404 }, 404); if (!q.ok) return json({ error: `No se pudo leer (${q.status}).` }, 502); p = (await q.json()).id; }
       const q = await graphApp(env, `/drives/${d}/items/${p}:/${encodeURIComponent(arch)}?$select=id,eTag,webUrl`);
@@ -223,6 +256,7 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
       const u = await ubicar(env, id); if (!u) return json({ error: "No está.", status: 404 }, 404);
       if (!u.mod || u.it.folder) return json({ error: "No es un archivo de un módulo.", status: 403 }, 403);
       const no = await negar(u.mod, u.segs.concat([u.it.name]).join("/")); if (no) return no;
+      if (u.mod === "cl" && !veTipo(P, correos, quien, u.tipo) && !(u.tipo === "bodega" && veTipo(P, correos, quien, "visitas"))) return json({ error: "No tienes acceso a este check list.", status: 403 }, 403); /* v242 (las fotos de la copia de bodega son de la visita) */
       const r = await graphApp(env, `/drives/${d}/items/${id}/content`);
       if (r.status === 404) return json({ error: "No está.", status: 404 }, 404);
       if (!r.ok) return json({ error: `No se pudo leer el archivo (${r.status}).`, status: r.status }, 502);
@@ -252,7 +286,13 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
       if (!mod) return json({ error: "Colección no válida." }, 400);
       if (!ID_OK.test(id)) return json({ error: "Id de registro no válido." }, 400);
       const datos = await carpetaDatosMod(env, mod), ruta = `/drives/${d}/items/${datos}:/${encodeURIComponent(id + ".json")}`;
-      const no = await anotarOBloquear(env, ctx, avisos, json, { op: `${b.col}:${op}`, id, correo, reglas: revisarMod(P, mod, correos, quien) }); if (no) return no;
+      let reglasReg = revisarMod(P, mod, correos, quien);
+      if (mod === "cl" && !reglasReg.length && clParcial(P, correos, quien) && (op === "put" || op === "delete")) { /* v242: según el tipo del registro (el nuevo y el que había) */
+        const tr = op === "put" && b.datos && typeof b.datos === "object" ? [String(b.datos.tipo || "visitas")] : [];
+        const r0 = await graphApp(env, ruta + ":/content"); if (r0.ok) { try { const x0 = await r0.json(); tr.push(String((x0 && x0.tipo) || "visitas")); } catch (e) {} }
+        reglasReg = [...new Set(tr.flatMap(t => revisarTipo(P, correos, quien, t, { traspaso: /^bod-/.test(id) })))];
+      }
+      const no = await anotarOBloquear(env, ctx, avisos, json, { op: `${b.col}:${op}`, id, correo, reglas: reglasReg }); if (no) return no;
       if (op === "conflicto") {
         const nombre = String(b.nombre || "").replace(/[\\/:*?"<>|#%]/g, "-").slice(0, 120);
         if (!nombre.startsWith(id + " ") || !nombre.endsWith(".json")) return json({ error: "Nombre de copia no válido." }, 400);
@@ -281,7 +321,8 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
     if (url.pathname === "/od/mod/subida") {
       const mod = String(b.mod || ""), ruta = b.ruta || [], arch = String(b.nombre || ""), tipo = MODS[mod] && MODS[mod].tipos ? String(b.tipo || "visitas") : "";
       const v = revisarArchivo(mod, ruta, arch, tipo); if (v && v.error) return json({ error: v.error }, 400);
-      const reglas = v && v.especial && v.especial.soloAdmin ? (quien.admin ? [] : [v.especial.soloAdmin]) : revisarMod(P, mod, correos, quien);
+      let reglas = v && v.especial && v.especial.soloAdmin ? (quien.admin ? [] : [v.especial.soloAdmin]) : revisarMod(P, mod, correos, quien);
+      if (mod === "cl" && !reglas.length && !(v && v.especial)) reglas = revisarTipo(P, correos, quien, tipo, { archivo: true }); /* v242 */
       const no = await anotarOBloquear(env, ctx, avisos, json, { op: `${mod}:subida`, id: (tipo ? [tipo] : []).concat(ruta, [arch]).join("/"), correo, reglas }); if (no) return no;
       const carpeta = await carpetaMod(env, mod, ruta, tipo);
       const r = await graphApp(env, `/drives/${d}/items/${carpeta}:/${encodeURIComponent(arch)}:/createUploadSession`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "replace" } }) });
@@ -326,7 +367,8 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
         const p = await q.json(); segs.unshift(p.name); pid = (p.parentReference || {}).id;
       }
       if (it.folder || !mod || segs.some(s => String(s).startsWith("_")) || revisarArchivo(mod, segs, it.name, tipo, { legado: true })) return json({ error: "Solo se eliminan fotos o archivos de un módulo." }, 400);
-      const no = await anotarOBloquear(env, ctx, avisos, json, { op: `${mod}:borrar`, id: segs.concat([it.name]).join("/"), correo, reglas: revisarMod(P, mod, correos, quien) }); if (no) return no;
+      let reglasB = revisarMod(P, mod, correos, quien); if (mod === "cl" && !reglasB.length) reglasB = revisarTipo(P, correos, quien, tipo, { archivo: true }); /* v242 */
+      const no = await anotarOBloquear(env, ctx, avisos, json, { op: `${mod}:borrar`, id: segs.concat([it.name]).join("/"), correo, reglas: reglasB }); if (no) return no;
       r = await graphApp(env, `/drives/${d}/items/${id}`, { method: "DELETE" });
       if (!r.ok && r.status !== 404) return json({ error: `OneDrive no eliminó el archivo (${r.status}).`, status: r.status }, 502);
       return json({ ok: true });
