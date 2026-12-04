@@ -2865,3 +2865,8 @@ th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--i
 .kmok b{color:var(--b-ink);font-size:16px}
 .kmbtns{flex-direction:column;align-items:stretch}
 .kmbtns .btn{width:100%}
+
+/* v264: permisos del Check list por tipo (hoja de la persona) */
+.permcl .permsub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:8px;align-items:center;margin-top:8px}
+.permcl .permsub>span{font-size:14px;color:var(--ink)}
+@media (max-width:360px){.permcl .permsub{grid-template-columns:1fr}.permcl .permsub>span{margin-bottom:-2px}}

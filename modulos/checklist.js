@@ -481,7 +481,7 @@ function saveVis(v,deb){
   return run();
 }
 function clTouch(){if(!clv)return;clv.actualizado=new Date().toISOString();if(ME)clv.modificadoPor=yo();saveVis(clv,true)}
-const clRO=()=>!!clv&&(clv.estado==="cerrada"||!permAgrega("cl")); /* v121: con «Solo ve», como cerrada */
+const clRO=()=>!!clv&&(clv.estado==="cerrada"||!permAgregaT(tipoDe(clv))); /* v264: según el tipo */ /* v121: con «Solo ve», como cerrada */
 
 /* ---------- v91: lista de predios con semáforo y orden a elección ----------
    - Cada predio muestra el % de su última visita cerrada en un anillo de color: verde 90 % o más, ámbar 80 a 89 %,
@@ -547,7 +547,7 @@ const CL_HUB=[["visitas","cl","Visitas a predios","Control y Gestión, con la ca
 /* v152: casas de huéspedes ahora es una sección de Visitas a predios; la opción aparte solo sigue si ya hay revisiones de ese tipo */
 /* v176: nombre de cada lista, igual al de su acceso («Visitas a predios», «Bodegas», «Camionetas») */
 const clNom=t=>(CL_HUB.find(x=>x[0]===t)||[])[2]||CLK[t].titulo;
-const clHubVer=()=>CL_HUB.filter(x=>x[0]!=="huespedes"||Object.values(VIS).some(v=>v&&tipoDe(v)==="huespedes"));
+const clHubVer=()=>CL_HUB.filter(x=>(x[0]!=="huespedes"||Object.values(VIS).some(v=>v&&tipoDe(v)==="huespedes"))&&permVeT(x[0])); /* v264: solo los tipos que ve */
 function clHubCnt(t){const T=t?[t]:clHubVer().map(x=>x[0]);const vs=Object.values(VIS).filter(v=>!v.anulada&&T.includes(tipoDe(v)));const ab=vs.filter(v=>v.estado!=="cerrada").length;
   const ha=T.reduce((n,x)=>n+unidadesCL(x).reduce((m,p)=>m+abiertos(p,x).length,0),0);
   return vs.length?`${vs.length} ${vs.length===1?"visita":"visitas"}${ab?` · ${ab} en curso`:""}${ha?` · ${ha} ${ha===1?"hallazgo":"hallazgos"}`:""}`:t?"Sin visitas todavía":"Abrir"}
@@ -558,10 +558,11 @@ function renderCLHub(){
     <div class="start" style="grid-template-columns:1fr">
       ${clHubVer().map(([t,a,nom,desc],i)=>`<button class="big ${i===1?"dev":"ent"}" data-a="${esc(a)}"><strong>${nom}</strong><span>${desc}</span><span><b>${clHubCnt(t)}</b></span></button>`).join("")}
     </div>
-    ${rkEntrada("visitas")}
+    ${(t=>t?rkEntrada(t):"")(clHubVer().map(x=>x[0])[0])} <!-- v264: el ranking del primer tipo que ve -->
   </main>`;
 }
 function renderCL(){
+  if(!permVeT(clTipo)){const h=clHubVer()[0];if(h)clTipo=h[0]} /* v264: un tipo que no ve no se muestra */
   const K=KC(),nAct=catalogoActivo().filter(i=>enTipo(clTipo,i.area)).length,nTot=CL_ITEMS.filter(i=>enTipo(clTipo,i.area)).length;
   return `${band(clNom(K.tipo),"clHub","Check list")}
   <main class="wrap"><div class="pendslot">${slotHTML()}</div>
@@ -1212,14 +1213,15 @@ async function clClick(A,b){
   if(A.startsWith("clCat")){return catClick(A,b)}
   if(A==="clHall"){clHallazgoModal(clPredio,b.dataset.k);return true}
   if(A==="clHub"){await flush();clv=null;clPVolver=null;go("clhub");return true}
-  if(A==="cl"||A==="clb"||A==="clc"||A==="clh"){await flush();clv=null;clPVolver=null;clTipo=A==="clb"?"bodega":A==="clc"?"camionetas":A==="clh"?"huespedes":"visitas";go("cl");return true}
+  if(A==="cl"||A==="clb"||A==="clc"||A==="clh"){const t=A==="clb"?"bodega":A==="clc"?"camionetas":A==="clh"?"huespedes":"visitas";if(!permVeT(t)){toast(`No tienes acceso al ${PERM_MOD[clPermK(t)].t.toLowerCase()}.`);return true} /* v264 */
+    await flush();clv=null;clPVolver=null;clTipo=t;go("cl");return true}
   if(A==="clRes"){if(clRO()||!["huespedes","visitas"].includes(tipoDe(clv)))return true; /* v152: también en Visitas a predios */const r=b.dataset.r;if(CH_RES[r]&&r!==chResProp(clv))clv.resultado=r;else delete clv.resultado;clTouch();const s=$("#chres");if(s)s.outerHTML=chResHTML(clv,false);return true}
   if(A==="clcOtra"){const o=await askVal("Camioneta sin acta","Escribe la patente. Conviene registrar también su acta de entrega en Actas → Entrega y devolución de vehículos.","Seguir",`<div class="f"><label for="cmPatIn">Patente</label><input id="cmPatIn" data-v="pat" autocapitalize="characters" autocomplete="off" placeholder="Ej.: WBHD30"></div>`);
     const p=normPat(o&&o.pat);if(!p)return true;clPredio=p;clPTab=null;clHzF="todos";clHzQ="";go("clp");window.scrollTo(0,0);return true}
   if(A==="clPredio"){clPVolver=null;clPredio=b.dataset.p;clPTab=null;clHzF="todos";clHzQ="";go("clp");window.scrollTo(0,0);return true}
   if(A==="clOrden"){clOrdenSet(b.dataset.o);render();return true}
   /* v204: ranking */
-  if(A==="clRk"){await flush();clv=null;const t=b.dataset.t||rkTipo;rkTipo=rkTipos().includes(t)?t:"visitas";
+  if(A==="clRk"){await flush();clv=null;const t=b.dataset.t||rkTipo;rkTipo=rkTipos().includes(t)?t:(rkTipos()[0]||"visitas"); /* v264 */
     if(view==="cl")rkVolver=KC().act;else if(view==="clhub")rkVolver="clHub";go("clrk");return true}
   if(A==="clRkTipo"){if(rkTipos().includes(b.dataset.t))rkTipo=b.dataset.t;render();return true}
   if(A==="clRkPer"){if(RK_PER.some(x=>x[0]===b.dataset.o))rkPer=b.dataset.o;render();return true}
@@ -1231,7 +1233,7 @@ async function clClick(A,b){
   if(A==="clVisTodas"){clVisTodas[clTipo+"|"+clPredio]=true;render();return true}
   if(A==="clVMenu"){clVMenu(VIS[b.dataset.id]);return true}
   if(A==="clPredioBack"){await flush();clv=null;go("clp");return true}
-  if(A==="clNueva"){const p=b.dataset.p;if(visitaAbierta(p)){toast(clTipo==="camionetas"?"Ya hay una visita en curso de esta camioneta.":"Ya hay una visita en curso en este predio.");return true}
+  if(A==="clNueva"){const p=b.dataset.p;if(!permAgregaT(clTipo)){toast(`En el ${PERM_MOD[clPermK(clTipo)].t.toLowerCase()} tienes acceso solo para ver.`);return true} /* v264 */if(visitaAbierta(p)){toast(clTipo==="camionetas"?"Ya hay una visita en curso de esta camioneta.":"Ya hay una visita en curso en este predio.");return true}
     const v=nuevaVisita(p);clv=v;clPredio=p;clArea=areasDe(clTipo)[0].id;clFiltro=abiertos(p,clTipo).length?"hall":"all";await saveVis(v);go("clv");
     if(clFiltro==="hall")toast("Partimos por los hallazgos que siguen abiertos.");return true}
   if(A==="clAbrir"){await flush();const v=VIS[b.dataset.id];if(!v)return true;clTipo=tipoDe(v);clv=v;clPredio=v.predio;if(!clv.items)clv.items={};clFiltro="all";const nueva=chAgregarSeccion(v);go("clv");if(nueva)toast("Se agregó la sección Casa de huéspedes a esta visita.");return true}
@@ -1264,7 +1266,7 @@ async function clClick(A,b){
     /* v148: deshacer en vez de confirmar */
     const i=r.fotos.indexOf(ref);r.fotos=r.fotos.filter(x=>x!==ref);clTouch();clRefreshItem(v,k);
     deshacer("Foto eliminada.",()=>{if(clv!==v)return;if(!r.fotos.includes(ref))r.fotos.splice(Math.max(0,i),0,ref);clTouch();clRefreshItem(v,k)},()=>borrarFotoRef(ref));return true}
-  if(A==="clDel"){const v=VIS[b.dataset.id];if(!v||v.estado==="cerrada")return true;if(!puedeBorrar(v)){toast(NO_BORRAR);return true}
+  if(A==="clDel"){const v=VIS[b.dataset.id];if(!v||v.estado==="cerrada")return true;if(!permAgregaT(tipoDe(v))){toast(`En el ${PERM_MOD[clPermK(tipoDe(v))].t.toLowerCase()} tienes acceso solo para ver.`);return true} /* v264 */if(!puedeBorrar(v)){toast(NO_BORRAR);return true}
     if(!(await ask("¿Eliminar esta visita?",`Visita ${esc(v.n)} a ${v.predio}. Se borran las respuestas y las fotos. No se puede deshacer.`,"Eliminar",true)))return true;
     clearTimeout(LT[v.id]);delete LT[v.id];delete VIS[v.id];delete LOCAL[v.id];await localDel(v.id);if(DB){colaBorrar("visitas/"+v.id,v);schedSync(200)}
     Object.values(v.items||{}).forEach(r=>(r.fotos||[]).forEach(f=>borrarFotoRef(f)));const enVisita=clv&&clv.id===v.id;if(enVisita){clv=null;clPredio=v.predio;go("clp")}else{status();render()}toast("Visita eliminada.");return true}
@@ -1547,4 +1549,4 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="263"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="264"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
