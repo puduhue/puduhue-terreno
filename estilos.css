@@ -2908,3 +2908,28 @@ th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--i
   body.conlat .icf.warn b{color:var(--r-ink)}
 }
 @media (min-width:1100px) and (max-width:1439px){body.conlat{--gut:24px}} /* pantallas más chicas: margen de 24 px */
+
+/* v266: revisión del computador (solo 1.100 px o más) */
+@media (min-width:1100px){
+  /* inicio de sesión: una columna centrada */
+  #app:has(.lx-login) .lx-hero,#app:has(.lx-login) .lx-main{--colw:560px}
+  #app:has(.lx-login) .lx-hero{padding-top:28px;padding-bottom:88px;text-align:center}
+  #app:has(.lx-login) .lx-hero>.lx-date,#app:has(.lx-login) .lx-hero>.lx-h1,#app:has(.lx-login) .lx-hero>.lx-sub{margin-left:auto;margin-right:auto;max-width:var(--colw)}
+  #app:has(.lx-login) .lx-hero>.lx-date{margin-top:36px}
+  #app:has(.lx-login) .lx-hero>.lx-h1{font-size:34px}
+  #app:has(.lx-login) .lx-login{max-width:none;padding:28px 28px 24px;align-items:center;text-align:center}
+  #app:has(.lx-login) .lx-login .lx-big{align-self:stretch}
+  #app:has(.lx-login) .lx-login~.lx-ver{text-align:center}
+  /* menús junto a su botón */
+  body.conlat .modal.anc{background:rgba(10,20,30,.22);padding:0;align-items:flex-start;justify-content:flex-start}
+  body.conlat .modal.anc>.sheet{position:fixed;left:var(--anx);width:360px;max-width:calc(100vw - 32px);margin:0;border-radius:14px;
+    transform:none!important;box-shadow:0 18px 48px rgba(16,24,40,.28);max-height:calc(100vh - 32px);padding-top:12px}
+  body.conlat .modal.anc-nuevo>.sheet{top:var(--any)}
+  body.conlat .modal.anc-cta>.sheet{bottom:var(--any);top:auto;width:420px}
+  /* sin la barrita de arrastre (es del teléfono) */
+  body.conlat .tbtir,body.conlat .modal>.sheet::before{display:none!important}
+  /* barra de arriba del mismo ancho en todas las pantallas */
+  body.conlat .top .in{--colw:min(1280px,100% - 2 * var(--gut,40px))}
+  /* párrafos legibles */
+  body.conlat:not([data-pant="priv"]) .wrap>p,body.conlat:not([data-pant="priv"]) .wrap>.note,body.conlat .wrap>.sec>p.note,body.conlat .wrap>.sub{max-width:820px} /* privacidad ya tiene 760 px */
+}
