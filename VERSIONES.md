@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 265 | 2026-12-07 | [061743a](https://github.com/puduhue/puduhue-terreno/tree/061743a) | Computador: Inicio con «Lo último» y «En cifras», tarjetas de arriba del mismo alto; en todas las pantallas el contenido empieza junto al menú. |
 | 264 | 2026-12-04 | [60ee29d](https://github.com/puduhue/puduhue-terreno/tree/60ee29d) | Permisos: el Check list se elige por tipo (Visitas a predios, Bodegas, Camionetas), cada uno con No ve, Solo ve o Ve y edita; «Parcial» en la tabla (servidor v242). |
 | 263 | 2026-12-03 | [83155bb](https://github.com/puduhue/puduhue-terreno/tree/83155bb) | Rendiciones: viaje en curso más claro: «Viaje iniciado a las HH:MM · Ya puedes salir de la app o cerrarla», «Terminar viaje» y «Salir y seguir viajando», y aviso de terminarlo apenas se llega. |
 | 262 | 2026-12-03 | [d25f498](https://github.com/puduhue/puduhue-terreno/tree/d25f498) | Rendiciones: fechas con el año primero (2026-12-2) se leen como año-mes-día (servidor v241); aviso «Revisa la fecha: ¿es el …?» si el día y el mes parecen invertidos. |
