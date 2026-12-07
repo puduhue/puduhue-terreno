@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mc6a/UiiittPnGfC/CG2OCCmrm20EZNPkZmcrjswRuM=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pQX5Ty9rqugCttNHQqmmNNzzJJnSr+7jOCKOC9VY+VA=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=264">
+<link rel="stylesheet" href="estilos.css?v=265">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="264";
+const APP_VER="265";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -1507,6 +1507,12 @@ function disPh(L){
 let BUS_Q="";
 const disBusIt=(attrs,ico,t,s,der)=>`<button type="button" class="bsqit" ${attrs}><span class="bsqic" aria-hidden="true">${ico}</span><span class="bsqtx"><b>${t}</b>${s?`<small>${s}</small>`:""}</span>${der?`<span class="bsqd">${der}</span>`:""}</button>`;
 function disRendVisibles(){return Object.values(REND).filter(r=>{try{return r&&!r.anulada&&(esPropia(r)||soyJefeDe(r)||esContab())}catch(e){return false}})}
+/* v265: filas de actas, visitas, rendiciones y conteos (buscador y «Lo último» del Inicio). ctx: con el nombre del módulo adelante */
+const disItActa=(a,ctx)=>disBusIt(`data-a="open" data-id="${esc(a.id)}"`,ICO.home,`${a.tipo==="devolucion"?"Recepción":"Entrega"} · ${esc(a.trabajador||"Sin nombre")}`,esc([ctx?"Acta de vivienda":"",[predioDe(a),a.vivienda].filter(Boolean).join(", "),fmtD(a.fecha)].filter(Boolean).join(" · ")),a.estado==="cerrada"?(ctx?`<span class="xp ok">Cerrada</span>`:""):`<span class="xp neu">Borrador</span>`);
+const disItAx=(a,ctx)=>disBusIt(`data-a="axOpen" data-id="${esc(a.id)}"`,TB_ICO_ACTA,`${esc(axTitulo(a))} · ${esc(axQuien(a))}`,esc([axDonde(a),fmtD(a.fecha)].filter(Boolean).join(" · ")),a.estado==="cerrada"?(ctx?`<span class="xp ok">Cerrada</span>`:""):`<span class="xp neu">Borrador</span>`);
+const disItVis=v=>{const sc=puntaje(v);return disBusIt(`data-a="clAbrir" data-id="${esc(v.id)}"`,tipoDe(v)==="bodega"?ICO.bodega:tipoDe(v)==="camionetas"?ICO.camioneta:tipoDe(v)==="huespedes"?ICO.home:ICO.check,`Visita ${esc(v.n)} · ${esc(v.predio)}`,esc([CLK[tipoDe(v)].titulo,fmtD(v.fecha),v.revisor].filter(Boolean).join(" · ")),v.estado!=="cerrada"?`<span class="xp neu">En curso</span>`:sc.pct!==null?`<b>${sc.pct} %</b>`:"")};
+const disItRend=(r,ctx)=>{const n=docsDe(r).length;return disBusIt(`data-a="rdAbrir" data-id="${esc(r.id)}"`,ICO.receipt,`${ctx?"Rendición de "+esc(rdTitulo(r).charAt(0).toLowerCase()+rdTitulo(r).slice(1)):esc(rdTitulo(r))}${esPropia(r)?"":` · ${esc(r.persona?r.persona.nombre:"")}`}`,`${n} ${n===1?"documento":"documentos"} · ${esc(RD_ESTADO[r.estado]||r.estado)}`,`<b>${fmtP(totalRend(r))}</b>`)};
+const disItCont=(c,ctx)=>disBusIt(`data-a="cbAbrir" data-id="${esc(c.id)}"`,ICO.clip,`Conteo ${esc(c.n)} · ${esc(c.bodega||"")}`,esc([ctx?"Control de bodega":"",fmtD(c.fecha),c.responsable].filter(Boolean).join(" · ")),c.estado==="cerrado"?(ctx?`<span class="xp ok">Cerrado</span>`:""):`<span class="xp neu">En curso</span>`);
 function disBusResultados(q){
   const t=normTxt(String(q||"").trim());
   if(t.length<2)return `<p class="bsqv">Escribe al menos dos letras: nombre de la persona, predio, comercio, N° de boleta o monto.</p>`;
@@ -1516,20 +1522,20 @@ function disBusResultados(q){
   const G=[],grupo=(tit,L,f)=>{if(L.length)G.push({t:tit,n:L.length,it:L.slice(0,6).map(f)})};
   const actas=permVe("ax")?Object.values(ACTAS).filter(a=>a&&!a.anulada):[];
   grupo("Actas de vivienda",actas.filter(a=>!esAx(a)&&hit(a.trabajador,a.rut,predioDe(a),a.vivienda,a.tipo==="devolucion"?"devolucion recepcion":"entrega",fmtD(a.fecha))).sort(rec),
-    a=>disBusIt(`data-a="open" data-id="${esc(a.id)}"`,ICO.home,`${a.tipo==="devolucion"?"Recepción":"Entrega"} · ${esc(a.trabajador||"Sin nombre")}`,esc([[predioDe(a),a.vivienda].filter(Boolean).join(", "),fmtD(a.fecha)].filter(Boolean).join(" · ")),a.estado==="cerrada"?"":`<span class="xp neu">Borrador</span>`));
+    a=>disItActa(a));
   grupo("Vehículos, activos y capacitaciones",actas.filter(a=>esAx(a)&&hit(axTitulo(a),axQuien(a),axDonde(a),fmtD(a.fecha))).sort(rec),
-    a=>disBusIt(`data-a="axOpen" data-id="${esc(a.id)}"`,TB_ICO_ACTA,`${esc(axTitulo(a))} · ${esc(axQuien(a))}`,esc([axDonde(a),fmtD(a.fecha)].filter(Boolean).join(" · ")),a.estado==="cerrada"?"":`<span class="xp neu">Borrador</span>`));
+    a=>disItAx(a));
   grupo("Visitas",(permVe("cl")?Object.values(VIS):[]).filter(v=>v&&!v.anulada&&hit(v.predio,"visita "+v.n,v.revisor,CLK[tipoDe(v)]&&CLK[tipoDe(v)].titulo,fmtD(v.fecha))).sort(rec),
-    v=>{const sc=puntaje(v);return disBusIt(`data-a="clAbrir" data-id="${esc(v.id)}"`,tipoDe(v)==="bodega"?ICO.bodega:tipoDe(v)==="camionetas"?ICO.camioneta:tipoDe(v)==="huespedes"?ICO.home:ICO.check,`Visita ${esc(v.n)} · ${esc(v.predio)}`,esc([CLK[tipoDe(v)].titulo,fmtD(v.fecha),v.revisor].filter(Boolean).join(" · ")),v.estado!=="cerrada"?`<span class="xp neu">En curso</span>`:sc.pct!==null?`<b>${sc.pct} %</b>`:"")});
+    v=>disItVis(v));
   const RV=disRendVisibles();
   grupo("Rendiciones",RV.filter(r=>hit(rdTitulo(r),r.persona&&r.persona.nombre,RD_ESTADO[r.estado])).sort(rec),
-    r=>{const n=docsDe(r).length;return disBusIt(`data-a="rdAbrir" data-id="${esc(r.id)}"`,ICO.receipt,`${esc(rdTitulo(r))}${esPropia(r)?"":` · ${esc(r.persona?r.persona.nombre:"")}`}`,`${n} ${n===1?"documento":"documentos"} · ${esc(RD_ESTADO[r.estado]||r.estado)}`,`<b>${fmtP(totalRend(r))}</b>`)});
+    r=>disItRend(r));
   const DS=[];RV.forEach(r=>docsDe(r).forEach(d=>{const tot=num(d.total);if(hit(d.emisor,d.rut,d.folio?"n° "+d.folio+" "+d.folio:"",d.glosa,tot?String(tot)+" "+fmtN(tot,0):"",TIPO_DOC[d.tipo]))DS.push({r,d})}));
   DS.sort((a,b)=>String(b.d.fecha||b.d.creado||"").localeCompare(String(a.d.fecha||a.d.creado||"")));
   grupo("Facturas y boletas",DS,({r,d})=>disBusIt(`data-a="disDoc" data-id="${esc(r.id)}" data-k="${esc(d.k)}"`,ICO_PDF,esc(d.emisor||"Documento sin emisor"),esc([d.fecha?fmtD(d.fecha):"",TIPO_DOC[d.tipo]||"",d.folio?"N° "+d.folio:"",rdTitulo(r)].filter(Boolean).join(" · ")),num(d.total)?`<b>${fmtP(num(d.total))}</b>`:""));
   let puede=false;try{puede=puedeContar()}catch(e){}
   if(puede)grupo("Conteos de bodega",Object.values(CONT).filter(c=>c&&!c.anulado&&hit(c.bodega,"conteo "+c.n,c.responsable,fmtD(c.fecha))).sort(rec),
-    c=>disBusIt(`data-a="cbAbrir" data-id="${esc(c.id)}"`,ICO.clip,`Conteo ${esc(c.n)} · ${esc(c.bodega||"")}`,esc([fmtD(c.fecha),c.responsable].filter(Boolean).join(" · ")),c.estado==="cerrado"?"":`<span class="xp neu">En curso</span>`));
+    c=>disItCont(c));
   if(!G.length)return `<p class="bsqv">No hay resultados para «${esc(String(q).trim())}». Prueba con otra palabra o con parte del nombre.</p>`;
   return G.map(g=>`<h3>${g.t}<span class="cnt">${g.n}</span></h3><div class="bsql">${g.it.join("")}</div>${g.n>6?`<p class="bsqmas">Y ${g.n-6} más: escribe algo más específico.</p>`:""}`).join("");
 }
@@ -2929,6 +2935,36 @@ const ICO={
 function saludo(){const h=new Date().getHours();return h<12?"Buenos días":h<20?"Buenas tardes":"Buenas noches"}
 function fechaLarga(){try{const t=new Date().toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long"});return t.charAt(0).toUpperCase()+t.slice(1)}catch(e){return fmtD(today())}}
 function anillo(pct){const r=20,c=2*Math.PI*r;return `<svg class="lx-ring" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><circle cx="24" cy="24" r="${esc(r)}" fill="none" stroke="var(--soft)" stroke-width="5"/><circle cx="24" cy="24" r="${esc(r)}" fill="none" stroke="var(--act)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${esc(c)}" stroke-dashoffset="${c*(1-pct/100)}" transform="rotate(-90 24 24)"/><text x="24" y="28" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${pct}%</text></svg>`}
+/* v265: Inicio del computador (solo con el menú lateral). Arriba «Para hoy» y el fondo; debajo «Lo último» y «En cifras».
+   Con 2 pendientes o menos va en 2 × 2 y las tarjetas de cada fila quedan del mismo alto; con más, en dos columnas. */
+function iniUltimos(excl){
+  const L=[],f=x=>String(x.actualizado||x.creado||x.fecha||""),add=(x,h)=>{if(!excl.has(String(x.id)))L.push({f:f(x),h})};
+  try{if(permVe("ax"))Object.values(ACTAS).filter(a=>a&&!a.anulada&&tbMio(a)).forEach(a=>add(a,()=>esAx(a)?disItAx(a,true):disItActa(a,true)))}catch(e){console.warn("lo último, actas",e)}
+  try{Object.values(VIS).filter(v=>v&&!v.anulada&&tbMio(v)&&CLK[tipoDe(v)]&&permVeT(tipoDe(v))).forEach(v=>add(v,()=>disItVis(v)))}catch(e){console.warn("lo último, visitas",e)}
+  try{misRend().forEach(r=>add(r,()=>disItRend(r,true)))}catch(e){console.warn("lo último, rendiciones",e)}
+  try{if(puedeContar())Object.values(CONT).filter(c=>c&&!c.anulado&&tbMio(c)).forEach(c=>add(c,()=>disItCont(c,true)))}catch(e){console.warn("lo último, conteos",e)}
+  return L.sort((a,b)=>b.f.localeCompare(a.f)).slice(0,5).map(x=>x.h());
+}
+function iniCifras(){
+  const mes=today().slice(0,7),ML=FD_MESL[+mes.slice(5,7)-1],R=[];
+  const fila=(n,t,d,warn,sub)=>`<button type="button" class="icf${warn?" warn":""}" data-a="latIr" data-d="${esc(d)}"><b>${n}</b><span>${t}${sub?`<small>${sub}</small>`:""}</span><i aria-hidden="true">›</i></button>`;
+  try{const TV=["visitas","huespedes","bodega","camionetas"].filter(t=>permVeT(t));
+    if(TV.length){const nv=Object.values(VIS).filter(v=>v&&!v.anulada&&TV.includes(tipoDe(v))&&String(v.fecha||"").slice(0,7)===mes).length;
+      R.push(fila(nv,`${nv===1?"visita":"visitas"} de check list en ${ML}`,"clHub"));
+      const nh=TV.filter(t=>t!=="camionetas").reduce((n,t)=>n+prediosCL(t).reduce((m,p)=>m+abiertos(p,t).length,0),0)+(TV.includes("camionetas")?unidadesCL("camionetas").reduce((n,p)=>n+abiertos(p,"camionetas").length,0):0);
+      R.push(fila(nh,nh===1?"hallazgo abierto":"hallazgos abiertos","clHub",nh>0))}}catch(e){console.warn("cifras, check list",e)}
+  try{if(permVe("ax")){const na=Object.values(ACTAS).filter(a=>a&&!a.anulada&&String(a.fecha||"").slice(0,7)===mes).length;R.push(fila(na,`${na===1?"acta":"actas"} en ${ML}`,"axHub"))}}catch(e){console.warn("cifras, actas",e)}
+  try{const ec=misRend().filter(r=>r.estado!=="contabilizada"),tot=ec.reduce((s,r)=>s+totalRend(r),0);
+    R.push(fila(ec.length,ec.length===1?"rendición tuya en curso":"rendiciones tuyas en curso","rd",false,ec.length?fmtP(tot)+" en total":""))}catch(e){console.warn("cifras, rendiciones",e)}
+  try{if(puedeContar()){const nc=Object.values(CONT).filter(c=>c&&!c.anulado&&String(c.fecha||"").slice(0,7)===mes).length;R.push(fila(nc,`${nc===1?"conteo de bodega":"conteos de bodega"} en ${ML}`,"cb"))}}catch(e){console.warn("cifras, conteos",e)}
+  return R.length?`<section class="ini-cif" aria-label="En cifras"><h2 class="lx-h2">En cifras</h2>${R.join("")}</section>`:"";
+}
+function iniPanelHTML(cont,fondo,ph){
+  const excl=new Set([...ph.join("").matchAll(/data-id="([^"]+)"/g)].map(m=>m[1]));
+  const U=iniUltimos(excl),ult=U.length?`<section class="ini-ult" aria-label="Lo último"><h2 class="lx-h2">Lo último</h2><div class="ini-ultl">${U.join("")}</div></section>`:"",cif=iniCifras();
+  if(fondo&&ph.length<=2)return `<div class="ini-pan ini-2x2">${cont}${fondo}${ult}${cif}</div>`;
+  return `<div class="ini-pan ini-cols"><div class="ini-izq">${cont}${ult}</div><div class="ini-der">${fondo}${cif}</div></div>`;
+}
 function renderLaunch(){
   const todasAx=Object.values(ACTAS).filter(a=>!a.anulada);
   const todas=todasAx.filter(a=>!esAx(a));
@@ -2976,7 +3012,9 @@ function renderLaunch(){
     <div><b>${nv}</b><span>${nv===1?"visita":"visitas"} de check list</span></div>
     <div class="${nh?"warn":""}"><b>${nh}</b><span>${nh===1?"hallazgo abierto":"hallazgos abiertos"}</span></div></div>${np?`<p class="lx-foot">${np} ${np===1?"cambio pendiente":"cambios pendientes"} de subir.</p>`:""}</section>`;
   const nb=todas.filter(a=>a.estado!=="cerrada").length,nbAx=todasAx.filter(a=>a.estado!=="cerrada").length;
-  return hero(`${saludo()}, ${esc((ME.nombre||"").split(" ")[0]||"")}.`,"")+`<main class="wrap lx-main">${mudanzaCardHTML()}${instCardHTML(false)}${iniTipNav()}${privTipHTML()}${(()=>{try{return typeof rdInicioFondo==="function"?rdInicioFondo():""}catch(e){console.warn("inicio fondo",e);return""}})()}${typeof jrInicioHTML==="function"?jrInicioHTML():""}${cont}
+  const fondo=(()=>{try{return typeof rdInicioFondo==="function"?rdInicioFondo():""}catch(e){console.warn("inicio fondo",e);return""}})();
+  let cuerpo=null;if(latAncho())try{cuerpo=iniPanelHTML(cont,fondo,ph)}catch(e){console.warn("inicio del computador",e)} /* v265 */
+  return hero(`${saludo()}, ${esc((ME.nombre||"").split(" ")[0]||"")}.`,"")+`<main class="wrap lx-main">${mudanzaCardHTML()}${instCardHTML(false)}${iniTipNav()}${privTipHTML()}${cuerpo!==null?cuerpo:fondo+(typeof jrInicioHTML==="function"?jrInicioHTML():"")+cont}
   </main>`;
 }
 
@@ -4034,10 +4072,10 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=264"></script>
-<script src="modulos/bodega.js?v=264"></script>
-<script src="modulos/rendiciones.js?v=264"></script>
-<script src="modulos/actas-entrega.js?v=264"></script>
+<script src="modulos/checklist.js?v=265"></script>
+<script src="modulos/bodega.js?v=265"></script>
+<script src="modulos/rendiciones.js?v=265"></script>
+<script src="modulos/actas-entrega.js?v=265"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA"].every(k=>window[k]===true); /* v103: todos los módulos */

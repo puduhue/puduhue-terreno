@@ -2870,3 +2870,41 @@ th[aria-sort="ascending"] .jr-th,th[aria-sort="descending"] .jr-th{color:var(--i
 .permcl .permsub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:8px;align-items:center;margin-top:8px}
 .permcl .permsub>span{font-size:14px;color:var(--ink)}
 @media (max-width:360px){.permcl .permsub{grid-template-columns:1fr}.permcl .permsub>span{margin-bottom:-2px}}
+
+/* v265: Inicio del computador: «Para hoy», fondo, «Lo último» y «En cifras». La franja azul termina antes de las tarjetas. */
+@media (min-width:1100px){
+  /* todas las pantallas: el contenido empieza a 40 px del menú (antes se centraba y en pantallas anchas quedaba lejos).
+     Ancho: hasta 1.280 px (el Inicio hasta 1.480 px); los formularios conservan su ancho (920 y 880 px) */
+  body.conlat{--gut:40px;--colw:min(1280px,100% - 2 * var(--gut))}
+  body.conlat .wrap,body.conlat .top .in{margin-left:calc(var(--gut) - 16px);margin-right:auto}
+  body.conlat .foot{padding-left:0;padding-right:0}
+  body.conlat .foot .in{margin-left:var(--gut);margin-right:auto}
+  body.conlat[data-pant="launch"] .lx-hero,body.conlat[data-pant="launch"] .lx-main{--colw:min(1480px,100% - 2 * var(--gut))}
+  body.conlat[data-pant="launch"] .lx-hero{padding-left:var(--gut);padding-right:max(var(--gut),calc(100% - var(--colw) - var(--gut)))}
+  body.conlat[data-pant="launch"] .lx-hero{padding-bottom:30px}
+  body.conlat[data-pant="launch"] .wrap.lx-main{margin-top:24px}
+  body.conlat .ini-pan{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);gap:20px}
+  body.conlat .ini-2x2{align-items:stretch}
+  body.conlat .ini-2x2>.lx-hoy,body.conlat .ini-2x2>.ini-aldia,body.conlat .ini-2x2>.ini-ult{grid-column:1}
+  body.conlat .ini-2x2>.ifd,body.conlat .ini-2x2>.ini-cif{grid-column:2}
+  body.conlat .ini-pan>*,body.conlat .ini-izq>*,body.conlat .ini-der>*{min-width:0;margin:0}
+  body.conlat .ini-cols{align-items:start}
+  body.conlat .ini-izq,body.conlat .ini-der{display:flex;flex-direction:column;gap:20px;min-width:0}
+  body.conlat .ini-pan .ini-aldia{min-height:64px}
+  body.conlat .ini-ult,body.conlat .ini-cif{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card,18px);padding:14px 16px 8px;color:var(--ink)}
+  body.conlat .ini-ult>.lx-h2,body.conlat .ini-cif>.lx-h2{font-size:19px;font-weight:700;margin:0 0 4px;color:var(--ink)}
+  body.conlat .ini-ultl .bsqit{padding:10px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:10px;border-top:0;min-height:60px}
+  body.conlat .ini-ultl .bsqit+.bsqit{box-shadow:0 -1px 0 var(--line)}
+  body.conlat .ini-ultl .bsqit:hover{background:color-mix(in srgb,var(--act) 5%,var(--card))}
+  body.conlat .ini-cif{display:flex;flex-direction:column}
+  body.conlat .icf{flex:1;display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 8px;margin:0 -8px;width:calc(100% + 16px);
+    border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  body.conlat .icf+.icf{box-shadow:0 -1px 0 var(--line)}
+  body.conlat .icf:hover{background:color-mix(in srgb,var(--act) 5%,var(--card))}
+  body.conlat .icf b{font-size:26px;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-align:right}
+  body.conlat .icf span{font-size:14.5px;color:var(--muted);line-height:1.3}
+  body.conlat .icf small{display:block;font-size:13px;color:var(--muted);margin-top:1px}
+  body.conlat .icf i{font-style:normal;font-size:20px;color:var(--muted)}
+  body.conlat .icf.warn b{color:var(--r-ink)}
+}
+@media (min-width:1100px) and (max-width:1439px){body.conlat{--gut:24px}} /* pantallas más chicas: margen de 24 px */
