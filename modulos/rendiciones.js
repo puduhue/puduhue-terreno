@@ -2933,7 +2933,7 @@ async function rdClick(A,b){
     let ok;try{ok=await ask(obs.length?"¿Devolver para corregir?":"¿Devolver la rendición?",obs.length?`${obs.length} ${obs.length===1?"documento por corregir":"documentos por corregir"}. La persona recibirá un aviso por correo con tu comentario y podrá corregir y reenviar.`:"Ningún documento está marcado con «Pedir corrección»: se devuelve la rendición completa. La persona recibirá un aviso por correo con tu comentario y podrá corregir y reenviar.","Devolver",true,`<div class="f"><label for="motAn">Comentario para ${esc((rdv.persona&&rdv.persona.nombre)||"quien rinde")}</label><input id="motAn" placeholder="Ej.: faltan boletas de combustible del viaje del 12"></div>`)}finally{leer();document.removeEventListener("input",leer,true)}
     if(!ok)return true;if(!com){toast("Escribe un comentario para la persona: es lo que verá al abrir su rendición.");return true}
     if(rdv.estado==="revcont")rdv.huellaDev=rdHuella(rdv);else delete rdv.huellaDev; /* v133 (M-14) */
-    rdv.devueltaEn=rdv.estado;rdv.estado="observada";rdv.comentario=com;rdv.revisadaPor=yo();if(rdv.devueltaEn==="enviada")delete rdv.aprobJef;delete rdv.aprobCont;rdHist(rdv,"devuelta",rdv.comentario);rdv.actualizado=new Date().toISOString();await saveRend(rdv);const rr=rdv;go("rd");rdAvisar(rr,"devuelta","Rendición devuelta.").catch(e=>console.warn("correo",e));return true}
+    rdv.devueltaEn=rdv.estado;if(rdv.devueltaEn==="revcont"&&obs.length)(rdv.rechazos=rdv.rechazos||[]).push({fecha:new Date().toISOString(),por:yo(),docs:obs.map(d=>d.k)}); /* v267: para el indicador */rdv.estado="observada";rdv.comentario=com;rdv.revisadaPor=yo();if(rdv.devueltaEn==="enviada")delete rdv.aprobJef;delete rdv.aprobCont;rdHist(rdv,"devuelta",rdv.comentario);rdv.actualizado=new Date().toISOString();await saveRend(rdv);const rr=rdv;go("rd");rdAvisar(rr,"devuelta","Rendición devuelta.").catch(e=>console.warn("correo",e));return true}
   if(A==="rdPickAj"){if(!rdd||!puedeContab(rdv))return true;const f=b.dataset.f,base=imputar(rdv,rdd,true),bk={cuenta:"cuenta",producto:"prod",partida:"part",tercero:"ter"}[f];
     pickAj(f,{actual:(rdd.aj||{})[f]||"",base:base[bk]||"",onPick:v=>{rdd.aj=rdd.aj||{};if(v&&v!==String(base[bk]||""))rdd.aj[f]=v;else delete rdd.aj[f];if(!Object.keys(rdd.aj).length)delete rdd.aj;rdTouch();const keep=window.scrollY;render();window.scrollTo(0,keep)}});return true}
   if(A==="rdAjLin"){if(!puedeContab(rdv))return true;const l=rdAsiento(rdv).lineas[+b.dataset.i];if(l&&l.nc){toast("La nota de crédito sigue al documento que rebaja: cambia la imputación en ese documento.");return true}if(l)rdAjLinea(rdv,l);return true}
@@ -3472,9 +3472,9 @@ async function rdPdf(r,subir){
    «jef») y el administrador; el botón está en el menú de la izquierda. */
 const JR_ICO=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>`;
 let JR_PER="";
-const jefResPuede=()=>!!(ME&&(esAdmin()||aprobadores().some(a=>a.rol==="jef"&&a.correo===meCorreo())));
+const jefResPuede=()=>!!(ME&&(esAdmin()||esContab()||aprobadores().some(a=>a.rol==="jef"&&a.correo===meCorreo()))); /* v267: también Contabilidad */
 const JR_EST=["enviada","revcont","aprobada","contabilizada"];
-function jrEquipo(){return Object.values(REND).filter(r=>r&&!r.anulada&&(soyJefeDe(r)||esAdmin()||esPropia(r)))} /* v255: también las propias */
+function jrEquipo(){return Object.values(REND).filter(r=>r&&!r.anulada&&(soyJefeDe(r)||esAdmin()||esContab()||esPropia(r)))} /* v267: Contabilidad ve a todas las personas */ /* v255: también las propias */
 const jrDias=f=>{if(!f)return null;const d=Math.floor((Date.now()-new Date(String(f).slice(0,10)+"T12:00:00").getTime())/864e5);return d<0?0:d};
 const jrMes=p=>{const [y,m]=String(p).split("-");const t=(FD_MESL[(+m||1)-1]||"");return t.charAt(0).toUpperCase()+t.slice(1)+(y&&y!==today().slice(0,4)?" "+y:"")};
 const jrMesAnt=(p,i)=>{const [y,m]=String(p).split("-").map(Number);const x=new Date(y,m-1-i,1);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`};
@@ -3533,6 +3533,91 @@ function jrDetalle(k){const per=JR_PER,L=jrDocs(per),[t,...v]=String(k).split(":
       res.innerHTML=`${esc(jrMes(per))} · ${t?`${n} de ${D.length}`:D.length} ${D.length===1?"documento":"documentos"} · <b>${fmtP(s)}</b>`;nada.hidden=n>0});
     if(ESCRITORIO())setTimeout(()=>{try{q.focus()}catch(e){}},50)} /* v256: buscador */
   m.addEventListener("click",e=>{if(e.target===m||(e.target.dataset&&e.target.dataset.m==="cerrar")||e.target.closest("[data-a]")&&!e.target.closest("[data-a=jefrOrd]"))cerrar()})} /* v256: ordenar no cierra */
+/* ---------- v267: indicadores del procedimiento de Rendiciones (11.1) ---------- */
+const KPI={plazo:{t:"Rendiciones en plazo",meta:95,mt:"≥\u00a095\u00a0%",c:"Enviadas hasta el día 20 del mes",f:"Rendiciones enviadas hasta el día del plazo / rendiciones del mes"},
+  pago:{t:"Pago oportuno",meta:100,mt:"100\u00a0%",c:"Aprobadas y pagadas el mismo mes",f:"Rendiciones aprobadas pagadas a fin de mes / rendiciones aprobadas en el mes"},
+  rech:{t:"Documentos rechazados",meta:5,mt:"≤\u00a05\u00a0%",menor:true,c:"Devueltos o quitados por Contabilidad",f:"Documentos devueltos o quitados por Contabilidad / documentos rendidos"},
+  cob:{t:"Cobertura de difusión",meta:100,mt:"100\u00a0%",c:"Personas que rinden con la capacitación registrada",f:"Personas que rinden capacitadas / personas que rinden (últimos 12 meses)"}};
+const kpiNum=(k,p)=>(k==="rech"&&p<10?Math.round(p*10)/10:Math.round(p)).toLocaleString("es-CL")+"\u00a0%";
+const KPI_RECH_DESDE="2026-12"; /* desde la v267 se guardan los documentos devueltos por Contabilidad */
+const kpiFin=m=>{const [y,mm]=String(m).split("-").map(Number);return `${m}-${String(new Date(y,mm,0).getDate()).padStart(2,"0")}`};
+const kpiLim=m=>`${m}-${String(rdPlazoDia(m)).padStart(2,"0")}`;
+const kpiEnvio1=r=>{const h=(r.hist||[]).filter(x=>/^enviada/.test(String(x.a||""))&&x.fecha).map(x=>isoLocal(x.fecha)).sort();return h[0]||(r.estado!=="borrador"&&r.enviada?String(r.enviada).slice(0,10):"")};
+const kpiAprob=r=>{const h=(r.hist||[]).filter(x=>/^aprobada por Contabilidad/.test(String(x.a||""))&&x.fecha).map(x=>isoLocal(x.fecha)).sort();return h.pop()||(r.aprobCont&&r.aprobCont.fecha?isoLocal(r.aprobCont.fecha):"")};
+const kpiRends=()=>Object.values(REND).filter(r=>r&&!r.anulada);
+function kpiPlazo(m){const lim=kpiLim(m),hoy=today(),L=[];
+  kpiRends().filter(r=>r.periodo===m&&(docsDe(r).length||r.estado!=="borrador")).forEach(r=>{const f=kpiEnvio1(r);
+    if(f&&f<=lim)L.push({r,ok:true,f,t:"En plazo"});else if(f)L.push({r,ok:false,f,t:"Fuera de plazo"});else if(hoy>lim)L.push({r,ok:false,f:"",t:"Sin enviar"})});
+  return{n:L.filter(x=>x.ok).length,d:L.length,L,abierto:hoy<=lim,sin:m<RD_PLAZO_DESDE,nota:`Plazo: ${fmtD(lim)}`}}
+function kpiPago(m){const fin=kpiFin(m),L=[];
+  kpiRends().filter(r=>["aprobada","contabilizada"].includes(r.estado)).forEach(r=>{const a=kpiAprob(r);if(!a||a.slice(0,7)!==m)return;
+    if(r.estado==="aprobada"){L.push({r,ok:false,a,t:"Por contabilizar"});return}
+    const g=fdPago(r);if(!g){if(FD.t)L.push({r,ok:null,a,t:"Sin dato en Finnegans"});return}
+    if(g.e==="fondo")return; /* se descontó del fondo: no necesita pago */
+    if(g.e==="ok"){const ok=!g.f||g.f<=fin;L.push({r,ok,a,t:g.f?`Pago registrado el ${fmtD(g.f)}`:"Pago registrado"});return}
+    L.push({r,ok:false,a,t:"Sin pago registrado"})});
+  const V=L.filter(x=>x.ok!==null);return{n:V.filter(x=>x.ok).length,d:V.length,L,abierto:today()<=fin,listo:!!FD.t,nota:"Según las órdenes de pago en Finnegans"}}
+function kpiRech(m){const L=[];let tot=0;
+  kpiRends().filter(r=>r.periodo===m&&r.estado!=="borrador"&&kpiEnvio1(r)).forEach(r=>{const ks=new Set(docsDe(r).map(d=>d.k)),rec=new Map();
+    (r.rechazos||[]).forEach(x=>(x.docs||[]).forEach(k=>{if(!rec.has(k))rec.set(k,{t:"Devuelto para corregir",f:isoLocal(x.fecha)})}));
+    quitadosDe(r).forEach(q=>rec.set(q.k||("q"+rec.size),{t:"Quitado por repetido",f:isoLocal(q.fecha),d:q.doc}));
+    rec.forEach((v,k)=>{const d=v.d||(r.docs||{})[k]||{};L.push({r,d,ok:false,t:v.t,f:v.f})});
+    tot+=new Set([...ks,...rec.keys()]).size});
+  return{n:L.length,d:tot,L,sin:m<KPI_RECH_DESDE,abierto:today()<=kpiFin(m),nota:"Se registra desde diciembre de 2026"}}
+function kpiCob(){const hoy=today(),d0=new Date();d0.setFullYear(d0.getFullYear()-1);const desde=isoLocal(d0),cap=new Map(),per=new Map();
+  (permVe("ax")?Object.values(ACTAS):[]).filter(a=>a&&!a.anulada&&a.tipo==="capacitacion"&&a.estado==="cerrada"&&/rendici/i.test(normTxt(a.tema||""))&&String(a.fecha||"")>=desde)
+    .forEach(a=>(a.participantes||[]).forEach(p=>{const n=normRut(p.rut);if(n&&!cap.has(n))cap.set(n,a)}));
+  kpiRends().forEach(r=>{const f=kpiEnvio1(r),n=normRut(r.persona&&r.persona.rut);if(n&&f&&f>=desde&&f<=hoy&&!per.has(n))per.set(n,r)});
+  const L=[...per.entries()].map(([n,r])=>({r,ok:cap.has(n),t:cap.has(n)?`Capacitación del ${fmtD(cap.get(n).fecha)}`:"Sin capacitación registrada"}));
+  return{n:L.filter(x=>x.ok).length,d:L.length,L,sinAx:!permVe("ax"),nota:"Capacitaciones cerradas cuyo tema dice «rendición»"}}
+const kpiCalc=(k,m)=>k==="plazo"?kpiPlazo(m):k==="pago"?kpiPago(m):k==="rech"?kpiRech(m):kpiCob();
+const kpiPct=x=>x&&x.d?x.n/x.d*100:null;
+const kpiCumple=(k,p)=>p===null?null:KPI[k].menor?p<=KPI[k].meta:p>=KPI[k].meta-1e-9;
+function kpiCelda(k,m){const x=kpiCalc(k,m),na=(t,ti)=>`<span class="kpi-v na"${ti?` title="${esc(ti)}"`:""}>${t}</span>`;
+  if(k==="pago"&&!x.listo)return na(FD.cargando?"Consultando…":"–","Sin datos de Finnegans todavía");
+  if(k==="rech"&&x.sin)return na("–","Se registra desde diciembre de 2026");
+  if(k==="plazo"&&x.sin)return na("–","El plazo del día 20 rige desde noviembre de 2026");
+  if(k==="cob"&&x.sinAx)return na("Sin acceso a Actas");
+  const p=kpiPct(x);if(p===null)return na("–",x.abierto?"El mes todavía no termina":"Sin rendiciones en este mes");
+  const c=kpiCumple(k,p);
+  return `<button type="button" class="kpi-v ${x.abierto?"ab":c?"ok":"mal"}" data-a="kpiDet" data-k="${k}" data-m="${esc(m||"")}" title="Ver el detalle">${kpiNum(k,p)}<small>${x.n} de ${x.d}${k==="rech"?" doc.":""}${x.abierto?" · en curso":""}</small></button>`}
+function kpiHTML(per){if(!esContab())return "";try{
+  if(!FD.t)fdAutoT();
+  const M=[5,4,3,2,1,0].map(i=>jrMesAnt(per,i));
+  const fila=k=>`<tr><th scope="row"><b>${KPI[k].t}</b><span class="jr-sub">${KPI[k].c}</span></th><td class="kpi-meta" data-l="Meta">${KPI[k].mt}</td>${M.map(m=>`<td class="kpi-c${m===per?" on":""}">${kpiCelda(k,m)}</td>`).join("")}</tr>`;
+  return `<h2 class="jr-grupo">Indicadores del procedimiento</h2>
+  <section class="jr-c kpi"><h2 class="vh">Indicadores de Rendiciones</h2><div class="kpi-cab"><p>Rendiciones · ${esc(jrMes(M[0]).toLowerCase())} a ${esc(jrMes(per).toLowerCase())}. Toca un valor para ver el detalle.</p><button type="button" class="btn kpi-x" data-a="kpiXlsx">Excel de indicadores</button></div>
+    <div class="jr-tw"><table class="jr-t kpi-t"><thead><tr><th>Indicador</th><th>Meta</th>${M.map(m=>`<th class="kpi-c${m===per?" on":""}">${esc(jrMes(m))}</th>`).join("")}</tr></thead>
+    <tbody>${["plazo","pago","rech"].map(fila).join("")}</tbody></table></div>
+    <div class="kpi-anual"><div class="kpi-at"><b>${KPI.cob.t}</b><span class="jr-sub">${KPI.cob.c} · últimos 12 meses · meta ${KPI.cob.mt}</span></div>${kpiCelda("cob","")}</div>
+    <p class="kpi-ley"><span><i class="kpi-p ok"></i>Cumple la meta</span><span><i class="kpi-p mal"></i>No la cumple</span><span><i class="kpi-p ab"></i>El mes todavía no termina</span><span><i class="kpi-p na"></i>Sin datos</span></p>
+    <p class="jr-nota">El plazo del día ${RD_PLAZO_DEF} rige desde noviembre de 2026 (ese mes, el 25). «Documentos rechazados» se registra desde diciembre de 2026. «Pago oportuno» usa las órdenes de pago de Finnegans.</p>
+  </section>`}catch(e){console.warn("indicadores",e);return ""}}
+function kpiFilas(k,x){const nom=r=>(r.persona&&r.persona.nombre)||"Sin nombre",tit=r=>periodoTxt(r.periodo)+((r.n||1)>1?` N°${r.n}`:"");
+  if(k==="plazo")return{e:3,H:["Persona","Rendición","Primer envío","Resultado"],F:x.L.map(y=>[nom(y.r),tit(y.r),y.f?fmtD(y.f):"",y.t]),ok:x.L.map(y=>y.ok)};
+  if(k==="pago")return{e:4,H:["Persona","Rendición","Aprobada por Contabilidad","Total","Pago"],F:x.L.map(y=>[nom(y.r),tit(y.r),fmtD(y.a),totalRend(y.r),y.t]),ok:x.L.map(y=>y.ok)};
+  if(k==="rech")return{e:4,H:["Persona","Rendición","Documento","Total","Motivo","Fecha"],F:x.L.map(y=>[nom(y.r),tit(y.r),[y.d.emisor||"Documento",y.d.folio?"N° "+y.d.folio:""].filter(Boolean).join(" · "),num(y.d.total)||0,y.t,y.f?fmtD(y.f):""]),ok:x.L.map(()=>false)};
+  return{e:1,H:["Persona","Capacitación"],F:x.L.map(y=>[nom(y.r),y.t]),ok:x.L.map(y=>y.ok)}}
+function kpiDetalle(k,m){if(!KPI[k])return;const x=kpiCalc(k,m),p=kpiPct(x),T=kpiFilas(k,x);
+  const orden=T.F.map((f,i)=>({f,ok:T.ok[i]})).sort((a,b)=>(a.ok===b.ok?0:a.ok===false?-1:b.ok===false?1:0)||String(a.f[0]).localeCompare(String(b.f[0]),"es"));
+  const U=T.e,celda=(ok)=>(v,i)=>i===U?`<td data-l="${esc(T.H[i])}"><span class="kpi-e ${ok===false?"mal":ok?"ok":"na"}">${esc(v)}</span></td>`:typeof v==="number"&&T.H[i]==="Total"?`<td class="jr-num" data-l="Total">${fmtP(v)}</td>`:`<td${i?` data-l="${esc(T.H[i])}"`:""}>${i?esc(v):`<b>${esc(v)}</b>`}</td>`;
+  const m0=document.createElement("div");m0.className="modal jrm kpim";
+  m0.innerHTML=`<div class="sheet jrs" role="dialog" aria-modal="true" aria-label="${esc(KPI[k].t)}"><div class="jrs-cab"><div><h3>${esc(KPI[k].t)}</h3><p class="jrs-res">${k==="cob"?"Últimos 12 meses":esc(jrMes(m))} · ${p===null?"sin datos":`<b>${kpiNum(k,p)}</b> (${x.n} de ${x.d})`} · meta ${KPI[k].mt}</p></div><button class="btn" data-m="cerrar">Cerrar</button></div>
+    <p class="jr-nota">${esc(KPI[k].f)}. ${esc(x.nota||"")}.</p>
+    ${orden.length?`<div class="jr-tw"><table class="jr-t"><thead><tr>${T.H.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${orden.map(o=>`<tr>${o.f.map(celda(o.ok)).join("")}</tr>`).join("")}</tbody></table></div>`:`<p class="jr-vacio">Nada que mostrar en este período.</p>`}</div>`;
+  document.body.appendChild(m0);document.body.style.overflow="hidden";jrTrasRender(m0);
+  const cerrar=()=>{m0.remove();document.body.style.overflow=""};
+  m0.addEventListener("click",e=>{if(e.target===m0||(e.target.dataset&&e.target.dataset.m==="cerrar"))cerrar()})}
+async function kpiXlsx(){if(!esContab())return;const per=JR_PER||today().slice(0,7),M=[5,4,3,2,1,0].map(i=>jrMesAnt(per,i));
+  const wb=XLSX.utils.book_new(),pc=x=>{const p=kpiPct(x);return p===null?"":Math.round(p*10)/10};
+  const res=[["Indicador","Fórmula","Meta",...M.map(m=>jrMes(m)+" "+m.slice(0,4))]];
+  ["plazo","pago","rech"].forEach(k=>res.push([KPI[k].t,KPI[k].f,KPI[k].mt,...M.map(m=>{const x=kpiCalc(k,m);return (k==="rech"||k==="plazo")&&x.sin?"sin datos":k==="pago"&&!x.listo?"sin datos":pc(x)})]));
+  const xc=kpiCob();res.push([KPI.cob.t,KPI.cob.f,KPI.cob.mt,pc(xc),"(últimos 12 meses)"]);
+  res.push([]);res.push(["Emitido",fmtD(today())]);res.push(["Nota","Valores en %. El mes en curso puede cambiar hasta que termine. «Documentos rechazados» se registra desde diciembre de 2026; «Pago oportuno» según las órdenes de pago en Finnegans."]);
+  const ws=XLSX.utils.aoa_to_sheet(res);ws["!cols"]=[{wch:24},{wch:60},{wch:8},...M.map(()=>({wch:14}))];XLSX.utils.book_append_sheet(wb,ws,"Indicadores");
+  ["plazo","pago","rech","cob"].forEach(k=>{const x=kpiCalc(k,per),T=kpiFilas(k,x);const w=XLSX.utils.aoa_to_sheet([T.H].concat(T.F));w["!cols"]=T.H.map(h=>({wch:h==="Persona"?30:h==="Documento"?36:18}));
+    XLSX.utils.book_append_sheet(wb,w,(KPI[k].t+(k==="cob"?"":" "+per)).slice(0,31))});
+  await compartirBlob(new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})],{type:FD_XLS_MIME}),`Indicadores_rendiciones_${per}.xlsx`,"Excel de indicadores listo.")}
 function renderJefR(){
   if(!jefResPuede())return `<main class="wrap"><p class="note">Este resumen es para las jefaturas.</p></main>`;
   const meses=jrMeses();if(!JR_PER||!meses.includes(JR_PER))JR_PER=meses[0];const per=JR_PER,mesTxt=jrMes(per).toLowerCase();
@@ -3589,13 +3674,14 @@ function renderJefR(){
   setTimeout(()=>jrTrasRender(document.querySelector("main.jr")),0); /* v259 */
   return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Resumen</div>${estadoChip()}</div></div></div>
   <main class="wrap jr">
-    <div class="jr-cab"><div><h1>Resumen de tu equipo</h1><p class="jr-cs">${esAdmin()?"Como administrador ves las rendiciones de todas las personas":"Ves las rendiciones de las personas que apruebas y las tuyas"}${verCl?", y el check list de los predios":""}. Toca un centro, un tipo de gasto o una persona para ver sus documentos.</p></div><div class="jr-pers" role="group" aria-label="Mes">${chips}</div></div>
+    <div class="jr-cab"><div><h1>Resumen de tu equipo</h1><p class="jr-cs">${esAdmin()?"Como administrador ves las rendiciones de todas las personas":esContab()?"Como Contabilidad ves las rendiciones de todas las personas":"Ves las rendiciones de las personas que apruebas y las tuyas"}${verCl?", y el check list de los predios":""}. Toca un centro, un tipo de gasto o una persona para ver sus documentos.</p></div><div class="jr-pers" role="group" aria-label="Mes">${chips}</div></div>
     <div class="jr-kpi">
       ${tile("Por aprobar",String(porAp.length),porAp.length?`${fmtP(totAp)}${viejo?` · la más antigua hace ${viejo} ${viejo===1?"día":"días"}`:""}`:"Estás al día",porAp.length?"urg":"")}
       ${tile(`Gasto de ${esc(mesTxt)}`,fmtP(tot),`${PE.length} ${PE.length===1?"persona":"personas"} · ${delMes.length} ${delMes.length===1?"rendición":"rendiciones"}`)}
       ${verCl?tile("Check list de visitas",RK&&RK.gen!==null&&RK.gen!==undefined?rkNum(RK.gen)+" %":"Sin datos",RK?`${RK.con.length} predios · meta 90 %`:""):""}
       ${verCl?tile("Hallazgos abiertos",String(nh),VENC.length?`${VENC.length} con el plazo vencido`:nh?"ninguno vencido":"Sin hallazgos abiertos",VENC.length?"urg":nh?"warn":""):""}
     </div>
+    ${kpiHTML(per)}
     <h2 class="jr-grupo">Rendiciones</h2>
     ${sec(`Rendiciones por aprobar${porAp.length?`<span class="cnt">${porAp.length}</span>`:""}`,ap,"","jr-ap")}
     <div class="jr-grid">
@@ -3613,4 +3699,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="266"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="267"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
