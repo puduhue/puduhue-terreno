@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 268 | 2026-12-08 | [933f2d7](https://github.com/puduhue/puduhue-terreno/tree/933f2d7) | Ordeña en Terreno (antes la app Puduhue Lechería): el check list de la sala sin cuenta, por el QR, y el panel «Ordeña» (Hoy, Hallazgos, Historial, Informes, Salas y QR, Personas). |
 | 267 | 2026-12-08 | [ecafbe7](https://github.com/puduhue/puduhue-terreno/tree/ecafbe7) | Rendiciones: indicadores del procedimiento en «Resumen» (en plazo, pago oportuno, documentos rechazados y cobertura de difusión), con detalle y Excel; Contabilidad también ve «Resumen». |
 | 266 | 2026-12-07 | [0a73318](https://github.com/puduhue/puduhue-terreno/tree/0a73318) | Computador: inicio de sesión centrado, «Nuevo» y «Cuenta» se abren junto a su botón, «Al día» siempre en el mismo lugar y párrafos más angostos. |
 | 265 | 2026-12-07 | [061743a](https://github.com/puduhue/puduhue-terreno/tree/061743a) | Computador: Inicio con «Lo último» y «En cifras», tarjetas de arriba del mismo alto; en todas las pantallas el contenido empieza junto al menú. |
