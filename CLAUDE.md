@@ -14,10 +14,17 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   - `bodega.js` (~55 KB): MÓDULO: Stock y MÓDULO: Control de bodega.
   - `rendiciones.js` (~220 KB): Rendiciones completo, con el fondo por rendir y la lectura de boletas.
   - `actas-entrega.js` (~100 KB): Actas de entrega de vehículos y activos fijos (v72) y registro de capacitaciones (v109).
+  - `ordena.js` (~60 KB, desde la v268): Ordeña, antes la app aparte Puduhue Lechería (puduhue/puduhue-lecheria). Modo sala
+    (`ORD_SALA`, `OS`, `os…`): el check list de ordeña sin cuenta Microsoft, al abrir el QR de la sala (`?k=`) o, sin sesión, con la
+    sala guardada en el teléfono; usa el almacenamiento de Lechería (IndexedDB «lecheria», `lec.k`, `lec.sala`, `lec.dev`, `lec.quien`,
+    `lec.admin`) y las fotos solo con la cámara y recién tomadas. Panel, vista «ord» (`ORD`, `ord…`, acciones `odn…` en `ordClick`):
+    Hoy, Hallazgos, Historial, Informes (PDF y Excel), Salas y QR, Personas, para la lista de acceso del servidor de Lechería
+    (`ordRevisarAcceso` al cargar; `pdh-ord-yo` la guarda). Los datos siguen en el servidor «puduhue-lecheria» (Cloudflare, repositorio
+    de Lechería) y en OneDrive, Apps de terreno / Check list ordeña.
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),
-  jsPDF 2.5.1 (PDF), pdf.js 6.3.289 (ver PDF), zxing-wasm 3.1.4 (código del SII) y heic2any 0.0.4
+  jsPDF 2.5.1 (PDF), pdf.js 6.3.289 (ver PDF), zxing-wasm 3.1.4 (código del SII), qrcode-generator 1.4.4 (QR de las salas de ordeña, desde la v268; se carga al usarlo) y heic2any 0.0.4
   (fotos HEIC a JPEG, desde la v125; se carga solo cuando hace falta, desde `compress()` en index.html). Además, `lib/marca-puduhue-2/marcas.js` (desde la v184: `MARCA_HZ` con el símbolo a color en un círculo blanco y la palabra en blanco; la carpeta `marca-puduhue-1` queda para los teléfonos sin actualizar) define
   los logos en base64 (`MARCA`, `MARCA_HZ` y `LOGO`, este último para los PDF), desde la v101.
 - `servidor/`: Cloudflare Worker «puduhue-terreno» (notificaciones, recordatorios, aviso del pago del reembolso desde la v186, Finnegans, lectura de boletas). Desde la v141 (M-26), la app le habla con un token propio (ámbito `api://<id de la app>/Acceso`, srvFetch en index.html) y el servidor lo revisa él mismo (verificarTokenApi en worker.js); el token de Graph se sigue aceptando hasta que todos tengan la v141. Desde el servidor v193.1, `onedrive.js` entra a OneDrive
@@ -42,7 +49,7 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
 `<head>`: metas, manifest, `<script src="lib/...">` de MSAL, SheetJS y jsPDF (normales: la app los usa al cargar) y
 `<link rel="stylesheet" href="estilos.css?v=NN">`. `<body>`: `<div id="app">` con «Cargando…» y, en este orden:
 `lib/marca-puduhue-2/marcas.js` → código general (inline) → `modulos/checklist.js` → `bodega.js` → `rendiciones.js` →
-`actas-entrega.js` → arranque (inline: registro del service worker e `init()`). Todos son scripts normales y comparten las
+`actas-entrega.js` → `ordena.js` (v268) → arranque (inline: registro del service worker e `init()`; con `?k=` entra al modo sala de Ordeña). Todos son scripts normales y comparten las
 variables globales; el orden es el mismo que tenían en el archivo único. Si falta un módulo, el arranque muestra «No se pudo cargar
 la app» con «Reintentar». Los escuchadores globales (`document/window.addEventListener`) de los módulos se quedaron en index.html,
 en su lugar, para no cambiar el orden en que reaccionan. Al mover código entre archivos, revisar el orden con
