@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 267 | 2026-12-08 | [ecafbe7](https://github.com/puduhue/puduhue-terreno/tree/ecafbe7) | Rendiciones: indicadores del procedimiento en «Resumen» (en plazo, pago oportuno, documentos rechazados y cobertura de difusión), con detalle y Excel; Contabilidad también ve «Resumen». |
 | 266 | 2026-12-07 | [0a73318](https://github.com/puduhue/puduhue-terreno/tree/0a73318) | Computador: inicio de sesión centrado, «Nuevo» y «Cuenta» se abren junto a su botón, «Al día» siempre en el mismo lugar y párrafos más angostos. |
 | 265 | 2026-12-07 | [061743a](https://github.com/puduhue/puduhue-terreno/tree/061743a) | Computador: Inicio con «Lo último» y «En cifras», tarjetas de arriba del mismo alto; en todas las pantallas el contenido empieza junto al menú. |
 | 264 | 2026-12-04 | [60ee29d](https://github.com/puduhue/puduhue-terreno/tree/60ee29d) | Permisos: el Check list se elige por tipo (Visitas a predios, Bodegas, Camionetas), cada uno con No ve, Solo ve o Ve y edita; «Parcial» en la tabla (servidor v242). |
