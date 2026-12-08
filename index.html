@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-j+mb1rXBEQzGtL9Rrq7czKW1vgYcyA3L7LUXIfNjc4o=' 'sha256-PlWTJ9+aRoLg9b5jbhn1J97pEx7ZcVZAZm4x85ADSmE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HllIMv4LOXzCpQsHF+wafzhtsJm7qnc9D62/nQZh+aQ=' 'sha256-2WFU4SJgP4/AcLilZkfGId14UBo3h5sIYMv5CPGZ2YI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=267">
+<link rel="stylesheet" href="estilos.css?v=268">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="267";
+const APP_VER="268";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -980,6 +980,7 @@ function latSync(){
   if(permVe("cl"))L.push(it("clHub","cl",ICO.check,"Check list",Object.values(VIS).filter(v=>!v.anulada&&v.estado!=="cerrada"&&tbMio(v)).length));
   if(puedeContar())L.push(it("cb","cb",ICO.clip,"Control de bodega",Object.values(CONT).filter(c=>!c.anulado&&c.estado!=="cerrado"&&tbMio(c)).length));
   if(puedeVerStock())L.push(it("stock","stock",ICO.box,"Stock",0));
+  try{if(typeof ordVe==="function"&&ordVe())L.push(it("ord","ord",ICO.ordena,"Ordeña",ordNAb(),true))}catch(e){} /* v268 */
   const adm=esAdmin()?`<div class="lat-sep" role="presentation"></div>`+it("adm","adm",ADM_ICO,"Administración",0):"";
   const oscuro=temaActual()==="dark",nom=String(ME.nombre||ME.correo||"");
   const h=`<div class="lat-logo"><img src="${esc(MARCA_HZ)}" alt="Puduhue"></div>
@@ -993,9 +994,10 @@ try{LAT_MQ&&LAT_MQ.addEventListener("change",()=>{try{if(loaded)render()}catch(e
 function latAnclar(b,k){try{if(!latAncho()||!b||!b.closest||!b.closest("#lateral"))return;const m=[...document.querySelectorAll(".modal.tbsheet")].pop();if(!m)return;
   const r=b.getBoundingClientRect();m.classList.add("anc","anc-"+k);m.style.setProperty("--anx",Math.round(r.left)+"px");
   m.style.setProperty("--any",Math.round(k==="cta"?innerHeight-r.top+8:r.bottom+8)+"px")}catch(e){console.warn("menú junto al botón",e)}}
-const TB_RAIZ={launch:1,rd:1,clhub:1,cl:1,axhub:1,cb:1,stock:1};
+const TB_RAIZ={launch:1,rd:1,clhub:1,cl:1,axhub:1,cb:1,stock:1,ord:1};
 function tbModDe(v){
   if(v==="launch")return"inicio";
+  if(v==="ord")return"ord"; /* v268 */
   if(["rd","rdv","rdd","rdm","rdcol","fdl","rdkm"].includes(v))return"rd";
   if(["clhub","cl","clp","clv","clcat","clrk"].includes(v))return"cl";
   if(["axhub","axl","axe","home","edit"].includes(v))return"ax";
@@ -1792,6 +1794,7 @@ function esqueletoHTML(){
 function renderPantalla(){
   if(UPD_READY&&!UPD_APLICANDO&&updSegura()){aplicarUpdate();return} /* v104: versión nueva pendiente: se actualiza al volver a una lista */
   const app=$("#app");
+  if(typeof ORD_SALA!=="undefined"&&ORD_SALA){app.innerHTML=ordSalaHTML();ordSalaTras();return} /* v268: modo sala (check list de ordeña) */
   if(!loaded){app.innerHTML=esqueletoHTML();return} /* v150: esqueleto en vez de «Cargando actas…» */
   if(permFuera(view))app.innerHTML=permSinAccesoHTML(view); /* v121 */
   else if(view==="launch")app.innerHTML=renderLaunch();
@@ -1812,6 +1815,7 @@ function renderPantalla(){
   else if(view==="rdkm"){if(typeof KMED==="undefined"||!KMED||!KMED.r){view="rdv";app.innerHTML=rdv?renderRDV():renderRD()}else{app.innerHTML=renderRDKm();setTimeout(kmMontar,0)}} /* v245 */
   else if(view==="rdm")app.innerHTML=renderRDM();
   else if(view==="jefr")app.innerHTML=renderJefR(); /* v254: resumen para jefaturas */
+  else if(view==="ord")app.innerHTML=renderORD(); /* v268: Ordeña */
   else if(view==="rdcol")app.innerHTML=renderRDCol();
   else if(view==="cb")app.innerHTML=renderCB();
   else if(view==="cbb")app.innerHTML=renderCBBod();
@@ -2097,6 +2101,7 @@ async function onClickAccion(ev,b,A){
     await flush();cur=null;try{clv=null}catch(e){}try{cbv=null}catch(e){}try{rdv=null;rdd=null}catch(e){}
     A=String(b.dataset.d||"launch")}
   if(A==="priv"){go("priv");return} /* v229: aviso de privacidad */
+  if((A==="ord"||A.startsWith("odn"))&&typeof ordClick==="function"){if(await ordClick(A,b))return} /* v268: Ordeña */
   if(A==="jefr"){go("jefr");return} /* v254: resumen para jefaturas */
   if(A==="jefrPer"){JR_PER=b.dataset.p||"";render();return}
   if(A==="jefrDet"){jrDetalle(b.dataset.k||"");return}
@@ -3043,6 +3048,7 @@ function iniAccesosHTML(){
   const vC=puedeContar(),vS=puedeVerStock(),nc=Object.values(CONT).filter(c=>!c.anulado&&c.estado!=="cerrado"&&tbMio(c)).length;
   if(vC&&vS)T.push(ic("iniBod","cb",ICO.box,"Bodega",nc));
   else{if(vC)T.push(ic("cb","cb",ICO.clip,"Bodega",nc));if(vS)T.push(ic("stock","cb",ICO.box,"Stock",0))}
+  try{if(typeof ordVe==="function"&&ordVe())T.push(ic("odnIr","ord",ICO.ordena,"Ordeña",ordNAb(),true))}catch(e){} /* v268 */
   if(T.length>1)return `<nav class="ihacc-f" aria-label="Módulos">${T.join("")}</nav>`;
   const n=tbPendRd();let sub="Facturas y boletas";
   if(n)sub=`${n} ${n===1?"pendiente":"pendientes"}`;
@@ -3943,10 +3949,12 @@ async function recoverFotos(){
   status();schedSync(800);
 }
 async function init(){
+  if(typeof ordSalaArranque==="function"&&ordSalaArranque("url"))return; /* v268: QR de una sala de ordeña (?k=): check list sin cuenta */
   render();
   await IDB.open();
   const to=ms=>new Promise(r=>setTimeout(()=>r(null),ms));
   await initM365();
+  if(!CUENTA&&typeof ordSalaArranque==="function"&&ordSalaArranque("guardada"))return; /* v268: teléfono de una sala de ordeña, sin sesión */
   if(CUENTA){DB=GDB;AS=GAS;try{await cuentaRevisar()}catch(e){console.warn("cambio de cuenta",e)}await remoteLoad()} /* v132 (M-23) */
   await stockCargarLocal();
   await rdMaeLocal();
@@ -3990,7 +3998,7 @@ async function init(){
       setTimeout(done,8000);
     });
   }else{ACTAS=locA;VIS=locV;CONT=locC;REND=locR;DELQ.forEach(id=>{if(id.startsWith("visitas/"))delete VIS[id.slice(8)];else if(id.startsWith("conteos/"))delete CONT[id.slice(8)];else if(id.startsWith("rendiciones/"))delete REND[id.slice(12)];else delete ACTAS[id]})}
-  loaded=true;render();abrirEnlace();vistaVolver();if(SES_VENCIDA)setTimeout(sesionVencida,300); /* v132 (A-04): si venció al abrir, se revisa ahora si puede ir sola */
+  loaded=true;render();abrirEnlace();vistaVolver();try{if(typeof ordRevisarAcceso==="function")ordRevisarAcceso()}catch(e){} /* v268 */if(SES_VENCIDA)setTimeout(sesionVencida,300); /* v132 (A-04): si venció al abrir, se revisa ahora si puede ir sola */
   if(view==="launch")checkRed();
   setTimeout(enviarCorreosPend,3000);
   setTimeout(()=>{rolesTraer().catch(()=>{})},1200); /* v138 (B-15) */
@@ -4078,13 +4086,14 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=267"></script>
-<script src="modulos/bodega.js?v=267"></script>
-<script src="modulos/rendiciones.js?v=267"></script>
-<script src="modulos/actas-entrega.js?v=267"></script>
+<script src="modulos/checklist.js?v=268"></script>
+<script src="modulos/bodega.js?v=268"></script>
+<script src="modulos/rendiciones.js?v=268"></script>
+<script src="modulos/actas-entrega.js?v=268"></script>
+<script src="modulos/ordena.js?v=268"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
-const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA"].every(k=>window[k]===true); /* v103: todos los módulos */
+const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña */
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
     SWREG=reg;
@@ -4103,7 +4112,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 /* v114: si el sitio ya usa más del 80 % del espacio que le da el navegador, se vacía la copia local de fotos ya subidas */
 setTimeout(()=>{try{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{if(e&&e.quota&&e.usage/e.quota>0.8)IDB.liberar()}).catch(()=>{})}catch(e){}},6000);
 /* v137 (M-29): index.html y módulos de versiones distintas (sin el service worker): se recarga una vez */
-function modVerRecargar(){const K="actas-recarga-mod",V=window.MODV||{},mal=["checklist","bodega","rendiciones","actas-entrega"].some(m=>V[m]!==APP_VER);
+function modVerRecargar(){const K="actas-recarga-mod",V=window.MODV||{},mal=["checklist","bodega","rendiciones","actas-entrega","ordena"].some(m=>V[m]!==APP_VER);
   try{if(!mal){sessionStorage.removeItem(K);return false}if(sessionStorage.getItem(K))return false;sessionStorage.setItem(K,"1")}catch(e){return false}
   console.warn("módulos de otra versión",V,APP_VER);(window.__recargar||(()=>location.reload()))();return true}
 if(MOD_OK&&modVerRecargar()){}else if(MOD_OK)init();else{const ap=document.getElementById("app");if(ap)ap.innerHTML="<div class=\"band\"><div class=\"in\"><b>PUDUHUE</b><span>Sin cargar</span></div></div><main class=\"wrap\" style=\"padding-top:28px\"><h2 style=\"margin:0 0 8px\">No se pudo cargar la app</h2><p style=\"margin:0 0 18px\">Falta una parte de la app en este equipo. Revisa la se\u00f1al y vuelve a intentarlo.</p><div class=\"btns\"><button class=\"btn pri\" onclick=\"location.reload()\">Reintentar</button></div></main>"}
