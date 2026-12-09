@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ujxsozUD1rtFJte3uLVpy4yw+rnLcc2VmYTF5IBfXhk=' 'sha256-2WFU4SJgP4/AcLilZkfGId14UBo3h5sIYMv5CPGZ2YI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Am8kimAFZE+uTqQzNLRQwLp0//naatbJrPOWBZg8xPk=' 'sha256-2WFU4SJgP4/AcLilZkfGId14UBo3h5sIYMv5CPGZ2YI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=271">
+<link rel="stylesheet" href="estilos.css?v=272">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="271";
+const APP_VER="272";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -1409,6 +1409,7 @@ async function permClick(A,b){
     permCambio();permHoja(c);return true}
   if(A==="permOrd"){if(typeof ordPermGuardar!=="function")return true;const c=permNorm(b.dataset.c),p=ordPersDe(c),v=b.dataset.v;if((p?p.rol:"no")===v)return true;
     await ordPermGuardar(c,v,v==="enc"?(p&&p.rol==="enc"?p.salas||[]:[]):null);return true} /* v270 */
+  if(A==="permOrdAviso"){if(typeof ordAvisosGuardar==="function")await ordAvisosGuardar(b.dataset.c,b.checked);return true} /* v272 */
   if(A==="permOrdSala"){const c=permNorm(b.dataset.c),p=ordPersDe(c);if(!p||p.rol!=="enc")return true;
     const ss=new Set(p.salas||[]);if(b.checked)ss.add(b.dataset.s);else ss.delete(b.dataset.s);await ordPermGuardar(c,"enc",[...ss]);return true}
   if(A==="permTodo"){const c=permNorm(b.dataset.c),pp=permPersonas().find(x=>x.c===c);delete PERM.personas[c];delete PERM.nombres[c];permCambio();document.querySelectorAll(".permsheet").forEach(x=>x.remove());
@@ -3561,7 +3562,7 @@ async function pushAviso(m){
 }
 /* al tocar una notificación con la app abierta, el service worker pide abrir la rendición */
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{const d=e.data||{};if(d.tipo!=="abrir"||!d.url)return;
-  try{const sp=new URL(d.url,location.href).searchParams,id=sp.get("rd"),tab=sp.get("rdtab");if(tab){sessionStorage.setItem(ABRIR_TAB_K,tab);abrirEnlace(false)}else if(id){sessionStorage.setItem(ABRIR_K,id);abrirEnlace(false)}else if(view!=="launch"&&typeof go==="function"&&PWA)go("launch")}catch(x){}});
+  try{const sp=new URL(d.url,location.href).searchParams,id=sp.get("rd"),tab=sp.get("rdtab"),ordt=sp.get("ord");if(ordt&&typeof ordAbrir==="function"&&typeof ordYo==="function"&&ordYo()){ordAbrir(ordt)}else if(tab){ /* v272: ?ord= abre Ordeña */sessionStorage.setItem(ABRIR_TAB_K,tab);abrirEnlace(false)}else if(id){sessionStorage.setItem(ABRIR_K,id);abrirEnlace(false)}else if(view!=="launch"&&typeof go==="function"&&PWA)go("launch")}catch(x){}});
 /* v102: «v84: agenda de recordatorios» está en modulos/rendiciones.js */
 /* ---------- v85: la app se muda a la organización Puduhue (puduhue.github.io/puduhue-terreno) ----------
    Los datos están en OneDrive y no cambian. En la dirección antigua, la app primero sube lo pendiente de este equipo,
@@ -4096,11 +4097,11 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=271"></script>
-<script src="modulos/bodega.js?v=271"></script>
-<script src="modulos/rendiciones.js?v=271"></script>
-<script src="modulos/actas-entrega.js?v=271"></script>
-<script src="modulos/ordena.js?v=271"></script>
+<script src="modulos/checklist.js?v=272"></script>
+<script src="modulos/bodega.js?v=272"></script>
+<script src="modulos/rendiciones.js?v=272"></script>
+<script src="modulos/actas-entrega.js?v=272"></script>
+<script src="modulos/ordena.js?v=272"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña */

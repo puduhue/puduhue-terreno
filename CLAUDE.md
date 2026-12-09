@@ -34,6 +34,15 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     pestaña dentro de `.odn-cuerpo`. Historial: el cuadro empieza por el final (`ordTras`), «–» en los días sin ningún control enviado
     y la lista agrupada por día (`.odn-hd`); Hallazgos usa `.smord` para Abiertos/Cerrados/Todos; «Reemplazar QR» está en la hoja de
     `ordVerQR`. El CSS de la v271 está al final de estilos.css.
+    Desde la v272 (pedidos de terreno): «Después de ordeñar» sin B1, B3 y B8 (`ORD_QUITADOS`, desde el 09-12-2026); A14 solo los lunes
+    en el turno AM (`ORD_SOLO`, `ordAplica`; `ordSecF(S,fecha,registro,turno)`); A15 nuevo (válvulas drenadoras); los números que se
+    ven son correlativos (`ordNro`), el código interno no cambia. Varias fotos por punto (`ORD_FOTOS`: A5 dos, A15 cuatro; en el
+    teléfono la primera en `foto`/`fotoLocal` y las demás en `mas`; al servidor van en `fotos`); A4 y A6 con foto opcional
+    (`ORD_FOTO_OPC`). Administrador del campo de cada sala (Salas y QR › «Administrador», `ordSalaAdmHoja`; el teléfono lo recibe en
+    `/api/sala`). Aviso de cada «No cumple»: `osAvisarNC` pide al servidor de Terreno `/ord/aviso`; a quién se avisa se marca en
+    Permisos › Ordeña (`ordAvisoCasillaHTML`, `/ord/avisos`). `?ord=hall` abre Ordeña › Hallazgos (`ordAbrir`). Los datos reales
+    de Lechería están en el OneDrive que usa su servidor (`DRIVE_USER`), no en el sitio PuduhueTerreno-Datos (allí hay una copia
+    antigua del 20-11-2026).
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),
@@ -48,7 +57,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   cada uno ve solo lo suyo y nadie necesita acceso a la carpeta (`OD_LEE`; `/yo` dice `odLee`). En la app (v194-v196):
   `odRendCol`, `odLeeCol`, `pullColSrv`, `metaRegistro`, `leerArchivo`, `odPedir` antes de
   `guardarConflicto` en index.html; `/yo` dice `odRend`. Plan completo: docs/plan_servidor_onedrive.md en herramientas. Se publica solo con
-  GitHub Actions al subir cambios de `servidor/` a main.
+  GitHub Actions al subir cambios de `servidor/` a main. Desde el v243, `ordena.js` avisa cada «No cumple» del check list de ordeña
+  (`/ord/aviso`, sin cuenta: revisa la clave de la sala y el registro en el servidor de Lechería; `/ord/avisos`, la lista de
+  destinatarios, solo el administrador; se guarda en el Durable Object).
 - `manifest.json`, `icon-*.png`, `badge-96.png`: instalación y notificaciones.
 - `VERSIONES.md`: historial de versiones publicadas (versión, fecha y commit de main, con enlace para ver o recuperar cada una).
 - `prueba/` (solo mientras se prueba una versión): copia para probar en el teléfono antes de publicar. Se arma con `armar_prueba.py` (herramientas).
