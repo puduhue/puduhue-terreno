@@ -24,6 +24,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     Desde la v269: puntos A13 (manovacuómetro), A14 (unidades de ordeña) y B9 (pre-enfriador, con `medida` {entrada, salida} en °C y
     «Cómo hacerlo», `ORD_AYUDA`), al final de cada parte para no cambiar los números anteriores; `ordSecF(S,fecha,registro)` da los
     puntos de cada registro (antes de `ORD_NUEVOS_DESDE`, los 20 de entonces). El servidor de Lechería v13 los acepta.
+    Desde la v270: sin la pestaña «Personas». Quién ve Ordeña (y qué salas, el encargado de campo) se define en Administración ›
+    Permisos, columna «Ordeña» (`ordPermCelda`, `ordPermHojaHTML` en `permHoja`, `ordPermGuardar`, acciones `permOrd` y `permOrdSala`
+    en `permClick`; `ordPersCargar` trae la lista): guarda la misma lista de acceso del servidor de Lechería (PUT de la lista entera).
+    Los QR de las salas salen en un PDF A4, una hoja por sala (`ordQrPdf`, con jsPDF y qrcode-generator), porque `window.print` no
+    funciona en la app instalada del iPhone.
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),

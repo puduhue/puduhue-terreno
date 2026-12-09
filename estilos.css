@@ -3155,12 +3155,7 @@ body.ordsala #tabbar,body.ordsala #lateral{display:none!important}
 .odn-qr{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .odn-qri{width:240px;max-width:100%;padding:10px;border-radius:12px;background:#fff}
 .odn-qri svg{display:block;width:100%;height:auto}
-/* impresión de los QR */
-#odn-print{display:none}
-@media print{body.odn-imp>*:not(#odn-print){display:none!important}body.odn-imp #odn-print{display:block}
-  .odn-qrp{page-break-after:always;text-align:center;font-family:system-ui,sans-serif;color:#111;padding-top:30mm}
-  .odn-qrm{letter-spacing:.3em;font-weight:700;color:#5C3815}.odn-qrt{font-size:22px;font-weight:700}.odn-qrp h1{font-size:34px;margin:8px 0 18px}
-  .odn-qrs{width:85mm;margin:0 auto}.odn-qrs svg{width:100%;height:auto}}
+/* v270: los QR se imprimen desde un PDF (ordQrPdf) */
 @media (min-width:700px){.odn-salas{grid-template-columns:repeat(2,minmax(0,1fr))}.odn-hf{grid-template-columns:repeat(4,minmax(0,1fr))}.odn-if{grid-template-columns:repeat(2,minmax(0,1fr)) auto}.odn-ib{grid-column:auto}}
 @media (min-width:1100px){body.conlat .odn-salas{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}}
 @media (max-width:420px){.odn-kv{grid-template-columns:repeat(2,minmax(0,1fr))}.odn-hth{width:60px;height:60px}}
@@ -3208,3 +3203,19 @@ body.ordsala #tabbar,body.ordsala #lateral{display:none!important}
 .odn-hr .w{flex:1 1 170px}
 @media (max-width:420px){.odn-hr .p{min-width:0;margin-left:auto}}
 .odn-mp.c3{color:var(--ink)} /* revisión: contraste del 85–94 % en modo día */
+
+/* ===================== v270: Ordeña en Administración › Permisos ===================== */
+.permtab.conord .permfila{grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr))}
+@media (min-width:760px){.permtab.conord .permfila{grid-template-columns:minmax(0,2.2fr) repeat(5,minmax(0,1fr))}}
+.permc.pnone{color:var(--muted);background:none;font-weight:600}
+.permc .pcc{display:none}
+@media (max-width:759px){.permc .pcl{display:none}.permc .pcc{display:inline}}
+.permord2{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media (min-width:600px){.permord2{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+.permord2 button{padding:10px 6px;font-size:14px;line-height:1.2}
+.permord .note{margin:6px 0 0}
+.permsalas{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.permsalas label{font-size:14.5px;padding:4px 0}
+.permsalas input{width:18px;height:18px;accent-color:var(--act)}
+.permord-falta{color:var(--m-ink)!important;font-weight:600}
+.odn-aperm{margin-top:0}
