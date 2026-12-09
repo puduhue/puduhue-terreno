@@ -21,6 +21,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     Hoy, Hallazgos, Historial, Informes (PDF y Excel), Salas y QR, Personas, para la lista de acceso del servidor de Lechería
     (`ordRevisarAcceso` al cargar; `pdh-ord-yo` la guarda). Los datos siguen en el servidor «puduhue-lecheria» (Cloudflare, repositorio
     de Lechería) y en OneDrive, Apps de terreno / Check list ordeña.
+    Desde la v269: puntos A13 (manovacuómetro), A14 (unidades de ordeña) y B9 (pre-enfriador, con `medida` {entrada, salida} en °C y
+    «Cómo hacerlo», `ORD_AYUDA`), al final de cada parte para no cambiar los números anteriores; `ordSecF(S,fecha,registro)` da los
+    puntos de cada registro (antes de `ORD_NUEVOS_DESDE`, los 20 de entonces). El servidor de Lechería v13 los acepta.
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),
