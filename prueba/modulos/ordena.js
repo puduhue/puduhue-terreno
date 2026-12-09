@@ -1,0 +1,673 @@
+/* Puduhue Terreno: módulo Ordeña (desde la v268). Antes era la app aparte Puduhue Lechería (repositorio puduhue/puduhue-lecheria):
+   - Modo sala (ORD_SALA): el check list de ordeña que llenan los ordeñadores sin cuenta Microsoft, al abrir el QR de su sala
+     (?k=clave). Usa el mismo almacenamiento del teléfono que la app Lechería (IndexedDB «lecheria» y las claves lec.* de
+     localStorage), así cada teléfono conserva su sala, su identificación (lec.dev) y lo que tenga por enviar.
+   - Panel (vista «ord»): lo que era el Panel de Ordeña (Hoy, Hallazgos, Historial, Informes, Salas y QR, Personas), para las personas
+     de la lista de acceso del servidor de Lechería (administrador, supervisor, encargado de campo con sus salas).
+   Los datos siguen en el servidor de Lechería (Cloudflare Worker «puduhue-lecheria») y en OneDrive (Apps de terreno / Check list
+   ordeña): no se movió ningún registro. Las acciones empiezan con «odn» (onClickAccion las pasa a ordClick). */
+const ORD_API="https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev";
+const ORD_APP="https://puduhue.github.io/puduhue-terreno/";
+const ORD_SECC=[
+  {k:"A",t:"A. Control previo a comenzar la ordeña",items:[
+    "Contar con ropa de trabajo limpia y EPP respectivo.",
+    "Verificar el suministro de agua de procesos (nivel de estanques y/o funcionamiento de bombas) y bebederos.",
+    "Verificar el suministro de energía en indicadores (220 V en cada fase o 380 V, según corresponda).",
+    "Asegurar el correcto funcionamiento del equipo electrógeno (automático), de ser necesario.",
+    "Verificar el correcto aseo del o los estanques de leche fresca, según corresponda.",
+    "Poner en marcha el sistema de frío de estanques y verificar la correcta conexión de mangueras y/o válvulas.",
+    "Instalar los filtros de partículas respectivos para leche fresca.",
+    "Verificar válvula (abrir flujo) del pre-enfriador de placas para leche fresca.",
+    "Chequear temperatura del agua caliente.",
+    "Inspección visual de motores y bombas de vacío.",
+    "Inspección visual de la dosificación de alimento por puesto y del sistema de alimentación en general.",
+    "Verificar existencia suficiente de dipping.",
+    "Verificar en el manovacuómetro el nivel de vacío.",
+    "Revisar las unidades de ordeña: pezoneras y tubos cortos sin roturas."]}, /* v269: A13 y A14 */
+  {k:"B",t:"B. Control posterior a la ordeña",items:[
+    "Verificar correcto suministro eléctrico.",
+    "Verificar correcto suministro de agua en instalación y potreros (estanques y bombas funcionando).",
+    "Chequear temperatura del agua caliente.",
+    "Verificar existencia suficiente de químicos y detergente para equipo y estanques de leche.",
+    "Verificar tendencia de frío (temperatura de la leche en estanque).",
+    "Tomar la muestra de antibiótico respectiva.",
+    "Dejar instalaciones ordenadas.",
+    "Aseo general de sala y patio de espera.",
+    "Chequear el funcionamiento del pre-enfriador de leche: tomar la temperatura de la leche a la entrada y a la salida de la placa y verificar la diferencia."]} /* v269: B9 */
+];
+const ORD_KEYS=ORD_SECC.flatMap(s=>s.items.map((_,i)=>s.k+(i+1)));
+const ordSec=S=>ORD_KEYS.filter(k=>k[0]===S);
+/* v269: puntos nuevos al final de cada parte (los anteriores conservan su número). Un registro de antes de ORD_NUEVOS_DESDE cuenta sobre
+   los puntos de su día, salvo que ya traiga alguno de los nuevos; así no baja el cumplimiento de los días anteriores. */
+const ORD_NUEVOS=["A13","A14","B9"],ORD_NUEVOS_DESDE="2026-12-10";
+const ordSecF=(S,f,x)=>{const its=(x&&x.items)||{},con=String(f||"")>=ORD_NUEVOS_DESDE||ORD_NUEVOS.some(k=>its[k]);return ordSec(S).filter(k=>con||!ORD_NUEVOS.includes(k))};
+const ORD_AYUDA={B9:"Durante la ordeña, toma la temperatura de la leche a la entrada y a la salida de la placa del pre-enfriador y anótalas aquí. La app calcula la diferencia."};
+const ORD_MEDIDA="B9";
+const ordNum=x=>{if(x===null||x===undefined||x==="")return null;const n=typeof x==="number"?x:parseFloat(String(x).replace(",","."));return isFinite(n)&&n>-10&&n<100?Math.round(n*10)/10:null};
+const ordGrados=n=>n===null||n===undefined?"–":n.toLocaleString("es-CL",{maximumFractionDigits:1})+" °C";
+const ordMedOk=m=>!!m&&ordNum(m.entrada)!==null&&ordNum(m.salida)!==null;
+const ordDif=m=>ordMedOk(m)?Math.round((ordNum(m.entrada)-ordNum(m.salida))*10)/10:null;
+const ordMedTxt=m=>m?`Entrada ${ordGrados(ordNum(m.entrada))} · salida ${ordGrados(ordNum(m.salida))}${ordMedOk(m)?` · diferencia ${ordGrados(ordDif(m))}`:""}`:"";
+const ordTxt=k=>ORD_SECC.find(s=>s.k===k[0]).items[+k.slice(1)-1];
+const ORD_PARTE={A:"Antes de ordeñar",B:"Después de ordeñar"},ORD_PC={A:"Antes",B:"Después"};
+const ORD_ROL={admin:"Administrador",sup:"Supervisor",enc:"Encargado de campo"};
+const ORD_EST={C:"Cumple",NC:"No cumple",NA:"N/A"};
+const ORD_SEGE={C:"C",NC:"N",NA:"NA"}; /* colores de .seg (los mismos del check list de visitas) */
+const ORD_SLOTS=[["AM","A"],["AM","B"],["PM","A"],["PM","B"]];
+const ORD_MAX_MIN=3; /* minutos: la foto tiene que ser recién tomada */
+const ordP2=n=>String(n).padStart(2,"0");
+const ordYmd=d=>`${d.getFullYear()}-${ordP2(d.getMonth()+1)}-${ordP2(d.getDate())}`;
+const ordPF=f=>{const [y,m,d]=String(f).split("-").map(Number);return new Date(y,m-1,d)};
+const ordAdd=(f,n)=>{const d=ordPF(f);d.setDate(d.getDate()+n);return ordYmd(d)};
+const ordDias=(a,b)=>Math.round((ordPF(b)-ordPF(a))/864e5);
+const ordCorta=f=>f?f.slice(8,10)+"/"+f.slice(5,7):"";
+const ORD_DS=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+function ordNomDia(f){const d=ordDias(f,today());if(d===0)return"Hoy";if(d===1)return"Ayer";const s=ORD_DS[ordPF(f).getDay()];return s[0].toUpperCase()+s.slice(1)+" "+ordCorta(f)}
+const ordHora=()=>{const d=new Date();return ordP2(d.getHours())+":"+ordP2(d.getMinutes())};
+const ordRid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const ordLs={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const ordPct=p=>p===null||p===undefined?"–":p+" %";
+const ordNomArch=t=>String(t).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"");
+ICO.ordena=`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2c3.3 4.1 6.2 7.5 6.2 10.8a6.2 6.2 0 0 1-12.4 0c0-3.3 2.9-6.7 6.2-10.8z"/><path d="M9.1 14.1l2 2 3.8-4"/></svg>`;
+INI_MODC.ord=["ord","ordena"];
+
+/* ======================= Modo sala: el check list de ordeña (sin cuenta Microsoft) ======================= */
+/* Almacenamiento del teléfono: el mismo de la app Lechería (borradores, fotos y cola de envío) */
+const ordIdb=(()=>{let dbp;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open("lecheria",1);
+    r.onupgradeneeded=()=>{const d=r.result;["drafts","fotos","outbox","kv"].forEach(n=>d.objectStoreNames.contains(n)||d.createObjectStore(n))};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=async(st,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(st,mode);const r=fn(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
+  return{get:(st,k)=>tx(st,"readonly",s=>s.get(k)),put:(st,k,v)=>tx(st,"readwrite",s=>s.put(v,k)),del:(st,k)=>tx(st,"readwrite",s=>s.delete(k)),
+    all:async st=>{const d=await open();return new Promise((res,rej)=>{const out=[];const t=d.transaction(st,"readonly");const c=t.objectStore(st).openCursor();
+      c.onsuccess=()=>{const cur=c.result;if(cur){out.push({key:cur.key,value:cur.value});cur.continue()}};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})}}})();
+let ORD_SALA=false;
+const OS={clave:"",sala:null,dev:"",d:null,remoto:null,remotos:{AM:null,PM:null},saving:false,syncing:false,err:null,msg:"",nPend:0,fotos:{},cargando:false};
+/* ?k= en la dirección (QR de la sala) abre el modo sala; sin la clave en la dirección, también si el teléfono ya tiene una sala y nadie
+   inició sesión (por ejemplo, la app instalada en el teléfono de la sala). «Entrar con tu cuenta» lo salta solo en esa pestaña. */
+function ordSalaArranque(modo){
+  let k="";
+  if(modo==="url"){try{k=new URLSearchParams(location.search).get("k")||""}catch(e){}if(!k)return false;
+    ordLs.set("lec.k",k);try{sessionStorage.removeItem("odn-cuenta");history.replaceState(null,"",location.pathname)}catch(e){}}
+  else{k=ordLs.get("lec.k")||"";if(!k)return false;try{if(sessionStorage.getItem("odn-cuenta"))return false}catch(e){}}
+  ORD_SALA=true;OS.clave=k;
+  try{OS.sala=JSON.parse(ordLs.get("lec.sala")||"null")}catch(e){OS.sala=null}if(OS.sala&&OS.sala.clave!==k)OS.sala=null;
+  OS.dev=ordLs.get("lec.dev");if(!OS.dev){OS.dev="tel-"+ordRid();ordLs.set("lec.dev",OS.dev)}
+  document.body.classList.add("ordsala");
+  osIniciar();return true;
+}
+const osUrl=(p,params)=>{const u=new URL(ORD_API+p);u.searchParams.set("k",OS.clave);Object.entries(params||{}).forEach(([k,v])=>u.searchParams.set(k,v));return u.toString()};
+async function osApi(p,params,opts={}){
+  if(window.__LEC_FAKE)return window.__LEC_FAKE(p,opts,Object.assign({k:OS.clave},params||{}));
+  const r=await fetch(osUrl(p,params),opts);let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error((j&&j.mensaje)||("Error "+r.status));e.status=r.status;e.code=j&&j.error;throw e}
+  return j;
+}
+const osSlot=(f,t)=>`${f}_${t}`;
+function osVacio(fecha,turno){const q=ordLs.get("lec.quien")||"";
+  return{fecha,turno,parte:null,area:"Sala de ordeña",administrador:ordLs.get("lec.admin")||"",responsable:"",
+    partes:{A:{completadoPor:q,horaRegistro:""},B:{completadoPor:q,horaRegistro:""}},items:{},mod:{A:false,B:false},est:{A:null,B:null}}}
+/* Una parte enviada solo se puede modificar desde el mismo teléfono y el mismo día (salvo que la administración la habilite) */
+function osBloqueo(S){const p=OS.remoto&&OS.remoto.partes&&OS.remoto.partes[S];if(!p||p.desbloqueada)return null;
+  if(!p.esTuyo)return{tipo:"otro",p};if(OS.d.fecha!==today())return{tipo:"cerrado",p};return null}
+const osRO=()=>!!osBloqueo(OS.d.parte);
+const osKeys=S=>OS.d&&OS.d.fecha>=today()?ordSec(S):ordSecF(S,OS.d&&OS.d.fecha,OS.d); /* v269 */
+function osParteInfo(S){const d=OS.d,tot=osKeys(S).length,n=osKeys(S).filter(k=>d.items[k]&&d.items[k].estado).length;
+  if(d.mod[S])return{txt:`${n}/${tot} · sin guardar`,cls:"R"};
+  if(d.est[S]==="pendiente")return{txt:`${n}/${tot} · por enviar`,cls:"R"};
+  if(d.est[S]==="enviado")return n===tot?{txt:"Completa",cls:"B"}:{txt:`${n}/${tot} · incompleta`,cls:"R"};
+  return n?{txt:`${n}/${tot}`,cls:"R"}:{txt:"Pendiente",cls:"none"}}
+const osSugerir=()=>osKeys("A").every(k=>OS.d.items[k]&&OS.d.items[k].estado)&&OS.d.est.A?"B":"A";
+async function osGuardarBorrador(){if(OS.d)await ordIdb.put("drafts",osSlot(OS.d.fecha,OS.d.turno),OS.d)}
+async function osParche(fecha,turno,fn){
+  if(OS.d&&OS.d.fecha===fecha&&OS.d.turno===turno){fn(OS.d);await osGuardarBorrador();return true}
+  const d=await ordIdb.get("drafts",osSlot(fecha,turno));if(d){fn(d);await ordIdb.put("drafts",osSlot(fecha,turno),d)}return false}
+function osMezclar(r){const d=OS.d;
+  for(const S of ["A","B"]){const forzar=!!osBloqueo(S);
+    if(forzar){d.mod[S]=false;if(d.est[S]==="pendiente")d.est[S]="enviado"}
+    else if(d.mod[S]||d.est[S]==="pendiente")continue;
+    if(!ordSec(S).some(k=>r.items&&r.items[k]))continue;
+    ordSec(S).forEach(k=>{const it=r.items[k];if(it)d.items[k]=Object.assign({estado:it.estado,obs:it.obs||"",foto:it.foto||undefined},it.medida?{medida:it.medida}:{});else delete d.items[k]});
+    const pm=r.partes&&r.partes[S];if(pm)d.partes[S]={completadoPor:pm.completadoPor||"",horaRegistro:pm.horaRegistro||""};
+    d.est[S]="enviado"}
+  if(!d.mod.A&&!d.mod.B&&r.administrador)d.administrador=r.administrador}
+async function osCargar(fecha,turno,parte){
+  OS.d=(await ordIdb.get("drafts",osSlot(fecha,turno)))||osVacio(fecha,turno);const d=OS.d;
+  d.mod=d.mod||{A:false,B:false};d.est=d.est||{A:null,B:null};d.partes=d.partes||{A:{completadoPor:"",horaRegistro:""},B:{completadoPor:"",horaRegistro:""}};
+  for(const S of ["A","B"])if(await ordIdb.get("outbox",`${osSlot(fecha,turno)}_${S}`))d.est[S]="pendiente";
+  d.parte=parte||osSugerir();OS.remotos={AM:null,PM:null};OS.remoto=null;render();
+  if(navigator.onLine!==false){
+    try{const [am,pm]=await Promise.all(["AM","PM"].map(t=>osApi("/api/registro",{fecha,turno:t,dispositivo:OS.dev})));
+      if(OS.d.fecha!==fecha||OS.d.turno!==turno)return;
+      OS.remotos={AM:am.registro,PM:pm.registro};OS.remoto=OS.remotos[turno];
+      if(OS.remoto){osMezclar(OS.remoto);if(!parte&&!OS.d.mod.A&&!OS.d.mod.B)OS.d.parte=osSugerir();await osGuardarBorrador()}
+      render()}catch(e){}}
+}
+async function osIniciar(){
+  render();
+  window.addEventListener("online",()=>osSync());window.addEventListener("offline",()=>osPintar());
+  setInterval(()=>{if(navigator.onLine!==false)osSync()},60000);
+  if(navigator.onLine!==false){
+    try{const j=await osApi("/api/sala");OS.sala=Object.assign({},j.sala,{clave:OS.clave});ordLs.set("lec.sala",JSON.stringify(OS.sala));OS.msg=""}
+    catch(e){if(e.code==="clave"){OS.msg=e.message;OS.sala=null;ordLs.set("lec.sala","");render();return}}}
+  if(!OS.sala){OS.msg=OS.msg||"Necesitas señal la primera vez para validar el QR de la sala.";render();return}
+  await osCargar(today(),new Date().getHours()<12?"AM":"PM");
+  osSync();
+}
+/* fotos */
+function osThumb(it){
+  if(it.fotoLocal)return `<img class="ods-th" alt="Foto" data-oslocal="${esc(it.fotoLocal)}"${OS.fotos[it.fotoLocal]?` src="${OS.fotos[it.fotoLocal]}"`:""}>`;
+  if(it.foto)return `<img class="ods-th" alt="Foto" loading="lazy" src="${esc(window.__LEC_FOTO?window.__LEC_FOTO(it.foto):osUrl("/api/foto",{ruta:it.foto}))}">`;
+  return "";
+}
+async function osHidratar(root){for(const img of (root||document).querySelectorAll("img[data-oslocal]")){const id=img.dataset.oslocal;
+  if(!OS.fotos[id]){const b=await ordIdb.get("fotos",id);if(b)OS.fotos[id]=URL.createObjectURL(b)}if(OS.fotos[id])img.src=OS.fotos[id]}}
+async function osExifFecha(file){
+  try{const buf=new DataView(await file.slice(0,131072).arrayBuffer());if(buf.getUint16(0)!==0xFFD8)return null;let o=2;
+    while(o+4<buf.byteLength){const m=buf.getUint16(o),len=buf.getUint16(o+2);
+      if(m===0xFFE1&&buf.getUint32(o+4)===0x45786966){const t=o+10,le=buf.getUint16(t)===0x4949;const u16=x=>buf.getUint16(x,le),u32=x=>buf.getUint32(x,le);
+        const str=(off,n)=>{let r="";for(let i=0;i<n-1&&off+i<buf.byteLength;i++)r+=String.fromCharCode(buf.getUint8(off+i));return r};
+        let found=null,exif=null;const scan=ifd=>{const n=u16(t+ifd);for(let i=0;i<n;i++){const e=t+ifd+2+i*12;const tag=u16(e);if(tag===0x8769)exif=u32(e+8);if(tag===0x9003||(tag===0x0132&&!found))found=str(t+u32(e+8),u32(e+4))}};
+        scan(u32(t+4));if(exif)scan(exif);const mm=found&&found.match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+        return mm?new Date(+mm[1],mm[2]-1,+mm[3],+mm[4],+mm[5],+mm[6]):null}
+      if((m&0xFF00)!==0xFF00)break;o+=2+len}}catch(e){}
+  return null}
+async function osFotoReciente(file){const lim=ORD_MAX_MIN*60000,now=Date.now();if(file.lastModified&&now-file.lastModified>lim)return false;
+  const ex=await osExifFecha(file);if(ex&&Math.abs(now-ex.getTime())>lim+60000)return false;return true}
+async function osComprimir(file,marca){const url=URL.createObjectURL(file);
+  try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});let max=1400,q=.74,out;
+    for(let n=0;n<6;n++){const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+      const g=c.getContext("2d");g.drawImage(img,0,0,c.width,c.height);
+      if(marca){const fs=Math.max(12,Math.round(c.width/42));g.fillStyle="rgba(0,0,0,.6)";g.fillRect(0,c.height-fs*1.9,c.width,fs*1.9);g.fillStyle="#fff";g.font=`600 ${fs}px system-ui, sans-serif`;g.textBaseline="middle";g.fillText(marca,fs*.6,c.height-fs*.95,c.width-fs*1.2)}
+      out=await new Promise(r=>c.toBlob(r,"image/jpeg",q));if(out.size<400000)break;max=Math.round(max*.8);q=Math.max(.5,q-.06)}
+    return out}finally{URL.revokeObjectURL(url)}}
+/* pantalla */
+function osItemHTML(k){const d=OS.d,it=d.items[k]||{},st=it.estado||"",nc=st==="NC",conFoto=st==="C"||st==="NC",tiene=it.fotoLocal||it.foto;
+  const cab=`<div class="nm"><span class="cod">${k}</span>${ORD_NUEVOS.includes(k)&&today()<"2027-01-10"?`<span class="ods-nuevo">Nuevo</span>`:""}</div><div class="txt">${esc(ordTxt(k))}</div>${ORD_AYUDA[k]?`<p class="ods-ayuda"><b>Cómo hacerlo:</b> ${esc(ORD_AYUDA[k])}</p>`:""}`;
+  if(osRO())return `<div class="it ods-it" id="ods-${k}" data-k="${k}">${cab}<div class="ods-ro"><span class="chip ${st==="C"?"B":st==="NC"?"M":"none"}">${st?ORD_EST[st]:"Sin respuesta"}</span>${it.obs?`<span class="ods-robs">${esc(it.obs)}</span>`:""}${tiene?osThumb(it):""}</div>${k===ORD_MEDIDA&&it.medida?`<p class="ods-medro">${esc(ordMedTxt(it.medida))}</p>`:""}</div>`;
+  const med=k===ORD_MEDIDA&&(st==="C"||st==="NC")?osMedHTML(k,it):"";
+  return `<div class="it ods-it" id="ods-${k}" data-k="${k}">${cab}
+    <div class="seg" role="group" aria-label="Resultado del ítem ${k}">${["C","NC","NA"].map(v=>`<button data-a="odnSEst" data-k="${k}" data-v="${v}" data-e="${ORD_SEGE[v]}" aria-pressed="${st===v}">${ORD_EST[v]}</button>`).join("")}</div>
+    ${med}${st?`<textarea class="obs" rows="2" data-osobs="${k}" placeholder="${nc?"Describe el hallazgo (obligatorio)":"Observación (opcional)"}">${esc(it.obs||"")}</textarea>
+      ${nc&&!String(it.obs||"").trim()?`<span class="ods-req" data-osreq="${k}">Falta la observación</span>`:""}
+      ${conFoto?`<div class="ods-foto">${osThumb(it)}<label class="btn ods-cam"><span>${tiene?"Repetir foto":"Tomar foto"}</span><input type="file" accept="image/*" capture="environment" data-osfoto="${k}" hidden></label>${!tiene?`<span class="ods-req">Foto obligatoria</span>`:""}</div>`:""}`:""}
+  </div>`}
+/* v269: temperaturas del pre-enfriador (entrada y salida de la placa, °C) */
+function osMedHTML(k,it){const m=it.medida||{},inp=(f,t)=>`<label class="ods-medf"><span>${t}</span><span class="ods-medi"><input type="text" inputmode="decimal" autocomplete="off" data-osmed="${f}" data-k="${k}" value="${m[f]===null||m[f]===undefined?"":esc(String(m[f]).replace(".",","))}" placeholder="0,0" aria-label="Temperatura de ${t.toLowerCase()} en grados"><i>°C</i></span></label>`;
+  return `<div class="ods-med">${inp("entrada","Entrada")}${inp("salida","Salida")}<div class="ods-dif" id="odsDif-${k}">${osDifTxt(m)}</div></div>`}
+const osDifTxt=m=>ordMedOk(m)?`<span>Diferencia</span><b>${ordGrados(ordDif(m))}</b>`:`<span>Diferencia</span><b class="falta">Anota las dos</b>`;
+function osTurnoInfo(t){const d=OS.d,r=OS.remotos[t];
+  if(t===d.turno){const env=["A","B"].filter(S=>d.est[S]==="enviado"||d.est[S]==="pendiente");return{n:env.length,completo:env.length===2&&["A","B"].flatMap(osKeys).every(k=>d.items[k]&&d.items[k].estado),quien:[...new Set(env.map(S=>d.partes[S]&&d.partes[S].completadoPor).filter(Boolean))]}}
+  const env=r?["A","B"].filter(S=>r.partes&&r.partes[S]):[];return{n:env.length,completo:env.length===2&&["A","B"].flatMap(S=>ordSecF(S,d.fecha,r)).every(k=>r.items&&r.items[k]),quien:[...new Set(env.map(S=>r.partes[S].completadoPor).filter(Boolean))]}}
+function osTurnosHTML(){return ["AM","PM"].map(t=>{const i=osTurnoInfo(t),est=i.completo?"ok":i.n?"av":"";
+  return `<button class="ods-op${est?" "+est:""}" data-a="odnSTurno" data-t="${t}" aria-pressed="${t===OS.d.turno}"><b>${t==="AM"?"Mañana · AM":"Tarde · PM"}</b><small>${i.completo?"✓ Listo":i.n?`${i.n} de 2 partes`:"Pendiente"}${i.quien.length?" · "+esc(i.quien.join(", ")):""}</small></button>`}).join("")}
+/* las dos partes, como pasos: 1 antes de ordeñar, 2 después */
+function osPartesHTML(){const d=OS.d;return ["A","B"].map((S,ix)=>{const inf=osParteInfo(S),p=d.partes[S],bl=osBloqueo(S),env=d.est[S]==="enviado"||d.est[S]==="pendiente",ok=inf.txt==="Completa";
+  return `<button class="ods-op ods-paso${ok?" ok":inf.cls==="R"?" av":""}" data-a="odnSParte" data-p="${S}" aria-pressed="${S===d.parte}"><span class="ods-n" aria-hidden="true">${ok?"✓":ix+1}</span><span class="ods-pt"><b>${ORD_PARTE[S]}</b><small>${bl?"🔒 ":""}${esc(inf.txt)}${env&&p&&p.horaRegistro&&!bl?" · "+esc(p.horaRegistro):""}</small></span></button>`}).join("")}
+function osDiaTxt(f){let t="";try{t=ordPF(f).toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long"}).replace(",","")}catch(e){t=fmtD(f)}return t.charAt(0).toUpperCase()+t.slice(1)}
+const osDiaLbl=f=>{const n=ordDias(f,today());return n===0?"Hoy":n===1?"Ayer":"Día"};
+function osAvisoHTML(){const d=OS.d,S=d.parte,est=d.est[S],bl=osBloqueo(S),P=ORD_PARTE[S];
+  if(bl&&bl.tipo==="otro")return `<div class="info lock">🔒 <b>Solo lectura.</b> «${P}» del turno ${d.turno} la envió <b>${esc(bl.p.completadoPor||"otra persona")}</b>${bl.p.horaRegistro?" a las "+esc(bl.p.horaRegistro):""} desde otro teléfono. Puedes ver sus respuestas; solo esa persona puede modificarlas.</div>`;
+  if(bl&&bl.tipo==="cerrado")return `<div class="info lock">🔒 <b>Solo lectura.</b> Este check list es de un día anterior y ya está cerrado. Si hay que corregir algo, pídelo a la administración.</div>`;
+  const t=est==="enviado"&&OS.remoto&&OS.remoto.partes&&OS.remoto.partes[S]&&OS.remoto.partes[S].desbloqueada&&!d.mod[S]?`La administración habilitó la corrección de «${P}». Puedes modificarla y guardar.`
+    :est==="enviado"&&!d.mod[S]&&d.fecha===today()?`«${P}» ya fue enviada desde este teléfono. Puedes corregirla hasta el final del día; al guardar, reemplaza lo anterior.`
+    :d.mod[S]&&est?`Estás modificando «${P}». Al guardar, reemplaza lo ${est==="pendiente"?"guardado":"enviado"} antes.`
+    :est==="pendiente"?`«${P}» está guardada en este teléfono y se enviará cuando haya señal.`
+    :est==="enviado"?`«${P}» ya fue enviada. Si cambias algo y guardas, reemplaza lo anterior.`:"";
+  return t?`<div class="info">${esc(t)}</div>`:""}
+function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return !(it.fotoLocal||it.foto)||(it.estado==="NC"&&!String(it.obs||"").trim())||(k===ORD_MEDIDA&&!ordMedOk(it.medida))})}
+function osPieHTML(){const d=OS.d,S=d.parte,n=osKeys(S).filter(k=>d.items[k]&&d.items[k].estado).length,T=osKeys(S).length,p=osProblemas();
+  if(osRO())return accBar("odsPie",accRes(`🔒 Solo lectura`,`${ORD_PARTE[S]}: ${n} de ${T}`),"");
+  const sub=p.length?`<span class="ods-req">Falta completar: ${p.join(", ")}</span>`:`${n} de ${T} ítems${d.mod[S]?" · cambios sin guardar":""}`;
+  return accBar("odsPie",accRes(ORD_PARTE[S],sub),`<button class="btn pri" data-a="odnSGuardar" ${OS.saving?"disabled":""}>${OS.saving?"Guardando…":"Guardar"}</button>`)}
+function osSyncTxt(){const n=OS.nPend;
+  if(OS.syncing)return["chk","Enviando…"];if(navigator.onLine===false)return["no",n?`Sin señal · ${n} por enviar`:"Sin señal · se envía después"];
+  if(n)return["camb",`${n} por enviar${OS.err?" · reintentando":""}`];return["ok","Todo enviado"]}
+function ordSalaHTML(){
+  const s=OS.sala,d=OS.d,[sc,st]=osSyncTxt();
+  const cab=`<header class="ods-cab"><div class="ods-cabi"><span class="lx-logo"><img src="${esc(MARCA_HZ)}" alt="Puduhue"></span>
+    <button class="lx-sig ods-sync ${sc}" data-a="odnSSync" title="Enviar ahora">${esc(st)}</button></div>
+    <p class="ods-st">Check list de ordeña</p><h1 class="ods-h1">${s?`Sala ${esc(s.nombre)}`:"Sala de ordeña"}</h1></header>`;
+  if(!s||!d)return cab+`<main class="wrap ods">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:`<div class="info">Cargando la sala…</div>`}${osPieCuenta()}</main>`;
+  const sec=ORD_SECC.find(x=>x.k===d.parte),K=osKeys(d.parte),done=K.filter(k=>d.items[k]&&d.items[k].estado).length,ro=osRO(),P=d.partes[d.parte];
+  return cab+`<main class="wrap ods">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:""}
+    <section class="card ods-dat">
+      <div class="ods-dia${d.fecha!==today()?" otro":""}"><span class="ods-lbl">${osDiaLbl(d.fecha)}</span><b>${esc(osDiaTxt(d.fecha))}</b><label class="btn ods-cambiar">Cambiar<input type="date" id="odsFecha" value="${esc(d.fecha)}" max="${today()}" aria-label="Cambiar el día"></label></div>
+      ${d.fecha!==today()?`<p class="note ods-otro">Estás viendo un día anterior.</p>`:""}
+      <div><span class="ods-lbl">Turno</span><div class="ods-seg" id="odsTurnos" role="group" aria-label="Turno">${osTurnosHTML()}</div></div>
+      <div><span class="ods-lbl">Parte del control</span><div class="ods-seg ods-pasos" id="odsPartes" role="group" aria-label="Parte del control">${osPartesHTML()}</div></div>
+      <div class="grid2"><div class="f"><label for="odsQuien">Responsable de «${ORD_PARTE[d.parte]}» (quien completa)</label><input id="odsQuien" value="${esc(P.completadoPor||"")}" placeholder="Nombre y apellido" autocomplete="name" ${ro?"disabled":""}></div>
+        <div class="f"><label for="odsAdmin">Administrador del campo</label><input id="odsAdmin" value="${esc(d.administrador||"")}" placeholder="Nombre del administrador" ${ro?"disabled":""}></div></div>
+      <p class="note ods-hr">Hora de llenado: <b>${P.horaRegistro&&d.est[d.parte]?esc(P.horaRegistro):"se registra sola al guardar"}</b></p>
+      ${osAvisoHTML()}
+    </section>
+    <section class="sec ods-secc"><h3><span>${esc(sec.t)}</span><span class="cnt" id="odsCnt">${done} de ${K.length}</span></h3>
+      <div class="ods-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${K.length}" aria-valuenow="${done}"><i id="odsProg" style="width:${done*100/K.length}%"></i></div>
+      ${K.map(osItemHTML).join("")}</section>
+    ${osPieCuenta()}</main>${osPieHTML()}`;
+}
+const osPieCuenta=()=>`<p class="note ods-ver">Puduhue Terreno · versión ${APP_VER} · <button class="lnk" data-a="odnSCuenta">¿Tienes cuenta de Puduhue? Entrar</button></p>`;
+function ordSalaTras(){const a=document.getElementById("app");if(a)osHidratar(a)}
+/* repinta solo lo que cambia, sin perder la posición ni el foco */
+function osPintar(){if(!ORD_SALA||!OS.d){if(ORD_SALA)render();return}
+  const t=document.getElementById("odsTurnos"),p=document.getElementById("odsPartes"),pie=document.getElementById("odsPie"),sy=document.querySelector(".ods-sync");
+  if(t)t.innerHTML=osTurnosHTML();if(p)p.innerHTML=osPartesHTML();if(pie)pie.outerHTML=osPieHTML();
+  if(sy){const [sc,st]=osSyncTxt();sy.className="lx-sig ods-sync "+sc;sy.textContent=st}}
+function osItem(k){const el=document.getElementById("ods-"+k);if(!el)return;el.outerHTML=osItemHTML(k);
+  const K=osKeys(k[0]),done=K.filter(x=>OS.d.items[x]&&OS.d.items[x].estado).length;
+  const c=document.getElementById("odsCnt"),g=document.getElementById("odsProg");if(c)c.textContent=`${done} de ${K.length}`;if(g)g.style.width=(done*100/K.length)+"%";
+  osHidratar(document.getElementById("ods-"+k));osPintar()}
+function osSucio(){OS.d.mod[OS.d.parte]=true;osGuardarBorrador();osPintar()}
+async function osGuardar(){
+  const d=OS.d;if(OS.saving||osRO())return;const S=d.parte,P=d.partes[S],p=osProblemas();
+  if(p.length){toast(`Falta completar ${p.join(", ")}: la foto, la observación si es «No cumple»${p.includes(ORD_MEDIDA)?" y las temperaturas":""}.`,5000);const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"});return}
+  if(!String(P.completadoPor||"").trim()){toast("Escribe el nombre del responsable (quien completa).");const i=document.getElementById("odsQuien");if(i)i.focus();return}
+  if(!String(d.administrador||"").trim()){toast("Escribe el nombre del administrador.");const i=document.getElementById("odsAdmin");if(i)i.focus();return}
+  if(!osKeys(S).some(k=>d.items[k]&&d.items[k].estado)){toast("Responde al menos un ítem antes de guardar.");return}
+  OS.saving=true;osPintar();
+  if(!P.horaRegistro||!d.est[S])P.horaRegistro=ordHora(); /* la hora de llenado se pone al guardar por primera vez y después no cambia */
+  try{const items={};osKeys(S).forEach(k=>{if(d.items[k]&&d.items[k].estado)items[k]=JSON.parse(JSON.stringify(d.items[k]))});
+    const job={fecha:d.fecha,turno:d.turno,parte:S,area:"Sala de ordeña",administrador:d.administrador.trim(),responsable:P.completadoPor.trim(),completadoPor:P.completadoPor.trim(),horaRegistro:P.horaRegistro,items,creado:Date.now()};
+    await ordIdb.put("outbox",`${osSlot(d.fecha,d.turno)}_${S}`,job);d.mod[S]=false;d.est[S]="pendiente";await osGuardarBorrador();
+    ordLs.set("lec.quien",job.completadoPor);ordLs.set("lec.admin",job.administrador);
+    const ok=await osSync(),completa=osKeys(S).every(k=>d.items[k]&&d.items[k].estado);
+    if(!ok)toast("Guardado en este teléfono. Se enviará solo cuando vuelva la señal.",4500);
+    else if(S==="A"&&completa)toast("«Antes de ordeñar» enviada. Al terminar la ordeña, completa «Después de ordeñar».",5000);
+    else if(S==="B"&&completa)toast(`«Después de ordeñar» enviada.${osKeys("A").every(k=>d.items[k]&&d.items[k].estado)?" Turno completo.":" Falta completar «Antes de ordeñar»."}`,5000);
+    else toast("Avance enviado. Puedes completarlo más tarde.");
+  }catch(e){toast("No se pudo guardar. Intenta de nuevo.")}
+  finally{OS.saving=false;render()}}
+async function osSync(){
+  if(OS.syncing||!OS.clave){await osContar();osPintar();return false}
+  OS.syncing=true;OS.err=null;osPintar();let ok=true,toca=false;
+  try{const jobs=(await ordIdb.all("outbox")).sort((a,b)=>a.value.creado-b.value.creado);
+    for(const {key,value:job} of jobs){
+      for(const [k,it] of Object.entries(job.items)){if(!it.fotoLocal)continue;const blob=await ordIdb.get("fotos",it.fotoLocal);if(!blob){delete it.fotoLocal;continue}
+        const j=await osApi("/api/foto",{fecha:job.fecha,turno:job.turno,item:k,id:it.fotoLocal},{method:"POST",body:blob,headers:{"Content-Type":"image/jpeg"}});
+        const old=it.fotoLocal;it.foto=j.ruta;delete it.fotoLocal;await ordIdb.put("outbox",key,job);
+        await osParche(job.fecha,job.turno,d=>{if(d.items[k]&&d.items[k].fotoLocal===old){d.items[k].foto=j.ruta;delete d.items[k].fotoLocal}});await ordIdb.del("fotos",old)}
+      const items={};for(const [k,it] of Object.entries(job.items))if(it.estado)items[k]=Object.assign({estado:it.estado,obs:it.obs||""},it.foto?{foto:it.foto}:{},k===ORD_MEDIDA&&it.medida&&it.estado!=="NA"?{medida:{entrada:ordNum(it.medida.entrada),salida:ordNum(it.medida.salida)}}:{});
+      try{await osApi("/api/registro",{},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fecha:job.fecha,turno:job.turno,parte:job.parte,completadoPor:job.completadoPor,horaRegistro:job.horaRegistro,area:job.area,administrador:job.administrador,responsable:job.responsable,items,dispositivo:OS.dev})})}
+      catch(e){if(e.code!=="bloqueado"&&e.code!=="cerrado")throw e;
+        await ordIdb.del("outbox",key);await osParche(job.fecha,job.turno,d=>{d.est[job.parte]=null;d.mod[job.parte]=false});
+        OS.msg=`No se pudo enviar «${ORD_PARTE[job.parte]}» del ${fmtD(job.fecha)} ${job.turno}: ${e.message}`;
+        if(OS.d&&OS.d.fecha===job.fecha&&OS.d.turno===job.turno)setTimeout(()=>osCargar(job.fecha,job.turno,job.parte),50);continue}
+      await ordIdb.del("outbox",key);if(await osParche(job.fecha,job.turno,d=>{if(d.est[job.parte]==="pendiente")d.est[job.parte]="enviado"}))toca=true}
+  }catch(e){ok=false;OS.err=e;if(e.code==="clave"){OS.msg=e.message;render()}}
+  finally{OS.syncing=false;await osContar();if(toca&&OS.d&&!OS.saving)render();else osPintar()}
+  return ok}
+async function osContar(){try{OS.nPend=(await ordIdb.all("outbox")).length}catch(e){}}
+/* escritura en los campos (sin volver a dibujar la pantalla) */
+document.addEventListener("input",e=>{if(!ORD_SALA||!OS.d)return;const t=e.target;
+  if(t.dataset&&t.dataset.osmed){if(osRO())return;const k=t.dataset.k,it=OS.d.items[k];if(!it)return;it.medida=Object.assign({},it.medida||{},{[t.dataset.osmed]:ordNum(t.value)});
+    const dd=document.getElementById("odsDif-"+k);if(dd)dd.innerHTML=osDifTxt(it.medida);osSucio();return} /* v269 */
+  if(t.dataset&&t.dataset.osobs){if(osRO())return;const k=t.dataset.osobs;OS.d.items[k].obs=t.value;osSucio();const rq=document.querySelector(`[data-osreq="${k}"]`);if(rq)rq.hidden=!!t.value.trim();return}
+  if(t.id==="odsQuien"&&!osRO()){OS.d.partes[OS.d.parte].completadoPor=t.value;osSucio()}
+  if(t.id==="odsAdmin"&&!osRO()){OS.d.administrador=t.value;osSucio()}});
+document.addEventListener("change",async e=>{if(!ORD_SALA||!OS.d)return;const t=e.target;
+  if(t.id==="odsFecha"){const v=t.value;if(!v||v>today()){t.value=OS.d.fecha;return}await osGuardarBorrador();await osCargar(v,OS.d.turno);return}
+  const k=t.dataset&&t.dataset.osfoto;if(!k||!t.files||!t.files[0]||osRO())return;const file=t.files[0];t.value="";
+  const lb=t.closest("label");if(lb){const sp=lb.querySelector("span");if(sp)sp.textContent="Procesando…"}
+  if(!(await osFotoReciente(file))){toast(`Usa una foto tomada en este momento (máximo ${ORD_MAX_MIN} minutos). No se aceptan fotos de la galería.`,5000);osItem(k);return}
+  try{const blob=await osComprimir(file,`${OS.sala?OS.sala.nombre:""} · ${fmtD(OS.d.fecha)} ${OS.d.turno} · ítem ${k} · ${ordHora()}`),id=ordRid();
+    await ordIdb.put("fotos",id,blob);const it=OS.d.items[k];it.fotoLocal=id;delete it.foto;OS.d.mod[OS.d.parte]=true;await osGuardarBorrador();osItem(k)}
+  catch(err){toast("No se pudo procesar la foto. Intenta de nuevo.");osItem(k)}});
+
+/* ======================= Panel de Ordeña (vista «ord», con cuenta Microsoft) ======================= */
+const ORD_YO_K="pdh-ord-yo";
+const ORD={yo:null,salas:null,regs:{},meses:new Set(),cargando:0,cargado:false,err:"",revisado:false,tab:"hoy",fecha:"",hEst:"abierto",hSala:"",rSala:"",rDesde:"",rHasta:"",rTurno:"",iFecha:"",iCampo:"",personas:null,fotos:{}};
+async function ordApi(path,opts={}){
+  if(window.__LEC_FAKE)return window.__LEC_FAKE(path,opts,{});
+  const tok=await getToken();
+  const r=await fetch(ORD_API+path,Object.assign({},opts,{headers:Object.assign({},opts.headers||{},{Authorization:"Bearer "+tok},opts.body?{"Content-Type":"application/json"}:{})}));
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error((j&&j.mensaje)||("Error "+r.status));e.status=r.status;e.code=j&&j.error;e.data=j;throw e}
+  return j;
+}
+function ordCache(){try{const j=JSON.parse(ordLs.get(ORD_YO_K)||"null");return j&&ME&&j.correo===meCorreo()?j:null}catch(e){return null}}
+const ordYo=()=>ORD.yo||((ordCache()||{}).yo)||null;
+const ordSalas=()=>ORD.salas||((ordCache()||{}).salas)||[];
+function ordVe(){return !!(CUENTA&&ME&&ordYo())}
+const ordAdmin=()=>{const y=ordYo();return !!(y&&y.rol==="admin")};
+function ordGuardarCache(){if(!ME)return;ordLs.set(ORD_YO_K,JSON.stringify({correo:meCorreo(),yo:ORD.yo,salas:ORD.salas,nAb:ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:((ordCache()||{}).nAb||0)}))}
+/* al abrir la app con cuenta: ¿está en la lista de acceso de Ordeña? (una vez por sesión) */
+async function ordRevisarAcceso(){
+  if(ORD.revisado||!CUENTA||!ME||navigator.onLine===false)return;ORD.revisado=true;
+  try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ordGuardarCache();if(loaded&&view==="launch")render();else if(loaded)latSync()}
+  catch(e){if(e&&e.code==="sin_acceso"){const habia=!!ordCache();ORD.yo=null;ordLs.del(ORD_YO_K);if(habia&&loaded)render()}}
+}
+const ordMeses=(desde,hasta)=>{const out=[];let [y,m]=desde.split("-").map(Number);const [yh,mh]=hasta.split("-").map(Number);
+  while(y<yh||(y===yh&&m<=mh)){out.push(`${y}-${ordP2(m)}`);m++;if(m>12){m=1;y++}if(out.length>24)break}return out};
+async function ordAsegurar(desde,hasta){
+  const falta=ordMeses(desde.slice(0,7),hasta.slice(0,7)).filter(m=>!ORD.meses.has(m));if(!falta.length)return;
+  ORD.cargando++;if(view==="ord")render();
+  try{for(let i=0;i<falta.length;i+=3){const j=await ordApi("/api/admin/registros?meses="+falta.slice(i,i+3).join(","));
+      for(const a of j.archivos||[])for(const r of Object.values(a.registros||{})){r.seguimiento=r.seguimiento||{};r.partes=r.partes||{};r.items=r.items||{};ORD.regs[r.id]=r}
+      (j.meses||[]).forEach(m=>ORD.meses.add(m))}ORD.err=""}
+  catch(e){ORD.err=navigator.onLine===false?"Sin señal: Ordeña necesita conexión para traer los check list.":"No se pudieron traer los datos: "+((e&&e.message)||"error")}
+  finally{ORD.cargando--;ordGuardarCache();if(view==="ord")render()}
+}
+async function ordCargarInicio(){
+  if(ORD.cargado||ORD.cargando)return;
+  try{if(!ORD.yo){ORD.cargando++;try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ordGuardarCache()}finally{ORD.cargando--}}}
+  catch(e){ORD.err=e&&e.code==="sin_acceso"?"Tu cuenta no está en la lista de acceso de Ordeña. Pídelo a un administrador.":navigator.onLine===false?"Sin señal: Ordeña necesita conexión.":"No se pudo entrar a Ordeña: "+((e&&e.message)||"error");if(view==="ord")render();return}
+  await ordAsegurar(ordAdd(today(),-45),today());ORD.cargado=true;if(view==="ord")render()}
+const ordVisibles=()=>{const y=ordYo()||{};return y.rol==="enc"?ordSalas().filter(s=>(y.salas||[]).includes(s.id)):ordSalas().filter(s=>s.activa!==false)};
+const ordSalaDe=id=>ordSalas().find(s=>s.id===id);
+const ordReg=(sid,f,t)=>ORD.regs[`${sid}_${f}_${t}`]||null;
+function ordRango(desde,hasta,sid,turno){const out=[];
+  for(let f=hasta;f>=desde;f=ordAdd(f,-1))for(const s of ordVisibles()){if(sid&&s.id!==sid)continue;for(const t of ["AM","PM"]){if(turno&&t!==turno)continue;const r=ordReg(s.id,f,t);if(r)out.push(r)}}
+  return out}
+function ordHallazgos(){const out=[],hoy=today();
+  for(const r of ordRango(ordAdd(hoy,-45),hoy))for(const [k,it] of Object.entries(r.items))if(it.estado==="NC")out.push({r,k,it,seg:r.seguimiento[k]||null});return out}
+function ordNAb(){return ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:((ordCache()||{}).nAb||0)}
+function ordSlot(r,S,fecha){const K=ordSecF(S,fecha,r),tot=K.length,n=r?K.filter(k=>r.items[k]).length:0,p=r&&r.partes&&r.partes[S];
+  const nc=r?K.filter(k=>r.items[k]&&r.items[k].estado==="NC").length:0,det=p?[p.horaRegistro,p.completadoPor].filter(Boolean).join(" · "):"";
+  if(n===tot)return{cls:"ok",txt:"Completo",det,nc};if(n>0)return{cls:"warn",txt:`Incompleto ${n}/${tot}`,det,nc};
+  if(fecha<today())return{cls:"bad",txt:"No se hizo",det:"Nadie lo envió",nc:0};return{cls:"na",txt:"Pendiente",det:"Aún no se envía",nc:0}}
+function ordCumpl(items){const v=Object.values(items);const c=v.filter(i=>i.estado==="C").length,nc=v.filter(i=>i.estado==="NC").length;return c+nc?Math.round(c*100/(c+nc)):null}
+/* cumplimiento del día de una sala: de los ítems que corresponden (desde la v269, 23 por turno), cuántos quedaron bien (Cumple o N/A); un control no hecho cuenta
+   como no cumplido. Hoy solo cuentan los controles ya enviados. */
+function ordDiaSala(sid,f){const hoy=f===today();let bien=0,esp=0,nc=0,hechos=0,partes=0;
+  for(const t of ["AM","PM"]){const r=ordReg(sid,f,t);for(const S of ["A","B"]){const env=!!(r&&r.partes&&r.partes[S]);if(hoy&&!env)continue;partes++;if(env)hechos++;
+    for(const k of ordSecF(S,f,r)){esp++;const it=r&&r.items&&r.items[k];if(it&&it.estado!=="NC")bien++;if(it&&it.estado==="NC")nc++}}}
+  return esp?{pct:Math.round(bien*100/esp),nc,hechos,partes,hoy}:{pct:null,nc:0,hechos:0,partes:0,hoy}}
+const ordColor=p=>p===null?"na":p>=95?"c4":p>=85?"c3":p>=70?"c2":"c1";
+/* fotos del panel: se piden al servidor con la sesión */
+async function ordFotoUrl(ruta){if(!ruta)return"";if(window.__LEC_FOTO)return window.__LEC_FOTO(ruta);if(ORD.fotos[ruta])return ORD.fotos[ruta];
+  const r=await fetch(ORD_API+"/api/admin/foto?ruta="+encodeURIComponent(ruta),{headers:{Authorization:"Bearer "+(await getToken())}});if(!r.ok)throw new Error("foto");
+  return(ORD.fotos[ruta]=URL.createObjectURL(await r.blob()))}
+const ordImg=(ruta,cls,cap)=>ruta?`<img class="${cls||"odn-th"}" alt="Foto" data-a="odnZoom" data-cap="${esc(cap||"Foto")}" data-ordfoto="${esc(ruta)}"${ORD.fotos[ruta]?` src="${ORD.fotos[ruta]}"`:window.__LEC_FOTO?` src="${window.__LEC_FOTO(ruta)}"`:""}>`:"";
+async function ordHidratar(root){const im=[...(root||document).querySelectorAll("img[data-ordfoto]:not([src])")];let i=0;
+  const w=async()=>{while(i<im.length){const x=im[i++];try{x.src=await ordFotoUrl(x.dataset.ordfoto)}catch(e){}}};await Promise.all([w(),w(),w(),w()])}
+function ordTras(){const a=document.getElementById("app");if(a)ordHidratar(a)}
+/* hoja propia (detalle, QR, foto) */
+function ordHoja(tit,html,cls){document.querySelectorAll(".odnm").forEach(x=>x.remove());
+  const m=document.createElement("div");m.className="modal odnm";
+  m.innerHTML=`<div class="sheet odns${cls?" "+cls:""}" role="dialog" aria-modal="true" aria-label="${esc(tit)}"><div class="odns-cab"><h3>${esc(tit)}</h3><button class="btn" data-m="cerrar">Cerrar</button></div><div class="odns-b">${html}</div></div>`;
+  document.body.appendChild(m);document.body.style.overflow="hidden";
+  const cerrar=()=>{m.remove();if(!document.querySelector(".modal"))document.body.style.overflow=""};
+  m.addEventListener("click",e=>{if(e.target===m||(e.target.closest&&e.target.closest('[data-m="cerrar"]')))cerrar()});
+  ordHidratar(m);return m}
+const ordCerrarHoja=()=>{document.querySelectorAll(".odnm").forEach(x=>x.remove());if(!document.querySelector(".modal"))document.body.style.overflow=""};
+/* formulario dentro de ask(): junta lo escrito mientras la hoja está abierta */
+async function ordPedir(tit,msg,ok,html,ini,danger){const V=Object.assign({},ini||{});
+  const h=e=>{const t=e.target;if(!t||!t.id||!t.id.startsWith("odnf"))return;V[t.id]=t.value;
+    if(t.type==="checkbox")V.salas=[...document.querySelectorAll(".modal [name=odnfsala]:checked")].map(x=>x.value)};
+  document.addEventListener("input",h,true);document.addEventListener("change",h,true);
+  try{const r=await ask(tit,msg,ok,danger,html);return r?V:null}finally{document.removeEventListener("input",h,true);document.removeEventListener("change",h,true)}}
+
+/* ---------- pantalla ---------- */
+const ORD_TABS=[["hoy","Hoy"],["hall","Hallazgos"],["hist","Historial"],["inf","Informes"],["salas","Salas y QR",1],["pers","Personas",1]];
+function renderORD(){
+  if(!ORD.cargado&&!ORD.cargando&&!ORD.err)setTimeout(ordCargarInicio,0);
+  const y=ordYo(),adm=ordAdmin();if(!ORD_TABS.some(t=>t[0]===ORD.tab&&(!t[2]||adm)))ORD.tab="hoy";
+  const nAb=ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:0;
+  const tabs=ORD_TABS.filter(t=>!t[2]||adm).map(([k,t])=>`<button class="tab" data-a="odnTab" data-t="${k}" aria-selected="${ORD.tab===k}">${t}${k==="hall"&&nAb?`<span class="odn-tn">${nAb}</span>`:""}</button>`).join("");
+  let body="";
+  if(!ORD.cargado)body=ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div><div class="btns"><button class="btn" data-a="odnRecargar">Reintentar</button></div>`:`<div class="info">Trayendo los check list de ordeña…</div>`;
+  else body=(ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div>`:"")+({hoy:ordHoyHTML,hall:ordHallHTML,hist:ordHistHTML,inf:ordInfHTML,salas:ordSalasHTML,pers:ordPersHTML}[ORD.tab])();
+  setTimeout(ordTras,0);
+  return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Ordeña</div>${estadoChip()}</div>
+    <nav class="tabs odn-tabs">${tabs}</nav></div></div>
+  <main class="wrap odn">${ORD.tab==="hoy"?`<h1>Ordeña</h1><p class="sub odn-quien">${esc(y?ORD_ROL[y.rol]+(y.rol==="enc"?" · "+ordVisibles().map(s=>s.nombre).join(", "):""):"")}${ORD.cargando?" · actualizando…":""}</p>`:""}${body}</main>`;
+}
+/* Hoy */
+function ordHoyHTML(){
+  const f=ORD.fecha||today(),vs=ordVisibles();let ok=0,sinProb=0,ncDia=0;const tot=vs.length*4;
+  const cards=vs.map(s=>{const R={AM:ordReg(s.id,f,"AM"),PM:ordReg(s.id,f,"PM")};let prob=false;const items={};
+    const sl=ORD_SLOTS.map(([t,S])=>{const i=ordSlot(R[t],S,f);if(i.cls==="ok")ok++;if(i.cls==="warn"||i.cls==="bad")prob=true;ncDia+=i.nc;
+      if(R[t])ordSec(S).forEach(k=>{if(R[t].items[k])items[t+k]=R[t].items[k]});
+      return `<button class="odn-slot ${i.cls}" data-a="odnVer" data-s="${esc(s.id)}" data-f="${f}" data-t="${t}" data-p="${S}" ${i.cls==="na"||i.cls==="bad"?"disabled":""}><span class="t">${t} · ${ORD_PC[S]}</span><b>${esc(i.txt)}</b><span class="d">${esc(i.det)}${i.nc?` · <em>${i.nc} hallazgo${i.nc>1?"s":""}</em>`:""}</span></button>`}).join("");
+    if(!prob)sinProb++;
+    return `<section class="odn-sala"><div class="odn-sh"><h3>${esc(s.nombre)}</h3><span>Cumplimiento <b>${ordPct(ordCumpl(items))}</b></span></div><div class="odn-slots">${sl}</div></section>`}).join("");
+  const nAb=ordHallazgos().filter(h=>!h.seg).length;
+  const tile=(et,val,sub,cls,a)=>`<div class="jr-k${cls?" "+cls:""}"${a?` role="button" tabindex="0" data-a="${a}"`:""}><span class="jr-ke">${et}</span><b class="jr-kv">${val}</b><span class="jr-ks">${sub}</span></div>`;
+  return `<div class="odn-dia"><button class="btn odn-flecha" data-a="odnDia" data-d="-1" aria-label="Día anterior">‹</button>
+      <label class="odn-fecha"><b>${esc(ordNomDia(f))}</b><input type="date" id="odnFecha" value="${f}" max="${today()}"></label>
+      <button class="btn odn-flecha" data-a="odnDia" data-d="1" aria-label="Día siguiente" ${f>=today()?"disabled":""}>›</button></div>
+    <div class="jr-kpi">${tile("Controles completos",`${ok} <small>de ${tot}</small>`,"antes y después, AM y PM")}${tile("Salas sin problemas",`${sinProb} <small>de ${vs.length}</small>`,"sin controles incompletos ni faltantes")}
+      ${tile("Hallazgos del día",String(ncDia),"ítems «No cumple» en esta fecha",ncDia?"urg":"")}${tile("Hallazgos abiertos",String(nAb),"toca para verlos ›",nAb?"warn":"","odnIrHall")}</div>
+    <div class="odn-salas">${cards||`<div class="info">No tienes salas asignadas.</div>`}</div>`}
+/* detalle de un check list */
+const ORD_EST_TXT={C:"Cumple",NC:"No cumple",NA:"N/A"};
+function ordCambios(r,S){
+  const prev=(r.historial||[]).filter(h=>h.parte===S).sort((a,b)=>String(a.guardadoEn).localeCompare(String(b.guardadoEn)));if(!prev.length)return"";
+  const vers=[...prev,{guardadoEn:r.partes[S].actualizadoEn,completadoPor:r.partes[S].completadoPor,items:Object.fromEntries(Object.entries(r.items).filter(([k])=>k[0]===S))}];
+  const hora=iso=>{if(!iso)return"";const d=new Date(iso);return `${ordP2(d.getDate())}/${ordP2(d.getMonth()+1)} ${ordP2(d.getHours())}:${ordP2(d.getMinutes())}`};
+  const filas=[];for(let i=1;i<vers.length;i++){const a=vers[i-1],b=vers[i],L=[];
+    for(const k of ordSec(S)){const x=a.items[k],y=b.items[k];
+      if((x&&x.estado||"")!==(y&&y.estado||""))L.push(`<li><b>${+k.slice(1)}.</b> ${x?ORD_EST_TXT[x.estado]:"sin respuesta"} → <b>${y?ORD_EST_TXT[y.estado]:"sin respuesta"}</b></li>`);
+      else if((x&&x.obs||"")!==(y&&y.obs||""))L.push(`<li><b>${+k.slice(1)}.</b> cambió la observación: «${esc(x&&x.obs||"")}» → «${esc(y&&y.obs||"")}»</li>`);
+      else if((x&&x.foto||"")!==(y&&y.foto||""))L.push(`<li><b>${+k.slice(1)}.</b> se cambió la foto</li>`)}
+    if(a.completadoPor!==b.completadoPor)L.push(`<li>Responsable: ${esc(a.completadoPor)} → <b>${esc(b.completadoPor)}</b></li>`);
+    filas.push(`<div class="odn-cambio"><span class="note">${hora(b.guardadoEn)} · ${esc(b.completadoPor||"")}</span><ul>${L.join("")||"<li>Se guardó de nuevo sin cambios en las respuestas.</li>"}</ul></div>`)}
+  return `<details class="odn-cambios"><summary>Editado ${prev.length} ${prev.length===1?"vez":"veces"} · ver cambios</summary><p class="note">Primera versión: ${hora(prev[0].guardadoEn)} · ${esc(prev[0].completadoPor||"")}</p>${filas.join("")}</details>`}
+function ordCorreccionHTML(r,S){const d=r.desbloqueo&&r.desbloqueo[S],act=d&&Date.parse(d.hasta)>Date.now();
+  if(act)return `<div class="info">🔓 Corrección habilitada por ${esc(d.por)} hasta el ${fmtD(d.hasta.slice(0,10))} a las ${new Date(d.hasta).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"})}. Motivo: ${esc(d.motivo)}</div>`;
+  return ordAdmin()?`<button class="btn odn-btnc" data-a="odnDesb" data-id="${esc(r.id)}" data-p="${S}">🔓 Habilitar corrección</button>`:""}
+function ordVerDetalle(r,foco){
+  const orden=foco==="B"?["B","A"]:["A","B"];
+  const secs=orden.map(S=>{const s=ORD_SECC.find(x=>x.k===S),p=r.partes[S],inf=ordSlot(r,S,r.fecha);
+    const filas=ordSecF(S,r.fecha,r).map(k=>{const t=ordTxt(k),it=r.items[k];const ic=it?{C:"✓",NC:"✕",NA:"N/A"}[it.estado]:"–";
+      return `<div class="odn-di"><span class="odn-ic ${it?it.estado:"X"}">${ic}</span><div class="tx">${+k.slice(1)}. ${esc(t)}${it&&it.medida?`<div class="odn-med">${esc(ordMedTxt(it.medida))}</div>`:""}${it&&it.obs?`<div class="obs">${esc(it.obs)}</div>`:""}${!it?`<div class="note">Sin respuesta</div>`:""}</div>${ordImg(it&&it.foto,"odn-th",k+" · "+t)}</div>`}).join("");
+    return `<section class="odn-ds"><h4><span>${ORD_PARTE[S]}</span><span class="odn-chip ${inf.cls}">${esc(inf.txt)}</span></h4>
+      <p class="note">${p?`Responsable: <b>${esc(p.completadoPor)}</b> · Hora: <b>${esc(p.horaRegistro)}</b>`:"Esta parte no se envió."}</p>
+      ${p?`<div class="odn-dacc">${ordCambios(r,S)}${ordCorreccionHTML(r,S)}</div>${filas}`:""}</section>`}).join("");
+  ordHoja(`Sala ${r.sala} · ${fmtD(r.fecha)} · ${r.turno}`,`<div class="odn-kv"><div><span>Administrador</span><b>${esc(r.administrador||"–")}</b></div><div><span>Cumplimiento</span><b>${ordPct(ordCumpl(r.items))}</b></div><div><span>Área</span><b>Sala de ordeña</b></div></div>${secs}
+    <p class="note">✓ Cumple · ✕ No cumple · N/A no aplica. Toca una foto para verla grande.</p>`,"odns-ancha")}
+function ordZoom(src,cap){if(!src)return;ordHoja(cap||"Foto",`<div class="odn-zoom"><img src="${esc(src)}" alt=""></div>`,"odns-ancha")}
+/* Hallazgos */
+function ordHallHTML(){
+  const sid=ORD.hSala,hoy=today();let L=ordHallazgos().filter(h=>!sid||h.r.salaId===sid);
+  if(ORD.hEst==="abierto")L=L.filter(h=>!h.seg).sort((a,b)=>a.r.fecha.localeCompare(b.r.fecha));
+  else if(ORD.hEst==="cerrado")L=L.filter(h=>h.seg).sort((a,b)=>String(b.seg.en).localeCompare(String(a.seg.en)));
+  else L.sort((a,b)=>b.r.fecha.localeCompare(a.r.fecha));
+  ORD._hall=L;
+  const fb=(v,t)=>`<button class="fb" data-a="odnHEst" data-v="${v}" aria-pressed="${ORD.hEst===v}">${t}</button>`;
+  return `<div class="odn-filt"><div class="filt">${fb("abierto","Abiertos")}${fb("cerrado","Cerrados")}${fb("todos","Todos")}</div>
+    <div class="f odn-fsel"><label for="odnHSala">Sala</label><select id="odnHSala"><option value="">Todas</option>${ordVisibles().map(s=>`<option value="${esc(s.id)}" ${sid===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div></div>
+    <p class="note">Hallazgos de los últimos 45 días.</p>
+    <div class="odn-halls">${L.length?L.map((h,i)=>{const d=ordDias(h.r.fecha,hoy),p=h.r.partes[h.k[0]];
+      const chip=h.seg?`<span class="odn-chip ok">Cerrado</span>`:`<span class="odn-chip ${d>3?"bad":"warn"}">${d===0?"Abierto desde hoy":`Abierto hace ${d} día${d>1?"s":""}`}</span>`;
+      return `<article class="odn-hall">${ordImg(h.it.foto,"odn-hth",h.k+" · "+ordTxt(h.k))}<div class="b">${chip}<b class="w">${esc(ordTxt(h.k))}</b>
+        <span class="m">Sala <b>${esc(h.r.sala)}</b> · ${fmtD(h.r.fecha)} ${h.r.turno} · ${ORD_PARTE[h.k[0]]} · informó ${esc(p&&p.completadoPor||"–")}</span>
+        <blockquote>${esc(h.it.obs||"Sin observación")}</blockquote>${h.it.medida?`<span class="m">${esc(ordMedTxt(h.it.medida))}</span>`:""}
+        ${h.seg?`<div class="odn-sol"><b>Solución:</b> ${esc(h.seg.nota)}<br><span class="note">Cerrado el ${fmtD(h.seg.en)} por ${esc(h.seg.por)}</span></div>`
+          :`<div class="btns"><button class="btn pri" data-a="odnCerrarH" data-i="${i}">Registrar solución y cerrar</button><button class="btn" data-a="odnVerH" data-i="${i}">Ver check list</button></div>`}</div></article>`}).join("")
+      :`<div class="info">${ORD.hEst==="abierto"?"No hay hallazgos abiertos.":"No hay hallazgos para mostrar."}</div>`}</div>`}
+async function ordCerrarH(h){
+  const V=await ordPedir("Cerrar hallazgo",`${ordTxt(h.k)} · Sala ${h.r.sala} · ${fmtD(h.r.fecha)} ${h.r.turno}. Hallazgo: «${h.it.obs||""}»`,"Cerrar hallazgo",
+    `<div class="f"><label for="odnfNota">¿Qué se hizo para solucionarlo?</label><textarea id="odnfNota" rows="3" data-obl="3" data-oblmsg="Escribe qué se hizo para solucionarlo." placeholder="Ej.: Se cambió la manguera y se probó el sistema de frío."></textarea></div>`);
+  if(!V)return;const nota=String(V.odnfNota||"").trim();if(!nota)return;
+  try{const j=await ordApi("/api/admin/hallazgo",{method:"POST",body:JSON.stringify({salaId:h.r.salaId,fecha:h.r.fecha,turno:h.r.turno,item:h.k,nota})});h.r.seguimiento[h.k]=j.seguimiento;ordGuardarCache();toast("Hallazgo cerrado.");render()}
+  catch(e){toast("No se pudo cerrar: "+((e&&e.message)||"error"),5000)}}
+/* Historial */
+function ordHistHTML(){
+  const hoy=today();if(!ORD.rHasta)ORD.rHasta=hoy;if(!ORD.rDesde)ORD.rDesde=ordAdd(hoy,-6);if(ORD.rDesde>ORD.rHasta)ORD.rDesde=ORD.rHasta;
+  let desde=ORD.rDesde,hasta=ORD.rHasta,nota="";if(ordDias(desde,hasta)>30){desde=ordAdd(hasta,-30);nota="Se muestran los últimos 31 días del rango."}
+  const dias=[];for(let f=desde;f<=hasta;f=ordAdd(f,1))dias.push(f);
+  const vs=ordVisibles().filter(s=>!ORD.rSala||s.id===ORD.rSala);
+  const filas=vs.map(s=>{const ps=[];const cel=dias.map(f=>{const d=ordDiaSala(s.id,f);if(d.pct!==null&&!d.hoy)ps.push(d.pct);
+      const tit=d.pct===null?`${s.nombre} · ${fmtD(f)}: sin controles enviados`:`${s.nombre} · ${fmtD(f)}: ${d.pct} % · ${d.hechos} de ${d.partes} controles${d.nc?` · ${d.nc} hallazgo(s)`:""}`;
+      return `<td><button class="odn-mp ${ordColor(d.pct)}${d.hoy?" hoy":""}" data-a="odnDiaSala" data-s="${esc(s.id)}" data-f="${f}" title="${esc(tit)}" aria-label="${esc(tit)}">${d.pct===null?"·":d.pct}${d.nc?`<i>${d.nc}</i>`:""}</button></td>`}).join("");
+    const prom=ps.length?Math.round(ps.reduce((a,b)=>a+b,0)/ps.length):null;
+    return `<tr><th>${esc(s.nombre)}</th>${cel}<td class="odn-prom">${ordPct(prom)}</td></tr>`}).join("");
+  const L=ordRango(ORD.rDesde,ORD.rHasta,ORD.rSala,ORD.rTurno);ORD._hist=L;
+  const all={};L.forEach(r=>Object.entries(r.items).forEach(([k,v])=>{all[r.id+k]=v}));
+  return `<div class="odn-hf"><div class="f"><label for="odnRSala">Sala</label><select id="odnRSala"><option value="">Todas</option>${ordVisibles().map(s=>`<option value="${esc(s.id)}" ${ORD.rSala===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div>
+      <div class="f"><label for="odnRDesde">Desde</label><input type="date" id="odnRDesde" value="${ORD.rDesde}" max="${hoy}"></div>
+      <div class="f"><label for="odnRHasta">Hasta</label><input type="date" id="odnRHasta" value="${ORD.rHasta}" max="${hoy}"></div>
+      <div class="f"><label for="odnRTurno">Turno</label><select id="odnRTurno"><option value="">AM y PM</option><option ${ORD.rTurno==="AM"?"selected":""}>AM</option><option ${ORD.rTurno==="PM"?"selected":""}>PM</option></select></div></div>
+    <section class="card odn-mapa"><h3>Cumplimiento por sala y día</h3><p class="note">Cada cuadro es un día de una sala: el % de ítems que quedaron bien en sus 4 controles (un control no hecho cuenta como no cumplido). El número rojo es la cantidad de hallazgos. Toca un cuadro para ver el detalle.${nota?" "+nota:""}</p>
+      <div class="odn-mw"><table class="odn-mt"><thead><tr><th>Sala</th>${dias.map(f=>`<th class="${f===hoy?"hoy":""}">${ORD_DS[ordPF(f).getDay()].slice(0,2)}<br>${ordCorta(f)}</th>`).join("")}<th>Prom.</th></tr></thead><tbody>${filas}</tbody></table></div>
+      <p class="odn-ley"><span class="odn-mp c4"></span>95–100 % <span class="odn-mp c3"></span>85–94 % <span class="odn-mp c2"></span>70–84 % <span class="odn-mp c1"></span>menos de 70 % <span class="odn-mp na"></span>sin datos</p></section>
+    <div class="odn-hcab"><p><b>${L.length}</b> check list${L.length!==1?"s":""} · cumplimiento promedio <b>${ordPct(ordCumpl(all))}</b></p><button class="btn" data-a="odnXlsHist" ${L.length?"":"disabled"}>Excel</button></div>
+    <div class="list odn-hl">${L.length?L.map((r,i)=>{const a=ordSlot(r,"A",r.fecha),b=ordSlot(r,"B",r.fecha),nc=Object.values(r.items).filter(x=>x.estado==="NC").length;
+      const q=[...new Set([r.partes.A&&r.partes.A.completadoPor,r.partes.B&&r.partes.B.completadoPor].filter(Boolean))].join(" / ");
+      return `<button class="odn-hr" data-a="odnVerHist" data-i="${i}"><span class="w"><span><b>${esc(r.sala)}</b> · ${fmtD(r.fecha)} · ${r.turno}</span><small>${esc(q)}</small></span><span class="odn-chip ${a.cls}">Antes</span><span class="odn-chip ${b.cls}">Después</span><span class="p">${nc?`<span class="odn-chip bad">${nc} hallazgo${nc>1?"s":""}</span>`:ordPct(ordCumpl(r.items))}</span></button>`}).join("")
+      :`<div class="empty">No hay check list con estos filtros.</div>`}</div>`}
+function ordVerDia(sid,f){const s=ordSalaDe(sid),d=ordDiaSala(sid,f);
+  const fila=t=>{const r=ordReg(sid,f,t);return `<div class="odn-dt"><div><b>Turno ${t}</b><div class="odn-chs">${["A","B"].map(S=>{const i=ordSlot(r,S,f);return `<span class="odn-chip ${i.cls}">${ORD_PC[S]}: ${esc(i.txt)}</span>`}).join("")}</div></div>${r?`<button class="btn" data-a="odnVerReg" data-id="${esc(r.id)}">Ver check list</button>`:""}</div>`};
+  ordHoja(`Sala ${s?s.nombre:""} · ${ordNomDia(f)}`,`<div class="odn-kv"><div><span>Cumplimiento del día</span><b>${ordPct(d.pct)}</b></div><div><span>Controles enviados</span><b>${d.hechos} de ${d.hoy?d.partes+" (hasta ahora)":4}</b></div><div><span>Hallazgos</span><b>${d.nc}</b></div></div>${fila("AM")}${fila("PM")}`)}
+/* Informes */
+function ordInfSalas(){const id=ORD.iCampo;return id?ordVisibles().filter(s=>s.id===id):ordVisibles()}
+function ordDatosDia(f){return ordInfSalas().map(s=>{const R={AM:ordReg(s.id,f,"AM"),PM:ordReg(s.id,f,"PM")};const sl=ORD_SLOTS.map(([t,S])=>ordSlot(R[t],S,f));const items={},hall=[];
+  ["AM","PM"].forEach(t=>R[t]&&Object.entries(R[t].items).forEach(([k,v])=>{items[t+k]=v;if(v.estado==="NC")hall.push({r:R[t],k,it:v})}));return{s,regs:R,slots:sl,pct:ordCumpl(items),hall}})}
+const ordSym=c=>c==="ok"?"✓":c==="warn"?"◐":c==="bad"?"✕":"…";
+function ordInfHTML(){
+  if(!ORD.iFecha)ORD.iFecha=today();const f=ORD.iFecha,D=ordDatosDia(f),uno=ORD.iCampo?ordSalaDe(ORD.iCampo):null,vs=ordVisibles(),y=ordYo()||{};
+  const hall=D.flatMap(x=>x.hall),ok=D.reduce((a,x)=>a+x.slots.filter(s=>s.cls==="ok").length,0);
+  const res=it=>it?`<span class="odn-chip ${{C:"ok",NC:"bad",NA:"na"}[it.estado]}">${{C:"✓",NC:"✕",NA:"N/A"}[it.estado]}</span>${it.medida&&ordMedOk(it.medida)?`<small class="odn-tmed">${esc(ordGrados(ordDif(it.medida)))}</small>`:""}`:`<span class="note">–</span>`;
+  const RR=D[0]?{items:Object.assign({},(D[0].regs.AM||{}).items,(D[0].regs.PM||{}).items)}:null;
+  const det=uno&&D[0]?`<h3 class="odn-ih">Detalle del check list</h3>${ORD_SECC.map(g=>`<div class="odn-tw"><table class="odn-t odn-tdet"><thead><tr><th>N°</th><th class="l">${esc(g.t)}</th><th>AM</th><th>PM</th></tr></thead><tbody>${ordSecF(g.k,f,RR).map(k=>`<tr><td>${+k.slice(1)}</td><td class="l">${esc(ordTxt(k))}</td><td>${res(D[0].regs.AM&&D[0].regs.AM.items[k])}</td><td>${res(D[0].regs.PM&&D[0].regs.PM.items[k])}</td></tr>`).join("")}</tbody></table></div>`).join("")}${ordSecF("B",f,RR).includes(ORD_MEDIDA)?`<p class="note">En el punto ${+ORD_MEDIDA.slice(1)} de «${ORD_PARTE.B}», el número bajo el resultado es la diferencia de temperatura en el pre-enfriador.</p>`:""}`:"";
+  return `<div class="odn-hf odn-if"><div class="f"><label for="odnIFecha">Fecha</label><input type="date" id="odnIFecha" value="${f}" max="${today()}"></div>
+      <div class="f"><label for="odnICampo">Campo</label><select id="odnICampo">${vs.length>1?`<option value="">${y.rol==="enc"?"Mis campos":"Todos los campos"} (consolidado)</option>`:""}${vs.map(s=>`<option value="${esc(s.id)}" ${ORD.iCampo===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div>
+      <div class="btns odn-ib"><button class="btn pri" data-a="odnPdf">Informe PDF</button><button class="btn" data-a="odnXlsDia">Excel</button></div></div>
+    <section class="card odn-inf"><h2>Informe diario · ${uno?esc(uno.nombre):"Consolidado"} · ${fmtD(f)}</h2><p class="note">${ok} de ${D.length*4} controles completos · ${hall.length} hallazgo${hall.length!==1?"s":""} en el día</p>
+      <div class="odn-tw"><table class="odn-t"><thead><tr><th class="l">Sala</th><th>AM antes</th><th>AM después</th><th>PM antes</th><th>PM después</th><th>Cumpl.</th></tr></thead><tbody>${D.map(x=>`<tr><td class="l"><b>${esc(x.s.nombre)}</b></td>${x.slots.map(s=>`<td><span class="odn-chip ${s.cls}" title="${esc(s.txt)}">${ordSym(s.cls)}</span></td>`).join("")}<td><b>${ordPct(x.pct)}</b></td></tr>`).join("")}</tbody></table></div>
+      ${det}<h3 class="odn-ih">Hallazgos del día</h3>${hall.length?hall.map(h=>`<article class="odn-hall">${ordImg(h.it.foto,"odn-hth",ordTxt(h.k))}<div class="b"><b class="w">${esc(ordTxt(h.k))}</b><span class="m">Sala ${esc(h.r.sala)} · ${h.r.turno} · ${ORD_PARTE[h.k[0]]}</span><blockquote>${esc(h.it.obs||"")}</blockquote></div></article>`).join(""):`<p class="note">Sin hallazgos en esta fecha.</p>`}</section>`}
+/* PDF sin plugins: tablas dibujadas con jsPDF */
+function ordPdfTabla(doc,y,anchos,head,filas,colorDe){const x0=14,lh=4,pd=1.6;
+  const fila=(cel,cab,i)=>{doc.setFont("helvetica",cab?"bold":"normal");doc.setFontSize(cab?8.5:8.5);
+    const L=cel.map((c,j)=>doc.splitTextToSize(String(c==null?"":c),anchos[j]-2*pd)),h=Math.max(...L.map(l=>l.length))*lh+2*pd;
+    if(y+h>284){doc.addPage();y=16;if(!cab)fila(head,true)}
+    let x=x0;if(cab){doc.setFillColor(23,55,94);doc.rect(x0,y,anchos.reduce((a,b)=>a+b,0),h,"F")}else if(i%2){doc.setFillColor(244,246,249);doc.rect(x0,y,anchos.reduce((a,b)=>a+b,0),h,"F")}
+    L.forEach((l,j)=>{const c=cab?[255,255,255]:(colorDe&&colorDe(j,cel[j]))||[30,30,30];doc.setTextColor(c[0],c[1],c[2]);doc.text(l,x+pd,y+pd+3);x+=anchos[j]});
+    doc.setTextColor(0,0,0);y+=h};
+  fila(head,true);filas.forEach((f,i)=>fila(f,false,i));return y+4}
+async function ordImgJpeg(src){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+  const c=document.createElement("canvas"),sc=Math.min(1,480/Math.max(img.width,img.height));c.width=img.width*sc;c.height=img.height*sc;c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.75)}
+async function ordPdf(){
+  const f=ORD.iFecha||today(),D=ordDatosDia(f),uno=ORD.iCampo?ordSalaDe(ORD.iCampo):null;
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  try{if(typeof LOGO!=="undefined"){const ip=doc.getImageProperties(LOGO),lh=11,lw=lh*ip.width/ip.height;doc.addImage(LOGO,"JPEG",196-lw,9,lw,lh,"logo")}}catch(e){}
+  doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("Informe diario · Check list de ordeña",14,18);
+  doc.setFont("helvetica","normal");doc.setFontSize(10.5);doc.text(`Puduhue · ${uno?"Campo "+uno.nombre:"Consolidado de los campos"} · ${fmtD(f)}`,14,25);
+  const nom=c=>c==="ok"?"Completo":c==="warn"?"Incompleto":c==="bad"?"No se hizo":"Pendiente",col=(j,t)=>j>=1&&j<=4?(t==="Completo"?[30,122,70]:t==="No se hizo"?[179,38,30]:t==="Incompleto"?[154,98,0]:[107,119,128]):null;
+  let y=ordPdfTabla(doc,31,[42,28,28,28,28,28],["Sala","AM antes","AM después","PM antes","PM después","Cumpl."],D.map(x=>[x.s.nombre,...x.slots.map(s=>nom(s.cls)),ordPct(x.pct)]),col);
+  if(uno&&D[0]){const R=D[0].regs,res=it=>it?ORD_EST[it.estado]+(it.medida&&ordMedOk(it.medida)?` (dif. ${ordGrados(ordDif(it.medida))})`:""):"–",RR={items:Object.assign({},(R.AM||{}).items,(R.PM||{}).items)};
+    doc.setFont("helvetica","bold");doc.setFontSize(12);if(y>260){doc.addPage();y=16}doc.text("Detalle del check list",14,y+2);y+=6;
+    for(const g of ORD_SECC){y=ordPdfTabla(doc,y,[9,121,26,26],["N°",g.t,"AM","PM"],ordSecF(g.k,f,RR).map(k=>[+k.slice(1),ordTxt(k),res(R.AM&&R.AM.items[k]),res(R.PM&&R.PM.items[k])]),(j,t)=>j>=2?(/^Cumple/.test(t)?[30,122,70]:/^No cumple/.test(t)?[179,38,30]:[107,119,128]):null)}}
+  const hall=D.flatMap(x=>x.hall);if(y>(hall.length?225:265)){doc.addPage();y=16} /* el título no queda solo al final de la página */
+  doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(`Hallazgos del día (${hall.length})`,14,y+2);y+=8;doc.setFont("helvetica","normal");doc.setFontSize(10);
+  if(!hall.length)doc.text("Sin hallazgos en esta fecha.",14,y);
+  for(const h of hall){if(y>248){doc.addPage();y=16}
+    try{if(h.it.foto)doc.addImage(await ordImgJpeg(await ordFotoUrl(h.it.foto)),"JPEG",14,y,40,30)}catch(e){}
+    doc.setFont("helvetica","bold");doc.text(doc.splitTextToSize(ordTxt(h.k),135),58,y+4);doc.setFont("helvetica","normal");
+    doc.text(`Sala ${h.r.sala} · ${h.r.turno} · ${ORD_PARTE[h.k[0]]} · ${(h.r.partes[h.k[0]]||{}).completadoPor||""}`,58,y+15);
+    doc.setTextColor(179,38,30);doc.text(doc.splitTextToSize(h.it.obs||"",135),58,y+21);doc.setTextColor(0,0,0);y+=36}
+  await compartirBlob(doc.output("blob"),`Informe_Ordena_${uno?ordNomArch(uno.nombre):"Consolidado"}_${f}.pdf`,"Informe PDF listo.")}
+async function ordXlsx(nombre,regs,conso){
+  const wb=XLSX.utils.book_new(),add=(aoa,n,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
+  if(conso)add([["Sala","AM antes","AM después","PM antes","PM después","% Cumplimiento"],...conso.map(x=>[x.s.nombre,...x.slots.map(s=>s.txt),x.pct===null?"":x.pct/100])],conso.length===1?"Campo":"Consolidado",[16,16,16,16,16,14]);
+  const res=[["Fecha","Turno","Sala","Parte","Responsable","Hora","Administrador","Respondidos","Cumple","No cumple","N/A"]],det=[["Fecha","Turno","Sala","Parte","N°","Ítem","Resultado","Observación","Responsable","Medición"]],hal=[["Fecha","Turno","Sala","Parte","Ítem","Observación","Estado","Solución","Cerrado por","Fecha cierre"]];
+  for(const r of regs)for(const S of ["A","B"]){const p=r.partes[S];if(!p)continue;const KS=ordSecF(S,r.fecha,r),it=KS.map(k=>r.items[k]).filter(Boolean);
+    res.push([fmtD(r.fecha),r.turno,r.sala,ORD_PARTE[S],p.completadoPor,p.horaRegistro,r.administrador,it.length,it.filter(x=>x.estado==="C").length,it.filter(x=>x.estado==="NC").length,it.filter(x=>x.estado==="NA").length]);
+    KS.forEach(k=>{const x=r.items[k];det.push([fmtD(r.fecha),r.turno,r.sala,ORD_PARTE[S],+k.slice(1),ordTxt(k),x?ORD_EST[x.estado]:"Sin respuesta",x&&x.obs||"",p.completadoPor,x&&x.medida?ordMedTxt(x.medida):""]);
+      if(x&&x.estado==="NC"){const sg=r.seguimiento[k];hal.push([fmtD(r.fecha),r.turno,r.sala,ORD_PARTE[S],ordTxt(k),x.obs,sg?"Cerrado":"Abierto",sg&&sg.nota||"",sg&&sg.por||"",sg?fmtD(sg.en):""])}})}
+  add(res,"Resumen",[11,6,14,18,20,7,24,11,8,10,6]);add(det,"Detalle",[11,6,14,18,4,70,13,40,20,44]);add(hal,"Hallazgos",[11,6,14,18,60,40,9,40,20,12]);
+  await compartirBlob(new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),nombre,"Excel listo.")}
+/* Salas y QR */
+let ORD_QRP=null;
+function ordQrLib(){return ORD_QRP||(ORD_QRP=new Promise((res,rej)=>{if(window.qrcode)return res();const s=document.createElement("script");s.src="lib/qrcode-generator-1.4.4/qrcode.js";s.onload=()=>res();s.onerror=()=>{ORD_QRP=null;rej(new Error("qr"))};document.head.appendChild(s)}))}
+async function ordQrSvg(t){await ordQrLib();const q=qrcode(0,"M");q.addData(t);q.make();return q.createSvgTag({cellSize:8,margin:2,scalable:true})}
+const ordQrUrl=s=>ORD_APP+"?k="+encodeURIComponent(s.clave);
+function ordSalasHTML(){const act=ordSalas().filter(s=>s.activa!==false);
+  return `<p class="note">${act.length} salas activas. Cada QR abre el check list de su sala en Puduhue Terreno, sin cuenta. Si un QR se pierde o lo tiene alguien que no debería, reemplázalo: el anterior deja de funcionar.</p>
+    <div class="btns"><button class="btn" data-a="odnQrTodos">Imprimir todos los QR</button></div>
+    <div class="list odn-sl">${act.map(s=>`<div class="odn-sr"><span class="w"><b>${esc(s.nombre)}</b><small>${s.desde?"QR vigente desde el "+fmtD(s.desde):"QR vigente"}</small></span><span class="odn-srb"><button class="btn" data-a="odnQr" data-s="${esc(s.id)}">Ver QR</button><button class="btn odn-dang" data-a="odnQrRep" data-s="${esc(s.id)}">Reemplazar QR</button></span></div>`).join("")}</div>
+    <section class="card odn-add"><div class="f"><label for="odnSNombre">Agregar sala de ordeña</label><input id="odnSNombre" placeholder="Nombre de la sala" maxlength="40"></div><button class="btn pri" data-a="odnSalaAdd">Agregar</button></section>`}
+async function ordVerQR(s){if(!s)return;const m=ordHoja(`QR · Sala ${s.nombre}`,`<div class="odn-qr"><div class="odn-qri" id="odnQrImg"><span class="note">Generando…</span></div><b>Sala ${esc(s.nombre)}</b><span class="note">${s.desde?"Vigente desde el "+fmtD(s.desde)+". ":""}Al escanearlo se abre el check list de esta sala.</span><div class="btns"><button class="btn pri" data-a="odnQrImp" data-s="${esc(s.id)}">Imprimir</button></div></div>`);
+  try{m.querySelector("#odnQrImg").innerHTML=await ordQrSvg(ordQrUrl(s))}catch(e){m.querySelector("#odnQrImg").innerHTML=`<p class="note">No se pudo generar el QR.</p>`}}
+async function ordImprimirQR(L){let pa=document.getElementById("odn-print");if(!pa){pa=document.createElement("div");pa.id="odn-print";document.body.appendChild(pa)}pa.innerHTML="";
+  try{for(const s of L){const svg=await ordQrSvg(ordQrUrl(s));pa.insertAdjacentHTML("beforeend",`<div class="odn-qrp"><div class="odn-qrm">PUDUHUE</div><div class="odn-qrt">Check list de ordeña</div><h1>Sala ${esc(s.nombre)}</h1><div class="odn-qrs">${svg}</div><p><b>Escanea este código con la cámara del teléfono</b></p><p>Completa el check list en cada turno: AM y PM, antes y después de ordeñar.</p></div>`)}}
+  catch(e){toast("No se pudo preparar la impresión.");return}
+  document.body.classList.add("odn-imp");setTimeout(()=>{window.print();setTimeout(()=>{document.body.classList.remove("odn-imp");pa.innerHTML=""},600)},50)}
+async function ordQrReemplazar(s){if(!s)return;
+  if(!(await ask(`¿Reemplazar el QR de la sala ${s.nombre}?`,"El QR actual deja de funcionar de inmediato. Los teléfonos que lo usaban tendrán que escanear el nuevo. Después imprime el nuevo y retira el anterior de la sala.","Sí, reemplazar",true)))return;
+  try{ORD.salas=(await ordApi("/api/admin/salas",{method:"POST",body:JSON.stringify({accion:"reemplazar",salaId:s.id})})).salas;ordGuardarCache();toast("QR reemplazado. Imprime el nuevo.");render();ordVerQR(ordSalaDe(s.id))}
+  catch(e){toast("No se pudo reemplazar: "+((e&&e.message)||"error"),5000)}}
+async function ordSalaAgregar(){const i=document.getElementById("odnSNombre"),n=String(i&&i.value||"").trim();if(!n){toast("Escribe el nombre de la sala.");if(i)i.focus();return}
+  try{ORD.salas=(await ordApi("/api/admin/salas",{method:"POST",body:JSON.stringify({accion:"agregar",nombre:n})})).salas;ordGuardarCache();toast(`Sala ${n} agregada.`);render();ordVerQR(ordSalas().find(s=>s.nombre===n)||ordSalas()[ordSalas().length-1])}
+  catch(e){toast((e&&e.message)||"No se pudo agregar.",5000)}}
+/* Personas */
+function ordPersHTML(){
+  if(!ORD.personas){if(!ORD._pc){ORD._pc=1;ordApi("/api/admin/personas").then(j=>{ORD.personas=j.personas||[]}).catch(e=>{ORD.err=(e&&e.message)||"No se pudo traer la lista."}).finally(()=>{ORD._pc=0;if(view==="ord")render()})}return `<div class="info">Trayendo la lista…</div>`}
+  const ini=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join("");
+  return `<p class="note">Quiénes ven Ordeña en Puduhue Terreno y qué pueden hacer. <b>Administrador</b>: todo, además salas, QR y personas. <b>Supervisor</b>: todas las salas y cierra hallazgos. <b>Encargado de campo</b>: solo sus salas.</p>
+    <div class="btns"><button class="btn pri" data-a="odnPerEd" data-i="-1">Agregar persona</button></div>
+    <div class="list odn-pl">${ORD.personas.map((p,i)=>`<div class="odn-pr"><span class="odn-av">${esc(ini(p.nombre))}</span><span class="w"><b>${esc(p.nombre)}${p.correo===meCorreo()?" <small>(tú)</small>":""}</b><small>${esc(p.correo)}</small>${p.rol==="enc"?`<small>Salas: ${esc((p.salas||[]).map(id=>(ordSalaDe(id)||{}).nombre||id).join(", ")||"ninguna")}</small>`:""}<span class="odn-chip ${p.rol==="admin"?"ok":p.rol==="sup"?"warn":"na"}">${ORD_ROL[p.rol]||p.rol}</span></span>
+      <span class="odn-pb"><button class="btn" data-a="odnPerEd" data-i="${i}">Editar</button>${p.correo!==meCorreo()?`<button class="btn odn-dang" data-a="odnPerDel" data-i="${i}">Quitar</button>`:""}</span></div>`).join("")}</div>`}
+async function ordPersEditar(i){const L=ORD.personas||[],p=i>=0?L[i]:{nombre:"",correo:"",rol:"sup",salas:[]};
+  const html=`<div class="f"><label for="odnfN">Nombre</label><input id="odnfN" value="${esc(p.nombre)}" placeholder="Nombre y apellido"></div>
+    <div class="f"><label for="odnfC">Correo de Puduhue</label><input id="odnfC" type="email" value="${esc(p.correo)}" placeholder="nombre@puduhue.cl" autocapitalize="off"></div>
+    <div class="f"><label for="odnfR">Nivel de acceso</label><select id="odnfR">${Object.entries(ORD_ROL).map(([k,v])=>`<option value="${k}" ${p.rol===k?"selected":""}>${v}</option>`).join("")}</select></div>
+    <div class="f"><label>Salas que puede ver (solo encargado de campo)</label><div class="odn-chk">${ordSalas().filter(s=>s.activa!==false).map(s=>`<label><input type="checkbox" name="odnfsala" id="odnfs-${esc(s.id)}" value="${esc(s.id)}" ${(p.salas||[]).includes(s.id)?"checked":""}> ${esc(s.nombre)}</label>`).join("")}</div></div>`;
+  const V=await ordPedir(i>=0?"Editar persona":"Agregar persona","",i>=0?"Guardar":"Agregar",html,{odnfN:p.nombre,odnfC:p.correo,odnfR:p.rol,salas:p.salas||[]});if(!V)return;
+  const n=String(V.odnfN||"").trim(),c=String(V.odnfC||"").trim().toLowerCase(),rol=V.odnfR,ss=V.salas||[];
+  if(!n){toast("Escribe el nombre.");return}if(!/^[^@\s]+@puduhue\.cl$/.test(c)){toast("El correo debe terminar en @puduhue.cl.");return}
+  if(L.some((x,j)=>x.correo===c&&j!==i)){toast("Esa persona ya está en la lista.");return}
+  if(p.correo===meCorreo()&&rol!=="admin"){toast("No puedes quitarte a ti mismo el nivel de administrador.");return}
+  if(rol==="enc"&&!ss.length){toast("Marca al menos una sala para el encargado de campo.");return}
+  const np=Object.assign({nombre:n,correo:c,rol},rol==="enc"?{salas:ss}:{}),nueva=L.slice();if(i>=0)nueva[i]=np;else nueva.push(np);
+  try{ORD.personas=(await ordApi("/api/admin/personas",{method:"PUT",body:JSON.stringify({personas:nueva})})).personas;toast(i>=0?"Cambios guardados.":`${n} ya puede entrar a Ordeña.`);render()}
+  catch(e){toast((e&&e.message)||"No se pudo guardar.",5000)}}
+async function ordPersQuitar(i){const p=(ORD.personas||[])[i];if(!p)return;
+  if(!(await ask("¿Quitar el acceso?",`${p.nombre} (${p.correo}) dejará de ver Ordeña de inmediato.`,"Quitar acceso",true)))return;
+  try{ORD.personas=(await ordApi("/api/admin/personas",{method:"PUT",body:JSON.stringify({personas:ORD.personas.filter(x=>x!==p)})})).personas;toast("Acceso quitado.");render()}
+  catch(e){toast((e&&e.message)||"No se pudo guardar.",5000)}}
+async function ordDesbloquear(r,S){
+  const V=await ordPedir("Habilitar corrección",`La parte «${ORD_PARTE[S]}» de la sala ${r.sala} (${fmtD(r.fecha)} ${r.turno}) queda abierta 24 horas para corregirla desde cualquier teléfono con el QR de la sala. La versión actual se guarda en el historial.`,"Habilitar",
+    `<div class="f"><label for="odnfMot">Motivo de la corrección</label><textarea id="odnfMot" rows="2" data-obl="3" data-oblmsg="Escribe el motivo de la corrección." placeholder="Ej.: El ordeñador marcó por error «No cumple» en el ítem 3."></textarea></div>`);
+  if(!V)return;const motivo=String(V.odnfMot||"").trim();if(!motivo)return;
+  try{const j=await ordApi("/api/admin/desbloquear",{method:"POST",body:JSON.stringify({salaId:r.salaId,fecha:r.fecha,turno:r.turno,parte:S,motivo})});r.desbloqueo=r.desbloqueo||{};r.desbloqueo[S]=j.desbloqueo;toast("Corrección habilitada por 24 horas.");ordVerDetalle(r,S)}
+  catch(e){toast((e&&e.message)||"No se pudo habilitar.",5000)}}
+/* filtros (fechas y listas) */
+document.addEventListener("change",e=>{if(view!=="ord"||ORD_SALA)return;const t=e.target,v=t.value;
+  if(t.id==="odnFecha"){if(!v||v>today())return;ORD.fecha=v;ordAsegurar(v,v);render()}
+  else if(t.id==="odnHSala"){ORD.hSala=v;render()}
+  else if(t.id==="odnRSala"){ORD.rSala=v;render()}
+  else if(t.id==="odnRDesde"||t.id==="odnRHasta"){if(!v)return;if(t.id==="odnRDesde")ORD.rDesde=v;else ORD.rHasta=v;ordAsegurar(ORD.rDesde<ORD.rHasta?ORD.rDesde:ORD.rHasta,ORD.rHasta);render()}
+  else if(t.id==="odnRTurno"){ORD.rTurno=v;render()}
+  else if(t.id==="odnIFecha"){if(!v)return;ORD.iFecha=v;ordAsegurar(v,v);render()}
+  else if(t.id==="odnICampo"){ORD.iCampo=v;render()}});
+/* acciones (onClickAccion pasa aquí «ord» y todo lo que empieza con «odn») */
+async function ordClick(A,b){const d=b.dataset||{};
+  if(A==="ord"||A==="odnIr"){go("ord");return true}
+  /* modo sala */
+  if(A==="odnSEst"){if(!OS.d||osRO())return true;const k=d.k,it=OS.d.items[k]=OS.d.items[k]||{};it.estado=it.estado===d.v?undefined:d.v;
+    if(!it.estado&&!it.obs&&!it.fotoLocal&&!it.foto)delete OS.d.items[k];osSucio();osItem(k);return true}
+  if(A==="odnSTurno"){if(!OS.d||d.t===OS.d.turno)return true;await osGuardarBorrador();await osCargar(OS.d.fecha,d.t);return true}
+  if(A==="odnSParte"){if(!OS.d||d.p===OS.d.parte)return true;OS.d.parte=d.p;await osGuardarBorrador();render();const p=document.getElementById("odsPartes");if(p)p.scrollIntoView({block:"start"});return true}
+  if(A==="odnSGuardar"){await osGuardar();return true}
+  if(A==="odnSSync"){osSync();return true}
+  if(A==="odnSCuenta"){try{sessionStorage.setItem("odn-cuenta","1")}catch(e){}location.reload();return true}
+  /* panel */
+  if(A==="odnTab"){ORD.tab=d.t;window.scrollTo(0,0);render();return true}
+  if(A==="odnRecargar"){ORD.err="";ORD.cargado=false;ORD.meses.clear();ORD.regs={};ordCargarInicio();render();return true}
+  if(A==="odnDia"){const f=ordAdd(ORD.fecha||today(),+d.d);if(f>today())return true;ORD.fecha=f;ordAsegurar(f,f);render();return true}
+  if(A==="odnIrHall"){ORD.tab="hall";ORD.hEst="abierto";render();return true}
+  if(A==="odnVer"){const r=ordReg(d.s,d.f,d.t);if(r)ordVerDetalle(r,d.p);return true}
+  if(A==="odnVerReg"){const r=ORD.regs[d.id];if(r)ordVerDetalle(r);return true}
+  if(A==="odnVerH"){const h=(ORD._hall||[])[+d.i];if(h)ordVerDetalle(h.r,h.k[0]);return true}
+  if(A==="odnVerHist"){const r=(ORD._hist||[])[+d.i];if(r)ordVerDetalle(r);return true}
+  if(A==="odnDiaSala"){ordVerDia(d.s,d.f);return true}
+  if(A==="odnHEst"){ORD.hEst=d.v;render();return true}
+  if(A==="odnCerrarH"){const h=(ORD._hall||[])[+d.i];if(h)await ordCerrarH(h);return true}
+  if(A==="odnDesb"){const r=ORD.regs[d.id];if(r){ordCerrarHoja();await ordDesbloquear(r,d.p)}return true}
+  if(A==="odnZoom"){ordZoom(b.src,d.cap);return true}
+  if(A==="odnPdf"){try{await ordPdf()}catch(e){console.error(e);toast("No se pudo armar el PDF.")}return true}
+  if(A==="odnXlsDia"){const f=ORD.iFecha||today(),uno=ORD.iCampo?ordSalaDe(ORD.iCampo):null;
+    await ordXlsx(`Informe_Ordena_${uno?ordNomArch(uno.nombre):"Consolidado"}_${f}.xlsx`,["AM","PM"].flatMap(t=>ordInfSalas().map(s=>ordReg(s.id,f,t)).filter(Boolean)),ordDatosDia(f));return true}
+  if(A==="odnXlsHist"){await ordXlsx(`Checklist_Ordena_${ORD.rDesde}_a_${ORD.rHasta}.xlsx`,ordRango(ORD.rDesde,ORD.rHasta,ORD.rSala,ORD.rTurno));return true}
+  if(A==="odnQr"){ordVerQR(ordSalaDe(d.s));return true}
+  if(A==="odnQrImp"){ordImprimirQR([ordSalaDe(d.s)].filter(Boolean));return true}
+  if(A==="odnQrTodos"){ordImprimirQR(ordSalas().filter(s=>s.activa!==false));return true}
+  if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
+  if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
+  if(A==="odnPerEd"){await ordPersEditar(+d.i);return true}
+  if(A==="odnPerDel"){await ordPersQuitar(+d.i);return true}
+  return false}
+window.MODV=window.MODV||{};window.MODV["ordena"]="269";
+window.MOD_ORDENA=true;
