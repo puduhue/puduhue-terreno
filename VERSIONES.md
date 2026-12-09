@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 271 | 2026-12-09 | [d8ca273](https://github.com/puduhue/puduhue-terreno/tree/d8ca273) | Ordeña con el orden y los espacios de Rendiciones: barra sola arriba, título y pestañas en el contenido, más margen; Historial con hoy a la vista y lista por día; «Reemplazar QR» dentro de «Ver QR». |
 | 270 | 2026-12-09 | [be68034](https://github.com/puduhue/puduhue-terreno/tree/be68034) | Ordeña: quién la ve, y qué salas, se define en Administración › Permisos (sin la pestaña «Personas»); los QR de las salas salen en un PDF A4, una hoja por sala. |
 | 269 | 2026-12-09 | [bce922b](https://github.com/puduhue/puduhue-terreno/tree/bce922b) | Ordeña: puntos nuevos (manovacuómetro, unidades de ordeña y pre-enfriador con temperaturas de entrada y salida) y revisión del diseño; Lechería lleva a Terreno. |
 | 268 | 2026-12-08 | [933f2d7](https://github.com/puduhue/puduhue-terreno/tree/933f2d7) | Ordeña en Terreno (antes la app Puduhue Lechería): el check list de la sala sin cuenta, por el QR, y el panel «Ordeña» (Hoy, Hallazgos, Historial, Informes, Salas y QR, Personas). |
