@@ -24,6 +24,11 @@ class_name = "Avisos"
 tag = "v1"
 new_sqlite_classes = ["Avisos"]
 
+# v243.1: el servidor de Lechería, conectado directo (para /ord/aviso: un Worker no puede llamar a otro de la misma cuenta por workers.dev)
+[[services]]
+binding = "LECHERIA"
+service = "puduhue-lecheria"
+
 # Recordatorios (v84): cada hora; el código decide si es la hora (9:00 de Santiago, días hábiles)
 [triggers]
 crons = ["5 * * * *"]

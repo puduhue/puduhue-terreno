@@ -20,7 +20,10 @@ const TOPE_DIA = 40; /* avisos por sala y día, como máximo */
 const corta = f => `${f.slice(8, 10)}-${f.slice(5, 7)}`;
 async function lechería(env, ruta, params) {
   const u = new URL((env.LECHERIA_API || LECHERIA) + ruta); for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-  const r = await fetch(u.toString(), { headers: { Origin: "https://puduhue.github.io" } }); let j = null; try { j = await r.json(); } catch (e) {}
+  /* v243.1: un Worker no puede llamar a otro de la misma cuenta por su dirección workers.dev (Cloudflare responde un error 1042):
+     se usa el enlace directo «LECHERIA» (wrangler.toml, [[services]]); sin él, la dirección pública */
+  const req = new Request(u.toString(), { headers: { Origin: "https://puduhue.github.io" } });
+  const r = env.LECHERIA && typeof env.LECHERIA.fetch === "function" ? await env.LECHERIA.fetch(req) : await fetch(req); let j = null; try { j = await r.json(); } catch (e) {}
   return { ok: r.ok, status: r.status, j };
 }
 /* texto de la notificación (también lo usa la prueba) */
