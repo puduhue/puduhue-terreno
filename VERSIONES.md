@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 273 | 2026-12-09 | [abc5913](https://github.com/puduhue/puduhue-terreno/tree/abc5913) | Hallazgos de ordeña: los cierra solo quien tiene «Cierra hallazgos» (Rafael), con foto de la solución opcional (servidor de Lechería v15). |
 | 272 | 2026-12-09 | [0e277e4](https://github.com/puduhue/puduhue-terreno/tree/0e277e4) | Check list de ordeña con lo pedido en terreno: «Después de ordeñar» sin 3 puntos, A14 solo lunes AM, válvulas drenadoras con 4 fotos, dos fotos en estanques, foto opcional en A4 y A6, administrador de la sala y aviso de cada «No cumple» (servidor v243.1; Lechería v14). |
 | 271 | 2026-12-09 | [d8ca273](https://github.com/puduhue/puduhue-terreno/tree/d8ca273) | Ordeña con el orden y los espacios de Rendiciones: barra sola arriba, título y pestañas en el contenido, más margen; Historial con hoy a la vista y lista por día; «Reemplazar QR» dentro de «Ver QR». |
 | 270 | 2026-12-09 | [be68034](https://github.com/puduhue/puduhue-terreno/tree/be68034) | Ordeña: quién la ve, y qué salas, se define en Administración › Permisos (sin la pestaña «Personas»); los QR de las salas salen en un PDF A4, una hoja por sala. |
