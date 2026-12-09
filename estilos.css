@@ -3219,3 +3219,73 @@ body.ordsala #tabbar,body.ordsala #lateral{display:none!important}
 .permsalas input{width:18px;height:18px;accent-color:var(--act)}
 .permord-falta{color:var(--m-ink)!important;font-weight:600}
 .odn-aperm{margin-top:0}
+
+/* ===================== v271: orden y distribución de Ordeña en el teléfono ===================== */
+/* pestañas en el contenido, como las de Rendiciones; en el teléfono bajan de línea (ninguna queda escondida hacia el lado) */
+.wrap.odn .odn-tabs.filt{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;margin:16px 0 0;padding:0}
+.wrap.odn .odn-tabs.filt .fb{padding:8px 14px;font-size:14px}
+.odn-quien{margin:2px 0 0}
+/* más aire: 20 px entre secciones, tarjetas con 16 px de margen */
+.odn-cuerpo{margin-top:20px}
+.odn-nw{white-space:nowrap}
+.odn-cuerpo>:first-child{margin-top:0}
+.odn-mapa,.odn-inf,.odn-add{padding:16px;margin-top:20px}
+.odn-mapa h3{margin:0 0 6px}
+.odn-mapa>.note{margin:0}
+.odn-mw{margin:14px 0 10px}
+.odn-hf{gap:14px 12px}
+.odn-hf .f label{margin-bottom:6px}
+.odn-hcab{margin:24px 0 10px}
+.odn-filt{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.odn-filt .smord{max-width:420px}
+.odn-filt .odn-fsel{max-width:240px;margin:0}
+.odn-halls{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.odn-hall{padding:16px;gap:14px}
+.odn-sala{padding:16px}
+.odn-salas{gap:14px;margin-top:20px}
+.jr-kpi{margin-top:16px}
+.odn-ih{margin:22px 0 8px}
+.odn-sl{margin-top:16px}
+@media (min-width:700px){.odn-filt{grid-template-columns:minmax(0,420px) minmax(0,240px);justify-content:space-between;align-items:end}}
+/* cumplimiento por sala y día */
+.odn-mt thead th:first-child{position:sticky;left:0;z-index:2;background:var(--card);text-align:left}
+.odn-mt tbody th{z-index:2;box-shadow:0 -6px 0 var(--card),0 6px 0 var(--card)}
+@media (max-width:699px){.odn-mt tbody th{box-shadow:0 -6px 0 var(--card),0 6px 0 var(--card),8px 0 8px -8px rgba(16,24,40,.25)}} /* tapa también las marcas rojas de los cuadros que pasan por debajo */
+.odn-mt .odn-prom{text-align:center}
+.odn-mp.sin{font-size:15px}
+.odn-ley{gap:6px 14px}
+.odn-ley>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.odn-ley .odn-mp{margin-left:0!important;font-size:11px}
+@media (max-width:480px){
+  .odn-mt{border-spacing:3px 4px}
+  .odn-mt th{font-size:11px;padding:2px 1px}
+  .odn-mt tbody th{font-size:12px;padding-right:6px;max-width:92px;white-space:normal;line-height:1.2}
+  .odn-mp{width:32px;height:28px;font-size:11.5px}
+}
+/* lista del Historial: una tarjeta con filas, agrupada por día */
+.odn-hl,.odn-sl{gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.odn-hd{padding:9px 16px;font-size:13px;font-weight:700;color:var(--muted);background:var(--soft);border-top:1px solid var(--line)}
+.odn-hd:first-child{border-top:0}
+.odn-hr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"w p" "w c";align-items:center;gap:4px 12px;padding:12px 16px}
+.odn-hr .w{grid-area:w;flex:none;gap:2px}
+.odn-hr .p{grid-area:p;justify-self:end;min-width:0;margin:0}
+.odn-hr .c{grid-area:c;display:flex;gap:4px;justify-self:end}
+.odn-hd+.odn-hr{border-top:0}
+@media (min-width:700px){.odn-hr{grid-template-columns:minmax(0,1fr) auto 104px;grid-template-areas:"w c p"}.odn-hr .p{text-align:right}}
+/* Informe diario: la tabla cabe en el teléfono */
+@media (max-width:480px){
+  .odn-inf .odn-t{font-size:12.5px}
+  .odn-inf .odn-t th,.odn-inf .odn-t td{padding:6px 2px}
+  .odn-inf .odn-t th{font-size:11px}
+  .odn-inf .odn-t:not(.odn-tdet) td.l{max-width:84px;white-space:normal;line-height:1.2}
+  .odn-inf .odn-t .odn-chip{padding:2px 7px}
+}
+/* Hallazgos: los dos botones del mismo ancho */
+.odn-hall .btns .btn{flex:1 1 200px}
+/* Informes: los dos botones del mismo ancho */
+.odn-ib .btn{flex:1 1 0}
+@media (min-width:700px){.odn-ib .btn{flex:0 0 auto}}
+/* Salas y QR: reemplazar desde la hoja del QR */
+.odn-sr{padding:12px 16px}
+.odn-sl .odn-sr:first-child{border-top:0}
+.odn-qrrep{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);text-align:center}
