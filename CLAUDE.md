@@ -59,7 +59,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   `guardarConflicto` en index.html; `/yo` dice `odRend`. Plan completo: docs/plan_servidor_onedrive.md en herramientas. Se publica solo con
   GitHub Actions al subir cambios de `servidor/` a main. Desde el v243, `ordena.js` avisa cada «No cumple» del check list de ordeña
   (`/ord/aviso`, sin cuenta: revisa la clave de la sala y el registro en el servidor de Lechería; `/ord/avisos`, la lista de
-  destinatarios, solo el administrador; se guarda en el Durable Object).
+  destinatarios, solo el administrador; se guarda en el Durable Object). Desde el v243.1 llega a Lechería por el enlace directo
+  `LECHERIA` ([[services]] en wrangler.toml: un Worker no puede llamar a otro de la misma cuenta por workers.dev) y, desde el v243.2,
+  mientras la lista no se cambie desde la app, vale la de «Apps de terreno»/_config/Ordena_avisos.json (`{ correos }`).
 - `manifest.json`, `icon-*.png`, `badge-96.png`: instalación y notificaciones.
 - `VERSIONES.md`: historial de versiones publicadas (versión, fecha y commit de main, con enlace para ver o recuperar cada una).
 - `prueba/` (solo mientras se prueba una versión): copia para probar en el teléfono antes de publicar. Se arma con `armar_prueba.py` (herramientas).
