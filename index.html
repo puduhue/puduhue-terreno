@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Q2IiSS3ba1bSTKj0i+txPwggnPTMLWHoZ5rtVofWDO0=' 'sha256-2WFU4SJgP4/AcLilZkfGId14UBo3h5sIYMv5CPGZ2YI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gd3GcJ1Wiq40p1UO2d+A+2tRn1ZLeRUUcw6MaaHOAIY=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=273">
+<link rel="stylesheet" href="estilos.css?v=274">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="273";
+const APP_VER="274";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -962,7 +962,7 @@ const TB_ICO_ACTA=`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" s
 const LAT_MQ=(()=>{try{return matchMedia("(min-width:1100px)")}catch(e){return null}})();
 const latAncho=()=>!!(LAT_MQ&&LAT_MQ.matches);
 const LAT_ICO_INI=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="8" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.6"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.6"/><rect x="3.5" y="14.5" width="7" height="6" rx="1.6"/></svg>`;
-function latModDe(v){if(v==="jefr")return"jefr";if(["adm","perm","finn"].includes(v))return"adm";if(v==="pickDev")return"ax";return tbModDe(v)}
+function latModDe(v){if(v==="jefr")return"jefr";if(["adm","perm","finn","dsg"].includes(v))return"adm";if(v==="pickDev")return"ax";return tbModDe(v)}
 function latSync(){
   let n=document.getElementById("lateral");
   const ver=!!(latAncho()&&loaded&&CUENTA&&ME);
@@ -1185,6 +1185,7 @@ function renderADM(){
     ${sec("Check list",`<div class="admit"><b>Catálogo de ítems</b><p>Se lee desde <b>Check list de cumplimiento / Visitas a predios / _config / Catalogo_check_list.xlsx</b> en OneDrive; puedes editarlo aquí o en ese Excel.</p><div class="btns"><button class="btn" data-a="admCat" data-t="visitas">Check list de visitas${cat("visitas")!=null?` (${cat("visitas")})`:""}</button><button class="btn" data-a="admCat" data-t="bodega">Check list de bodega${cat("bodega")!=null?` (${cat("bodega")})`:""}</button><button class="btn" data-a="admCat" data-t="camionetas">Check list de camionetas${cat("camionetas")!=null?` (${cat("camionetas")})`:""}</button></div></div>`)}
     ${fa?sec("Actas de vivienda",`<div class="admit"><b>${fa} fotos de actas antiguas</b><p>Están en la carpeta «fotos» con nombre interno. Puedes moverlas a la carpeta de cada acta con su nombre legible; demora unos minutos y necesita señal.</p><div class="btns"><button class="btn" data-a="ordenarFotos">Ordenar fotos antiguas</button></div></div>`):""}
     ${sec("Protección de datos",`<div class="admit"><b>Datos de una persona</b><p>Cuando alguien pide sus datos (Ley 21.719), la app arma un Excel con todo lo que tiene de esa persona: rendiciones, actas, capacitaciones, check list y bodega. Las fotos y firmas quedan en OneDrive.</p><div class="btns"><button class="btn" data-a="admDatos">Elegir persona</button></div></div>`)}
+    ${sec("Diseño",`<div class="admit"><b>Sistema de diseño</b><p>Tamaños de letra, colores, botones y demás piezas de la app, definidos una sola vez. Las pantallas se pasan a este sistema por etapas.</p><div class="btns"><button class="btn" data-a="dsg">Ver el sistema de diseño</button></div></div>`)}
     <p class="note">Anular o restaurar una acta, visita o conteo cerrado se hace desde su «⋯». Versión ${APP_VER}.</p>
   </main>`;
 }
@@ -1817,6 +1818,7 @@ function renderPantalla(){
   else if(view==="clcat")app.innerHTML=renderCLCat();
   else if(view==="finn")app.innerHTML=renderFinn();
   else if(view==="adm")app.innerHTML=renderADM();
+  else if(view==="dsg")app.innerHTML=dsGuiaHTML(); /* v274: sistema de diseño */
   else if(view==="priv")app.innerHTML=renderPRIV(); /* v229 */
   else if(view==="perm")app.innerHTML=renderPerm();
   else if(view==="fdl")app.innerHTML=renderFDL();
@@ -2114,6 +2116,7 @@ async function onClickAccion(ev,b,A){
     A=String(b.dataset.d||"launch")}
   if(A==="priv"){go("priv");return} /* v229: aviso de privacidad */
   if((A==="ord"||A.startsWith("odn"))&&typeof ordClick==="function"){if(await ordClick(A,b))return} /* v268: Ordeña */
+  if(A.startsWith("dsg")&&typeof dsClick==="function"&&dsClick(A,b))return; /* v274: sistema de diseño */
   if(A==="jefr"){go("jefr");return} /* v254: resumen para jefaturas */
   if(A==="jefrPer"){JR_PER=b.dataset.p||"";render();return}
   if(A==="jefrDet"){jrDetalle(b.dataset.k||"");return}
@@ -4098,14 +4101,15 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=273"></script>
-<script src="modulos/bodega.js?v=273"></script>
-<script src="modulos/rendiciones.js?v=273"></script>
-<script src="modulos/actas-entrega.js?v=273"></script>
-<script src="modulos/ordena.js?v=273"></script>
+<script src="modulos/checklist.js?v=274"></script>
+<script src="modulos/bodega.js?v=274"></script>
+<script src="modulos/rendiciones.js?v=274"></script>
+<script src="modulos/actas-entrega.js?v=274"></script>
+<script src="modulos/ordena.js?v=274"></script>
+<script src="modulos/diseno.js?v=274"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
-const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña */
+const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
     SWREG=reg;
@@ -4124,7 +4128,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 /* v114: si el sitio ya usa más del 80 % del espacio que le da el navegador, se vacía la copia local de fotos ya subidas */
 setTimeout(()=>{try{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{if(e&&e.quota&&e.usage/e.quota>0.8)IDB.liberar()}).catch(()=>{})}catch(e){}},6000);
 /* v137 (M-29): index.html y módulos de versiones distintas (sin el service worker): se recarga una vez */
-function modVerRecargar(){const K="actas-recarga-mod",V=window.MODV||{},mal=["checklist","bodega","rendiciones","actas-entrega","ordena"].some(m=>V[m]!==APP_VER);
+function modVerRecargar(){const K="actas-recarga-mod",V=window.MODV||{},mal=["checklist","bodega","rendiciones","actas-entrega","ordena","diseno"].some(m=>V[m]!==APP_VER);
   try{if(!mal){sessionStorage.removeItem(K);return false}if(sessionStorage.getItem(K))return false;sessionStorage.setItem(K,"1")}catch(e){return false}
   console.warn("módulos de otra versión",V,APP_VER);(window.__recargar||(()=>location.reload()))();return true}
 if(MOD_OK&&modVerRecargar()){}else if(MOD_OK)init();else{const ap=document.getElementById("app");if(ap)ap.innerHTML="<div class=\"band\"><div class=\"in\"><b>PUDUHUE</b><span>Sin cargar</span></div></div><main class=\"wrap\" style=\"padding-top:28px\"><h2 style=\"margin:0 0 8px\">No se pudo cargar la app</h2><p style=\"margin:0 0 18px\">Falta una parte de la app en este equipo. Revisa la se\u00f1al y vuelve a intentarlo.</p><div class=\"btns\"><button class=\"btn pri\" onclick=\"location.reload()\">Reintentar</button></div></main>"}

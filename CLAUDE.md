@@ -47,6 +47,15 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     casilla en Permisos › Ordeña, acción `permOrdCierra`; `ordCierra`, y `ORD.cierran` de `/api/admin/yo` para decir quién cierra).
     Al cerrar (`ordCerrarH`, hoja propia; `ordCerrarOk`) se puede agregar una foto de la solución: Cámara y Galería en el teléfono,
     «Subir foto» en el computador (`ordSolFotoHTML`, `compress`); se sube a `/api/admin/foto` y queda en `seguimiento.foto`.
+  - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
+    definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
+    de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
+    `dsEstado`, `dsAviso`, `dsCampo`, `dsFotoBotones` (Cámara y Galería / Subir foto), `dsTitulo`, `dsSeccion`; y la pantalla
+    Administración › Sistema de diseño (vista «dsg», `dsGuiaHTML`, acciones `dsg…` en `dsClick`). Sus estilos («ds-…») y medidas
+    («--ds-…»: letra 12/13/15/17/20/26/32, pesos 400/600/700, radios 8/12/20/píldora, campos de 48, espacios 4 a 32 y colores con
+    nombre que usan los de siempre) están al final de estilos.css (sección v274), con `:is(#app,.modal)` para ganarle a las reglas
+    generales anteriores. Las pantallas se pasan a estas piezas por etapas: 2 Inicio, barra de abajo, menú y Cuenta; 3 Rendiciones;
+    4 Check list; 5 Actas y Capacitaciones; 6 Bodega y Stock; 7 Ordeña y Administración (cada una con vista previa y aprobación).
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),
@@ -79,7 +88,7 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
 `<head>`: metas, manifest, `<script src="lib/...">` de MSAL, SheetJS y jsPDF (normales: la app los usa al cargar) y
 `<link rel="stylesheet" href="estilos.css?v=NN">`. `<body>`: `<div id="app">` con «Cargando…» y, en este orden:
 `lib/marca-puduhue-2/marcas.js` → código general (inline) → `modulos/checklist.js` → `bodega.js` → `rendiciones.js` →
-`actas-entrega.js` → `ordena.js` (v268) → arranque (inline: registro del service worker e `init()`; con `?k=` entra al modo sala de Ordeña). Todos son scripts normales y comparten las
+`actas-entrega.js` → `ordena.js` (v268) → `diseno.js` (v274) → arranque (inline: registro del service worker e `init()`; con `?k=` entra al modo sala de Ordeña). Todos son scripts normales y comparten las
 variables globales; el orden es el mismo que tenían en el archivo único. Si falta un módulo, el arranque muestra «No se pudo cargar
 la app» con «Reintentar». Los escuchadores globales (`document/window.addEventListener`) de los módulos se quedaron en index.html,
 en su lugar, para no cambiar el orden en que reaccionan. Al mover código entre archivos, revisar el orden con
@@ -161,6 +170,9 @@ Ojo: `saludo` y `fechaLarga` están definidas dos veces (cerca de «Pantalla de 
   «⋯», fotos), revisar los demás módulos y dejarlos iguales.
 - **Fotos:** botones Cámara y Galería en cada campo de foto; en el computador, «Subir foto».
 - **Computador (v184):** lo que sea solo para el computador va dentro de `@media (min-width:1100px)` y con `body.conlat`, para no tocar el teléfono; un módulo o un botón nuevo de la barra de abajo se agrega también al menú (`latSync`).
+- **Sistema de diseño (v274):** lo nuevo y lo que se rehace usa las piezas de modulos/diseno.js y las medidas `--ds-…`; no se
+  agregan tamaños de letra, radios, alturas de botón ni colores sueltos. El zoom con dos dedos sigue bloqueado (decisión de la v90;
+  la app tiene «Tamaño de letra» en Cuenta). app/auditoria_diseno.py (herramientas) mide cada pantalla y corre axe.
 - **Diseño:** sensación de app nativa, buen contraste en modo noche y día, y que se vea bien en el computador. Cambios visuales grandes,
   primero en vista previa con aprobación de Benja.
 - **Textos:** español neutro, simple, sin modismos chilenos.

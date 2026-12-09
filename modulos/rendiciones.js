@@ -1421,7 +1421,9 @@ const dupCorto=m=>{let q=/^Documento duplicado: ya lo rindió (.+?)(?: el (\d\d-
   q=/^Posible duplicado: (.+?) rindió uno igual(?: el (\d\d-\d\d))?/.exec(m);if(q)return `¿El mismo que rindió ${q[1]}${q[2]?" el "+q[2]:""}?`;
   q=/^Posible repetido con (.+?)\.(?: ¿Es| Dijo)/.exec(m);if(q)return `¿Igual a ${q[1]}?`; /* v234 */
   q=/^Documento duplicado: misma boleta que (.+?)\.$/.exec(m);if(q)return `Misma boleta que ${q[1]}`; /* v235 */
-  if(/^Posible repetido/.test(m))return "Está dos veces en esta rendición";if(/otra rendición tuya/.test(m))return "Ya está en otra rendición tuya";return msgCorto(m)};
+  q=/^Documento duplicado: esta boleta o factura \(mismo RUT y número\) ya está en la rendición de (.+?) de (\S+ de \d{4})/.exec(m);if(q)return `Lo rindió ${q[1]} · ${q[2]}`; /* v274: también el de la revisión en el teléfono */
+  if(/^Documento duplicado: esta boleta o factura \(mismo RUT y número\) ya está en tu rendición/.test(m))return "Ya está en otra rendición tuya";if(/^Documento duplicado: .*dos veces en esta misma rendición/.test(m))return "Está dos veces en esta rendición";
+  if(/^Posible repetido|^Posible duplicado: en esta rendición/.test(m))return "Está dos veces en esta rendición";if(/^Posible duplicado: hay uno igual en otra rendición tuya/.test(m))return "¿Igual a uno de otra rendición tuya?";if(/otra rendición tuya/.test(m))return "Ya está en otra rendición tuya";return msgCorto(m)};
 function dupBoxHTML(r){const edit=editaPersona(r),S=[],P=[];
   docsDe(r).forEach(d=>{const pb=problemasDoc2(r,d),seg=pb.b.concat(pb.a).find(m=>/^Documento duplicado/.test(m)); /* v235: también como aviso */
     if(seg&&!(d.noDup2&&d.noDup2.rev)){S.push({d,m:seg});return}const p=pb.b.concat(pb.a).find(m=>/^Posible (duplicado|repetido)/.test(m));if(p&&!d.noDup2)P.push({d,m:p})}); /* v249 */
@@ -1530,7 +1532,10 @@ function rdDupDe(r,d){
   for(const x of Object.values(REND)){if(!x||x.id===r.id||x.anulada)continue;y=Object.values(x.docs||{}).find(par);if(y)return{otra:x,y}}
   return null}
 const rdDupDonde=(r,x)=>x.otra===r?"en esta rendición":`en ${esMiaR(x.otra)?"tu rendición":"la rendición de "+((x.otra.persona&&x.otra.persona.nombre)||"otra persona")} de ${periodoTxt(x.otra.periodo).toLowerCase()}`;
-const rdDupTxt=(r,d,x)=>`Posible duplicado: ${rdDupDonde(r,x)} ya hay un documento de ${x.y.emisor||"emisor sin nombre"}${x.y.fecha?` del ${fmtD(x.y.fecha)}`:""} por ${fmtP(num(x.y.total))} (mismo total y ${d.fecha&&d.fecha===x.y.fecha?"fecha":"número"}).${d.noDup?" Quien rinde indicó que es otro gasto.":" Si es el mismo gasto, elimina este documento."}`;
+/* v274: en otra rendición, quién la rindió y cuándo (primer envío o, sin enviar, cuándo se agregó el documento), como el aviso del servidor */
+const rdDupQuien=x=>{if(esMiaR(x.otra))return "hay uno igual en otra rendición tuya";const cu=String(kpiEnvio1(x.otra)||x.y.creado||"").slice(0,10);
+  return `${(x.otra.persona&&x.otra.persona.nombre)||quien(x.otra.creadoPor)||"otra persona"} rindió uno igual${/^\d{4}-\d{2}-\d{2}$/.test(cu)?" el "+cu.slice(8,10)+"-"+cu.slice(5,7):""}`};
+const rdDupTxt=(r,d,x)=>`Posible duplicado: ${x.otra===r?"en esta rendición ya hay un documento de ":rdDupQuien(x)+`, en ${esMiaR(x.otra)?"la":"su"} rendición de ${periodoTxt(x.otra.periodo).toLowerCase()}: `}${x.y.emisor||"emisor sin nombre"}${x.y.fecha?` del ${fmtD(x.y.fecha)}`:""} por ${fmtP(num(x.y.total))} (mismo total y ${d.fecha&&d.fecha===x.y.fecha?"fecha":"número"}).${d.noDup?" Quien rinde indicó que es otro gasto.":" Si es el mismo gasto, elimina este documento."}`;
 const esDupMsg=m=>/^Posible duplicado:/.test(m);
 /* al terminar de leer la foto: si se parece a otro documento, preguntar una vez */
 async function rdPreguntarDup(r,d,x){
@@ -1558,7 +1563,7 @@ const monMsg=(d,r)=>{const o=rdOtroMira(r);return d.tc?`En ${d.moneda==="EUR"?"e
   :`En ${d.moneda==="EUR"?"euros":"dólares"}: ${fmtMon(d.moneda,d.montoMoneda)}. ${o?"Falta el total en pesos que cobró el banco.":"Escribe el total en pesos que te cobró el banco."}`};
 const esMonMsg=m=>/^En (dólares|euros):/.test(m);
 /* v203: texto corto de un problema, para la lista (el detalle queda en la ficha) */
-function msgCorto(m){m=String(m||"");{const q=/^Documento duplicado: ya lo rindió (.+?)(?: el \d\d-\d\d)?\./.exec(m);if(q)return "Ya lo rindió "+q[1];const q2=/^Posible duplicado: (.+?) rindió uno igual/.exec(m);if(q2)return "¿El mismo que "+q2[1]+"?";if(/^Posible repetido/.test(m))return "¿Repetido aquí?";if(/^Documento duplicado: ya está en otra rendición tuya/.test(m))return "Ya está en otra rendición tuya"} /* v233: corto */
+function msgCorto(m){m=String(m||"");{const q=/^Documento duplicado: ya lo rindió (.+?)(?: el \d\d-\d\d)?\./.exec(m);if(q)return "Ya lo rindió "+q[1];const q1=/^Documento duplicado: esta boleta o factura \(mismo RUT y número\) ya está en la rendición de (.+?) de \S+ de \d{4}/.exec(m);if(q1)return "Ya lo rindió "+q1[1]; /* v274 */const q2=/^Posible duplicado: (.+?) rindió uno igual/.exec(m);if(q2)return "¿El mismo que "+q2[1]+"?";if(/^Posible repetido/.test(m))return "¿Repetido aquí?";if(/^Documento duplicado: ya está en otra rendición tuya/.test(m))return "Ya está en otra rendición tuya"} /* v233: corto */
   const T=[[/^Falta el tipo de gasto/,"Falta el tipo de gasto"],[/^Falta el centro de costo/,"Falta el centro de costo"],[/^Falta la foto/,"Falta la foto"],[/^Falta el total/,"Falta el total"],
     [/^Falta el RUT/,"Falta el RUT del emisor"],[/^Revisa el N°/,"N° repetido con otra boleta"],[/^Total cambiado a mano/,"Total cambiado a mano"],[/^No es boleta ni factura/,"No es boleta ni factura"],[/^Documento duplicado/,"Documento repetido"],
     [/^Posible duplicado/,"Posible duplicado"],[/^En (dólares|euros):.*= \$[\d.]+\.$/,"En dólares, pasado a pesos"],[/^En (dólares|euros)/,"En dólares: revisa el total en pesos"],[/^La fecha es futura/,"Fecha futura"],[/^Revisa la fecha/,"¿Día y mes al revés?"],[/^Tipo de documento no válido/,"Tipo de documento no válido"],[/^El RUT .* no calza|^El RUT .* incompleto/,"RUT con error"]];
@@ -3580,7 +3585,7 @@ function kpiCelda(k,m){const x=kpiCalc(k,m),na=(t,ti)=>`<span class="kpi-v na"${
   if(k==="cob"&&x.sinAx)return na("Sin acceso a Actas");
   const p=kpiPct(x);if(p===null)return na("–",x.abierto?"El mes todavía no termina":"Sin rendiciones en este mes");
   const c=kpiCumple(k,p);
-  return `<button type="button" class="kpi-v ${x.abierto?"ab":c?"ok":"mal"}" data-a="kpiDet" data-k="${k}" data-m="${esc(m||"")}" title="Ver el detalle">${kpiNum(k,p)}<small>${x.n} de ${x.d}${k==="rech"?" doc.":""}${x.abierto?" · en curso":""}</small></button>`}
+  return `<button type="button" class="kpi-v ${x.abierto?"ab":c?"ok":"mal"}" data-a="kpiDet" data-k="${k}" data-m="${esc(m||"")}" title="Ver el detalle">${kpiNum(k,p)}<small>${x.n} de ${x.d}${k==="rech"?" doc.":""}</small>${x.abierto?"<small>en curso</small>":""}</button>`}
 function kpiHTML(per){if(!esContab())return "";try{
   if(!FD.t)fdAutoT();
   const M=[5,4,3,2,1,0].map(i=>jrMesAnt(per,i));
@@ -3699,4 +3704,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="273"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="274"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

@@ -268,7 +268,7 @@ function ordSalaHTML(){
       ${osAvisoHTML()}
     </section>
     <section class="sec ods-secc"><h3><span>${esc(sec.t)}</span><span class="cnt" id="odsCnt">${done} de ${K.length}</span></h3>
-      <div class="ods-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${K.length}" aria-valuenow="${done}"><i id="odsProg" style="width:${done*100/K.length}%"></i></div>
+      <div class="ods-prog" role="progressbar" aria-label="Avance del check list" aria-valuemin="0" aria-valuemax="${K.length}" aria-valuenow="${done}"><i id="odsProg" style="width:${done*100/K.length}%"></i></div>
       ${K.map(osItemHTML).join("")}</section>
     ${osPieCuenta()}</main>${osPieHTML()}`;
 }
@@ -281,7 +281,7 @@ function osPintar(){if(!ORD_SALA||!OS.d){if(ORD_SALA)render();return}
   if(sy){const [sc,st]=osSyncTxt();sy.className="lx-sig ods-sync "+sc;sy.textContent=st}}
 function osItem(k){const el=document.getElementById("ods-"+k);if(!el)return;el.outerHTML=osItemHTML(k);
   const K=osKeys(k[0]),done=K.filter(x=>OS.d.items[x]&&OS.d.items[x].estado).length;
-  const c=document.getElementById("odsCnt"),g=document.getElementById("odsProg");if(c)c.textContent=`${done} de ${K.length}`;if(g)g.style.width=(done*100/K.length)+"%";
+  const c=document.getElementById("odsCnt"),g=document.getElementById("odsProg");if(c)c.textContent=`${done} de ${K.length}`;if(g){g.style.width=(done*100/K.length)+"%";g.parentElement.setAttribute("aria-valuenow",done)}
   osHidratar(document.getElementById("ods-"+k));osPintar()}
 function osSucio(){OS.d.mod[OS.d.parte]=true;osGuardarBorrador();osPintar()}
 async function osGuardar(){
@@ -783,5 +783,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="273";
+window.MODV=window.MODV||{};window.MODV["ordena"]="274";
 window.MOD_ORDENA=true;

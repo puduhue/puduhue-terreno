@@ -1004,7 +1004,7 @@ function renderCLPredio(){
       ${ab?`<button class="big dev acc" data-a="clAbrir" data-id="${esc(ab.id)}"><strong>Continuar visita ${esc(ab.n)}</strong><span>Iniciada el ${fmtD(ab.fecha)}${ab.revisor?` por ${esc(ab.revisor)}`:""} · ${puntaje(ab).rev} de ${itemsDe(ab).length} ítems</span></button>`
           :`<button class="big ent acc" data-a="clNueva" data-p="${esc(p)}"><strong>Nueva visita</strong><span>${vs.length?`Será la visita ${esc(Math.max(...vs.map(v=>+v.n||0))+1)}`:`Primera visita a esta ${clTipo==="camionetas"?"camioneta":"unidad"}`.replace("esta unidad","este predio")}</span></button>`}
     </div>
-    <div class="smord dos ptabs" role="tablist"><button role="tab" data-a="clPTab" data-t="hz" aria-pressed="${tab==="hz"}" aria-selected="${tab==="hz"}">Hallazgos <b>${ha.length}</b></button><button role="tab" data-a="clPTab" data-t="vis" aria-pressed="${tab==="vis"}" aria-selected="${tab==="vis"}">Visitas <b>${vs.length}</b></button></div>
+    <div class="smord dos ptabs" role="tablist"><button role="tab" data-a="clPTab" data-t="hz" aria-selected="${tab==="hz"}">Hallazgos <b>${ha.length}</b></button><button role="tab" data-a="clPTab" data-t="vis" aria-selected="${tab==="vis"}">Visitas <b>${vs.length}</b></button></div>
     <div class="ppanel">${tab==="hz"?panelHz:panelVis}</div>
   </main>`;
 }
@@ -1019,7 +1019,7 @@ function clItemHTML(it){
   const fotos=(r.fotos||[]);const canAdd=!ro&&fotos.length<MAXF;
   const plan=(esHallazgo(r.e)||(!r.e&&(r.acc||r.resp||r.plazo)))?`<div class="plan">
     <input class="obs" data-clf="acc" data-k="${esc(it.key)}" value="${esc(r.acc)}" placeholder="Acción correctiva" ${ro?"disabled":""}>
-    <div class="plan2"><select data-clf="resp" data-k="${esc(it.key)}" ${ro?"disabled":""}><option value="">Responsable</option>${respDe(tipoDe(v)).map(x=>`<option ${r.resp===x?"selected":""}>${x}</option>`).join("")}</select><input type="date" data-clf="plazo" data-k="${esc(it.key)}" value="${esc(r.plazo||"")}" ${ro?"disabled":""}></div></div>`:"";
+    <div class="plan2"><select data-clf="resp" data-k="${esc(it.key)}" aria-label="Responsable" ${ro?"disabled":""}><option value="">Responsable</option>${respDe(tipoDe(v)).map(x=>`<option ${r.resp===x?"selected":""}>${x}</option>`).join("")}</select><input type="date" data-clf="plazo" data-k="${esc(it.key)}" value="${esc(r.plazo||"")}" aria-label="Plazo" ${ro?"disabled":""}></div></div>`:"";
   const falta=tipoDe(v)==="camionetas"&&cmEntrega(v,it.key)==="si"&&r.e==="N";
   return `<div class="it cli${peor||sigue||falta?" worse":""}${it.key===clFocoDe(v)?" cli-actual":""}" id="cli-${it.key}">
     <div class="nm"><span class="cod">${codigo(it)}${it.star?' <span class="star" title="Ítem clave"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/></svg></span>':""}</span>${canAdd?`<span class="addms">${ESCRITORIO()?`<label class="addf addm">${ICO_GAL}<span>Subir foto</span><input class="vh" type="file" accept="image/*" multiple data-clfoto="${esc(it.key)}"></label>`:`<label class="addf addm">${ICO_CAM}<span>Cámara</span><input class="vh" type="file" accept="image/*" capture="environment" data-clfoto="${esc(it.key)}"></label><label class="addf addm gal">${ICO_GAL}<span>Galería</span><input class="vh" type="file" accept="image/*" multiple data-clfoto="${esc(it.key)}"></label>`}</span>`:`<span class="grp">${esc(it.group)}</span>`}</div>
@@ -1049,13 +1049,13 @@ function renderCLV(){
   const HZ=hallazgos(v.predio,tipoDe(v)),hzAb=k=>!!(HZ[k]&&HZ[k].estado==="abierto");
   const items=areaItems.filter(it=>{const r=v.items[it.key]||{};
     if(clFiltro==="pend")return!r.e;if(clFiltro==="hall")return hzAb(it.key);if(clFiltro==="mal")return esHallazgo(r.e);return true});
-  const tabs=AR.map(a=>{const sc=puntaje(v,i=>i.area===a.id);const tot=TODOS.filter(i=>i.area===a.id).length;return `<button class="tab${tot&&sc.rev===tot?" lista":""}" data-a="clArea" data-area="${esc(a.id)}" aria-selected="${a.id===clArea}">${esc(a.name)}<small>${tot&&sc.rev===tot?"✓ ":""}${sc.rev}/${tot}</small></button>`}).join("");
+  const tabs=AR.map(a=>{const sc=puntaje(v,i=>i.area===a.id);const tot=TODOS.filter(i=>i.area===a.id).length;return `<button role="tab" class="tab${tot&&sc.rev===tot?" lista":""}" data-a="clArea" data-area="${esc(a.id)}" aria-selected="${a.id===clArea}">${esc(a.name)}<small>${tot&&sc.rev===tot?"✓ ":""}${sc.rev}/${tot}</small></button>`}).join("");
   const nHall=areaItems.filter(it=>hzAb(it.key)).length;
   const groups=[];items.forEach(it=>{const g=groups.find(x=>x.b===it.sheet&&x.g===it.group);if(g)g.items.push(it);else groups.push({b:it.sheet,fam:it.fam,g:it.group,items:[it]})});
   const body=(clArea==="hu-ban"?chNotaHTML():"")+groups.map(g=>`${g.b==="ch"&&g.g==="Baños y servicios higiénicos"&&clArea==="casa"?chNotaHTML():""}<section class="sec">${g.b==="ch"?(clArea==="casa"?`<h3>${esc(g.g)}</h3>`:""):`<h3>${g.b==="cm"?"":esc(g.fam)+" · "}${esc(g.g)}</h3>`}${g.g==="Camionetas"?camionetasPanel(v):""}${g.items.map(clItemHTML).join("")}</section>`).join("")||`<div class="empty">${clFiltro==="pend"?"Todo revisado en esta área.":clFiltro==="hall"?"No hay hallazgos de la visita anterior en esta área.":"Nada que mostrar."}</div>`;
   return `<div class="top"><div class="in">
     <div class="bar"><button class="back" data-a="clPredioBack">${esc(v.predio)}</button><div class="ttl">Visita ${esc(v.n)}</div>${estadoChip()}</div>
-    ${AR.length>1?`<nav class="tabs">${tabs}</nav>`:""}</div></div>
+    ${AR.length>1?`<nav class="tabs" role="tablist" aria-label="Áreas">${tabs}</nav>`:""}</div></div>
   <main class="wrap"><div class="pendslot">${slotHTML()}</div>
     ${v.anulada?`<div class="info netbox"><b>Visita anulada</b> el ${fmtD(v.anulada.fecha)} por ${esc(quien(v.anulada.por))}${v.anulada.motivo?`: ${esc(v.anulada.motivo)}`:""}. No cuenta para los hallazgos ni el porcentaje.</div>`:ro?`<div class="info lock">Visita cerrada el ${fmtD(v.cerrada)}. Ya no se puede modificar.</div>`:""}
     ${!v.anulada&&v.estado!=="cerrada"&&v.reabierta&&v.reabierta.length?(()=>{const r=v.reabierta[v.reabierta.length-1];return `<div class="info">Visita reabierta el ${fmtD(r.fecha)} por ${esc(quien(r.por))}${r.motivo?`: ${esc(r.motivo)}`:""}. Al cerrarla de nuevo se actualizan el informe PDF y el Excel.</div>`})():""}
@@ -1153,7 +1153,7 @@ function renderCLCat(){
   const q=catQ.trim().toLowerCase();
   const lista=CL_ITEMS.filter(i=>i.area===catArea&&(!q||[i.txt,i.group,i.prot,codigo(i)].join(" ").toLowerCase().includes(q)));
   const grupos=[];lista.forEach(i=>{const g=grupos.find(x=>x.sheet===i.sheet&&x.g===i.group);if(g)g.items.push(i);else grupos.push({sheet:i.sheet,fam:i.fam,g:i.group,items:[i]})});
-  const ARC=areasDe(clTipo);const tabs=ARC.map(a=>`<button class="tab" data-a="clCatArea" data-area="${esc(a.id)}" aria-selected="${a.id===catArea}">${esc(a.name)}<small>${CL_ITEMS.filter(i=>i.area===a.id&&!i.retirado).length}</small></button>`).join("");
+  const ARC=areasDe(clTipo);const tabs=ARC.map(a=>`<button role="tab" class="tab" data-a="clCatArea" data-area="${esc(a.id)}" aria-selected="${a.id===catArea}">${esc(a.name)}<small>${CL_ITEMS.filter(i=>i.area===a.id&&!i.retirado).length}</small></button>`).join("");
   const card=i=>{const hist=itemConHistorial(i.key);return `<div class="it cat${i.retirado?" ret":""}" id="cat-${esc(i.key)}">
     <div class="nm"><span class="cod">${codigo(i)}${i.retirado?' <span class="xp nueva">Retirado</span>':""}</span><label class="chk"><input type="checkbox" data-cat="star" data-k="${esc(i.key)}" ${i.star?"checked":""}> Ítem clave ★</label></div>
     <label class="f"><span>Ítem</span><textarea data-cat="txt" data-k="${esc(i.key)}" rows="2">${esc(i.txt)}</textarea></label>
@@ -1169,7 +1169,7 @@ function renderCLCat(){
     <div class="plan2"><label class="f"><span>Referencia</span><input data-nuevo="prot" value="${esc(catNuevo.prot||"")}" placeholder="Procedimiento o norma"></label><label class="f"><span>Cómo verificar</span><input data-nuevo="evid" value="${esc(catNuevo.evid||"")}"></label></div>
     <label class="chk"><input type="checkbox" data-nuevo="star" ${catNuevo.star?"checked":""}> Ítem clave ★</label>
     <div class="btns"><button class="btn" data-a="clCatCancel">Cancelar</button><button class="btn pri" data-a="clCatAdd" style="flex:1">Agregar ítem</button></div></div>`:`<div class="btns"><button class="btn pri" data-a="clCatNuevo">+ Agregar ítem en ${esc(AREA_NAME[catArea])}</button></div>`;
-  return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="clCatSalir">Check list</button><div class="ttl">Catálogo</div><span class="saved">${CAT_PEND?"Sin guardar":"Guardado"}</span></div>${ARC.length>1?`<nav class="tabs">${tabs}</nav>`:""}</div></div>
+  return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="clCatSalir">Check list</button><div class="ttl">Catálogo</div><span class="saved">${CAT_PEND?"Sin guardar":"Guardado"}</span></div>${ARC.length>1?`<nav class="tabs" role="tablist" aria-label="Áreas">${tabs}</nav>`:""}</div></div>
   <main class="wrap"><div class="pendslot">${slotHTML()}</div>
     <div class="info" style="margin-top:12px">Los cambios se guardan en <b>_config / Catalogo_check_list.xlsx</b> y valen para las visitas nuevas; las que ya existen conservan su catálogo.</div>
     <input class="search" type="search" placeholder="Buscar ítem, grupo o código" value="${esc(catQ)}" data-catq="1">
@@ -1549,4 +1549,4 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="273"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="274"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
