@@ -119,6 +119,16 @@ export class Avisos extends DurableObject {
     x.n[correo] = n + 1; await this.ctx.storage.put(k, x); return { ok: true, n: n + 1 };
   }
   /* v136 (A-09): pedidos desde la dirección antigua de la app */
+  /* v243: avisos de «No cumple» del check list de ordeña (servidor/ordena.js) */
+  async ordAvLeer() { return (await this.ctx.storage.get("ord:av:para")) || []; }
+  async ordAvGuardar(L) { await this.ctx.storage.put("ord:av:para", L); return L; }
+  async ordNuevos(ids, salaId, fecha, tope) {
+    const vistos = (await this.ctx.storage.get("ord:av:vistos")) || {}, kd = "ord:av:n:" + salaId + ":" + fecha, n = (await this.ctx.storage.get(kd)) || 0;
+    const nuevos = ids.filter(id => !vistos[id]).slice(0, Math.max(0, tope - n)); if (!nuevos.length) return [];
+    const ahora = Date.now(); for (const id of nuevos) vistos[id] = ahora;
+    for (const [id, t] of Object.entries(vistos)) if (ahora - t > 20 * 864e5) delete vistos[id]; /* se olvidan a los 20 días */
+    await this.ctx.storage.put("ord:av:vistos", vistos); await this.ctx.storage.put(kd, n + nuevos.length); return nuevos;
+  }
   async contarAntiguo(fecha) { const x = (await this.ctx.storage.get("antiguo")) || { total: 0, desde: fecha, dias: {} }; x.total++; x.ultimo = fecha; x.dias[fecha] = (x.dias[fecha] || 0) + 1;
     const ks = Object.keys(x.dias).sort(); while (ks.length > 30) delete x.dias[ks.shift()]; await this.ctx.storage.put("antiguo", x); return x.total; }
   /* v194: avisos de las reglas de Rendiciones (rendod.js): los últimos 300, para revisar antes de pasar a «bloquear» */
