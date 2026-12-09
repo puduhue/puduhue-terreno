@@ -369,7 +369,7 @@ function ordAbrir(t){ORD.tab=ORD_TABS.some(x=>x[0]===t)?t:"hoy";if(t==="hall")OR
 function ordAbrirPendiente(){let v=null;try{v=sessionStorage.getItem("pdh-ord-abrir");if(v)sessionStorage.removeItem("pdh-ord-abrir")}catch(e){}if(v&&ordYo())ordAbrir(v)}
 async function ordRevisarAcceso(){
   if(ORD.revisado||!CUENTA||!ME||navigator.onLine===false)return;ORD.revisado=true;
-  try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ordGuardarCache();if(loaded&&(view==="launch"||view==="perm"))render();else if(loaded)latSync();if(loaded)ordAbrirPendiente()}
+  try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ORD.cierran=j.cierran||[];ordGuardarCache();if(loaded&&(view==="launch"||view==="perm"))render();else if(loaded)latSync();if(loaded)ordAbrirPendiente()}
   catch(e){if(e&&e.code==="sin_acceso"){const habia=!!ordCache();ORD.yo=null;ordLs.del(ORD_YO_K);if(habia&&loaded)render()}}
 }
 const ordMeses=(desde,hasta)=>{const out=[];let [y,m]=desde.split("-").map(Number);const [yh,mh]=hasta.split("-").map(Number);
@@ -385,7 +385,7 @@ async function ordAsegurar(desde,hasta){
 }
 async function ordCargarInicio(){
   if(ORD.cargado||ORD.cargando)return;
-  try{if(!ORD.yo){ORD.cargando++;try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ordGuardarCache()}finally{ORD.cargando--}}}
+  try{if(!ORD.yo){ORD.cargando++;try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ORD.cierran=j.cierran||[];ordGuardarCache()}finally{ORD.cargando--}}}
   catch(e){ORD.err=e&&e.code==="sin_acceso"?"Tu cuenta no está en la lista de acceso de Ordeña. Pídelo a un administrador.":navigator.onLine===false?"Sin señal: Ordeña necesita conexión.":"No se pudo entrar a Ordeña: "+((e&&e.message)||"error");if(view==="ord")render();return}
   await ordAsegurar(ordAdd(today(),-45),today());ORD.cargado=true;if(view==="ord")render()}
 const ordVisibles=()=>{const y=ordYo()||{};return y.rol==="enc"?ordSalas().filter(s=>(y.salas||[]).includes(s.id)):ordSalas().filter(s=>s.activa!==false)};
@@ -396,6 +396,8 @@ function ordRango(desde,hasta,sid,turno){const out=[];
   return out}
 function ordHallazgos(){const out=[],hoy=today();
   for(const r of ordRango(ordAdd(hoy,-45),hoy))for(const [k,it] of Object.entries(r.items))if(it.estado==="NC")out.push({r,k,it,seg:r.seguimiento[k]||null});return out}
+const ordCierra=()=>!!(ORD.yo&&ORD.yo.cierra); /* v273: solo quien tiene «Cierra hallazgos» */
+const ordCierranTxt=()=>{const L=ORD.cierran||[];return L.length?`Lo cierra ${L.length>1?L.slice(0,-1).join(", ")+" o "+L[L.length-1]:L[0]}.`:"Lo cierra quien tiene «Cierra hallazgos» en Permisos."};
 function ordNAb(){return ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:((ordCache()||{}).nAb||0)}
 function ordSlot(r,S,fecha){const K=ordSecF(S,fecha,r),tot=K.length,n=r?K.filter(k=>r.items[k]).length:0,p=r&&r.partes&&r.partes[S];
   const nc=r?K.filter(k=>r.items[k]&&r.items[k].estado==="NC").length:0,det=p?[p.horaRegistro,p.completadoPor].filter(Boolean).join(" · "):"";
@@ -510,15 +512,37 @@ function ordHallHTML(){
       return `<article class="odn-hall">${ordImg(h.it.foto,"odn-hth",h.k+" · "+ordTxt(h.k))}<div class="b">${chip}<b class="w">${esc(ordTxt(h.k))}</b>
         <span class="m">Sala <b>${esc(h.r.sala)}</b> · ${fmtD(h.r.fecha)} ${h.r.turno} · ${ORD_PARTE[h.k[0]]} · informó ${esc(p&&p.completadoPor||"–")}</span>
         <blockquote>${esc(h.it.obs||"Sin observación")}</blockquote>${h.it.medida?`<span class="m">${esc(ordMedTxt(h.it.medida))}</span>`:""}
-        ${h.seg?`<div class="odn-sol"><b>Solución:</b> ${esc(h.seg.nota)}<br><span class="note">Cerrado el ${fmtD(h.seg.en)} por ${esc(h.seg.por)}</span></div>`
-          :`<div class="btns"><button class="btn pri" data-a="odnCerrarH" data-i="${i}">Registrar solución y cerrar</button><button class="btn" data-a="odnVerH" data-i="${i}">Ver check list</button></div>`}</div></article>`}).join("")
+        ${h.seg?`<div class="odn-sol"><div class="odn-solt"><b>Solución:</b> ${esc(h.seg.nota)}<br><span class="note">Cerrado el <span class="odn-nw">${fmtD(h.seg.en)}</span> por ${esc(h.seg.por)}</span></div>${h.seg.foto?ordImg(h.seg.foto,"odn-th odn-solth","Solución · "+ordTxt(h.k)):""}</div>`
+          :`${ordCierra()?"":`<p class="note odn-quiencierra">${esc(ordCierranTxt())}</p>`}<div class="btns">${ordCierra()?`<button class="btn pri" data-a="odnCerrarH" data-i="${i}">Registrar solución y cerrar</button>`:""}<button class="btn" data-a="odnVerH" data-i="${i}">Ver check list</button></div>`}</div></article>`}).join("")
       :`<div class="info">${ORD.hEst==="abierto"?"No hay hallazgos abiertos.":"No hay hallazgos para mostrar."}</div>`}</div>`}
-async function ordCerrarH(h){
-  const V=await ordPedir("Cerrar hallazgo",`${ordTxt(h.k)} · Sala ${h.r.sala} · ${fmtD(h.r.fecha)} ${h.r.turno}. Hallazgo: «${h.it.obs||""}»`,"Cerrar hallazgo",
-    `<div class="f"><label for="odnfNota">¿Qué se hizo para solucionarlo?</label><textarea id="odnfNota" rows="3" data-obl="3" data-oblmsg="Escribe qué se hizo para solucionarlo." placeholder="Ej.: Se cambió la manguera y se probó el sistema de frío."></textarea></div>`);
-  if(!V)return;const nota=String(V.odnfNota||"").trim();if(!nota)return;
-  try{const j=await ordApi("/api/admin/hallazgo",{method:"POST",body:JSON.stringify({salaId:h.r.salaId,fecha:h.r.fecha,turno:h.r.turno,item:h.k,nota})});h.r.seguimiento[h.k]=j.seguimiento;ordGuardarCache();toast("Hallazgo cerrado.");render()}
-  catch(e){toast("No se pudo cerrar: "+((e&&e.message)||"error"),5000)}}
+/* v273: cerrar un hallazgo (solo quien tiene «Cierra hallazgos»), con foto de la solución opcional */
+const ORD_ICO_CAM=`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
+const ORD_ICO_GAL=`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg>`;
+function ordSolFotoHTML(){const c=ORD._cie||{};
+  const bot=ESCRITORIO()?`<label class="addf">${ORD_ICO_GAL}Subir foto<input class="vh" type="file" accept="image/*" data-odnsol="1"></label>`
+    :`<label class="addf">${ORD_ICO_CAM}Cámara<input class="vh" type="file" accept="image/*" capture="environment" data-odnsol="1"></label><label class="addf">${ORD_ICO_GAL}Galería<input class="vh" type="file" accept="image/*" data-odnsol="1"></label>`;
+  return c.url?`<span class="thw odn-solp"><img class="odn-solimg" src="${c.url}" alt="Foto de la solución"><button class="thx" data-a="odnSolQuitar" aria-label="Quitar foto">✕</button></span>`:`<div class="odn-solbtn">${bot}</div>`}
+async function ordCerrarH(h){if(!ordCierra()){toast(ordCierranTxt(),5000);return}
+  ORD._cie={h,blob:null,url:""};
+  ordHoja("Cerrar hallazgo",`<p class="note">${esc(ordTxt(h.k))} · Sala ${esc(h.r.sala)} · ${fmtD(h.r.fecha)} ${h.r.turno}. Hallazgo: «${esc(h.it.obs||"")}»</p>
+    <div class="f"><label for="odnfNota">¿Qué se hizo para solucionarlo?</label><textarea id="odnfNota" rows="3" placeholder="Ej.: Se cambió la manguera y se probó el sistema de frío."></textarea></div>
+    <div class="f"><label>Foto de la solución (opcional)</label><div id="odnSolFoto">${ordSolFotoHTML()}</div></div>
+    <div class="btns"><button class="btn pri" data-a="odnCerrarOk">Cerrar hallazgo</button></div>`)}
+function ordSolPintar(){const el=document.getElementById("odnSolFoto");if(el)el.innerHTML=ordSolFotoHTML()}
+async function ordCerrarOk(b){const c=ORD._cie;if(!c||!c.h||ORD._cerrando)return;const h=c.h,ta=document.getElementById("odnfNota"),nota=String(ta&&ta.value||"").trim();
+  if(nota.length<3){toast("Escribe qué se hizo para solucionarlo.");if(ta)ta.focus();return}
+  ORD._cerrando=1;if(b){b.disabled=true;b.textContent="Guardando…"}
+  try{let foto="";
+    if(c.blob){const id=ordRid(),q=new URLSearchParams({salaId:h.r.salaId,fecha:h.r.fecha,turno:h.r.turno,item:h.k,id});
+      const j=window.__LEC_FAKE?await window.__LEC_FAKE("/api/admin/foto?"+q,{method:"POST",body:c.blob},{}):await (async()=>{const r=await fetch(ORD_API+"/api/admin/foto?"+q,{method:"POST",body:c.blob,headers:{Authorization:"Bearer "+await getToken(),"Content-Type":"image/jpeg"}});let x=null;try{x=await r.json()}catch(e){}if(!r.ok)throw new Error((x&&x.mensaje)||"No se pudo subir la foto.");return x})();
+      foto=j.ruta}
+    const j=await ordApi("/api/admin/hallazgo",{method:"POST",body:JSON.stringify(Object.assign({salaId:h.r.salaId,fecha:h.r.fecha,turno:h.r.turno,item:h.k,nota},foto?{foto}:{}))});
+    h.r.seguimiento[h.k]=j.seguimiento;if(foto&&c.url)ORD.fotos[foto]=c.url;ORD._cie=null;ordGuardarCache();ordCerrarHoja();toast("Hallazgo cerrado.");render()}
+  catch(e){toast("No se pudo cerrar: "+((e&&e.message)||"error"),5000);if(b){b.disabled=false;b.textContent="Cerrar hallazgo"}}
+  finally{ORD._cerrando=0}}
+document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.odnsol||!t.files||!t.files[0]||!ORD._cie)return;const f=t.files[0];t.value="";
+  try{const r=await compress(f,1400,0.74);if(ORD._cie.url)URL.revokeObjectURL(ORD._cie.url);ORD._cie.blob=r.blob;ORD._cie.url=URL.createObjectURL(r.blob);ordSolPintar()}
+  catch(err){toast(typeof msgImg==="function"?msgImg(err,f):"No se pudo leer la foto.",6000)}});
 /* Historial */
 function ordHistHTML(){
   const hoy=today();if(!ORD.rHasta)ORD.rHasta=hoy;if(!ORD.rDesde)ORD.rDesde=ordAdd(hoy,-6);if(ORD.rDesde>ORD.rHasta)ORD.rDesde=ORD.rHasta;
@@ -683,19 +707,20 @@ function ordPermHojaHTML(c){if(!ordAdmin())return "";
   const p=ordPersDe(c),r=p?p.rol:"no",cs=ordCorreosDe(permNorm(c)),okC=cs.some(x=>/@puduhue\.cl$/i.test(x)),yo=cs.includes(meCorreo())&&r==="admin";
   if(!okC)return `<div class="f permmod permord"><label>Ordeña</label><p class="note">Para ver Ordeña necesita un correo @puduhue.cl.</p></div>`;
   const op=[["no","No ve","NA"],["enc","Encargado de campo","P"],["sup","Supervisor","C"],["admin","Administrador","C"]]; /* «No ve» en gris: es lo de casi todos */
-  const desc={no:"No le aparece Ordeña.",enc:"Ve solo las salas que marques y cierra sus hallazgos.",sup:"Ve todas las salas y cierra hallazgos.",admin:"Todo, además las salas y sus QR."}[r];
+  const desc={no:"No le aparece Ordeña.",enc:"Ve solo las salas que marques.",sup:"Ve todas las salas.",admin:"Todo, además las salas y sus QR."}[r];
   const salas=r==="enc"?`<div class="odn-chk permsalas" role="group" aria-label="Salas que ve">${ordSalas().filter(s=>s.activa!==false).map(s=>`<label><input type="checkbox" data-a="permOrdSala" data-c="${esc(c)}" data-s="${esc(s.id)}" ${(p.salas||[]).includes(s.id)?"checked":""} ${ORD._guardando?"disabled":""}> ${esc(s.nombre)}</label>`).join("")}</div>${(p.salas||[]).length?"":`<p class="note permord-falta">Marca al menos una sala: sin salas no ve ningún check list.</p>`}`:"";
   return `<div class="f permmod permord"><label>Ordeña</label><div class="seg permord2" role="group" aria-label="Ordeña">${op.map(([k,t,e])=>`<button data-a="permOrd" data-c="${esc(c)}" data-v="${k}" data-e="${e}" aria-pressed="${r===k}" ${(yo&&k!=="admin")||ORD._guardando?"disabled":""}>${t}</button>`).join("")}</div>
-    <p class="note">${desc}${yo?" No puedes quitarte a ti mismo el nivel de administrador.":""}${r!=="no"&&!yo?" Le aparece la próxima vez que abra la app.":""}</p>${salas}${r!=="no"?ordAvisoCasillaHTML(p.correo):""}</div>`}
+    <p class="note">${desc}${yo?" No puedes quitarte a ti mismo el nivel de administrador.":""}${r!=="no"&&!yo?" Le aparece la próxima vez que abra la app.":""}</p>${salas}${r!=="no"?`<label class="permaviso"><input type="checkbox" data-a="permOrdCierra" data-c="${esc(c)}" ${p.cierra?"checked":""} ${ORD._guardando?"disabled":""}> Cierra hallazgos: registra la solución, con foto</label>`+ordAvisoCasillaHTML(p.correo):""}</div>`}
 /* v272: «Recibe los avisos de No cumple» (solo el administrador de la app; se guarda en el servidor de Terreno) */
 function ordAvisoCasillaHTML(correo){if(!(typeof esAdmin==="function"&&esAdmin()))return "";if(!ORD.avisos){ordAvisosCargar();return ORD.avisosErr?`<p class="note">${esc(ORD.avisosErr)}</p>`:""}
   return `<label class="permaviso"><input type="checkbox" data-a="permOrdAviso" data-c="${esc(correo)}" ${ORD.avisos.includes(correo)?"checked":""} ${ORD._avg?"disabled":""}> Recibe una notificación por cada «No cumple» (sala, turno, quién y por qué)</label>`}
-async function ordPermGuardar(c,rol,salas){
+async function ordPermGuardar(c,rol,salas,cierra){
   const L=(ORD.personas||[]).slice(),p=ordPersDe(c),i=p?L.indexOf(p):-1,cs=ordCorreosDe(permNorm(c));
   const correo=(p&&p.correo)||cs.find(x=>/@puduhue\.cl$/i.test(x));if(!correo){toast("Para ver Ordeña necesita un correo @puduhue.cl.");return}
   const per=permPersonas().find(x=>x.c===c),nombre=(p&&p.nombre)||(per&&per.n!==per.c&&per.n)||correo;
   if(rol==="no"){if(i<0)return;L.splice(i,1)}
-  else{const np=Object.assign({nombre,correo,rol},rol==="enc"?{salas:salas||[]}:{});if(i>=0)L[i]=np;else L.push(np)}
+  else{const ci=cierra===undefined?!!(p&&p.cierra):!!cierra; /* v273: «Cierra hallazgos» se conserva al cambiar el nivel */
+    const np=Object.assign({nombre,correo,rol},rol==="enc"?{salas:salas||[]}:{},ci?{cierra:true}:{});if(i>=0)L[i]=np;else L.push(np)}
   ORD._guardando=1;const h=document.querySelector(".permsheet [data-c]");if(h)permHoja(c);
   try{ORD.personas=(await ordApi("/api/admin/personas",{method:"PUT",body:JSON.stringify({personas:L})})).personas;
     toast(rol==="no"?`${nombre} ya no ve Ordeña.`:i<0?`${nombre} ve Ordeña desde la próxima vez que abra la app.`:"Ordeña: cambio guardado.")}
@@ -741,6 +766,8 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnVerHist"){const r=(ORD._hist||[])[+d.i];if(r)ordVerDetalle(r);return true}
   if(A==="odnDiaSala"){ordVerDia(d.s,d.f);return true}
   if(A==="odnHEst"){ORD.hEst=d.v;render();return true}
+  if(A==="odnCerrarOk"){await ordCerrarOk(b);return true}
+  if(A==="odnSolQuitar"){if(ORD._cie){if(ORD._cie.url)URL.revokeObjectURL(ORD._cie.url);ORD._cie.blob=null;ORD._cie.url=""}ordSolPintar();return true}
   if(A==="odnCerrarH"){const h=(ORD._hall||[])[+d.i];if(h)await ordCerrarH(h);return true}
   if(A==="odnDesb"){const r=ORD.regs[d.id];if(r){ordCerrarHoja();await ordDesbloquear(r,d.p)}return true}
   if(A==="odnZoom"){ordZoom(b.src,d.cap);return true}
@@ -756,5 +783,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="272";
+window.MODV=window.MODV||{};window.MODV["ordena"]="273";
 window.MOD_ORDENA=true;

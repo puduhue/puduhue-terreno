@@ -3306,3 +3306,10 @@ body.ordsala #tabbar,body.ordsala #lateral{display:none!important}
 .permaviso{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:14.5px;line-height:1.35}
 .permaviso input{width:18px;height:18px;margin-top:1px;accent-color:var(--act);flex:none}
 .odn-slot .odn-shz{font-style:normal;color:var(--m-ink);font-weight:700;font-size:12px}
+
+/* ===================== v273: cerrar hallazgos de ordeña (solo quien tiene el permiso) con foto de la solución ===================== */
+.odn-solth{display:block;width:132px;height:99px;margin-top:10px}
+.odn-quiencierra{margin:10px 0 0}
+.odn-solbtn{display:flex;flex-wrap:wrap;gap:8px}
+.odn-solp{position:relative;display:inline-block}
+.odn-solimg{display:block;max-width:100%;max-height:220px;border-radius:12px;border:1px solid var(--line)}

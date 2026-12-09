@@ -43,6 +43,10 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     Permisos › Ordeña (`ordAvisoCasillaHTML`, `/ord/avisos`). `?ord=hall` abre Ordeña › Hallazgos (`ordAbrir`). Los datos reales
     de Lechería están en el OneDrive que usa su servidor (`DRIVE_USER`), no en el sitio PuduhueTerreno-Datos (allí hay una copia
     antigua del 20-11-2026).
+    Desde la v273: los hallazgos los cierra solo quien tiene «Cierra hallazgos» (`cierra: true` en la lista de acceso de Lechería v15;
+    casilla en Permisos › Ordeña, acción `permOrdCierra`; `ordCierra`, y `ORD.cierran` de `/api/admin/yo` para decir quién cierra).
+    Al cerrar (`ordCerrarH`, hoja propia; `ordCerrarOk`) se puede agregar una foto de la solución: Cámara y Galería en el teléfono,
+    «Subir foto» en el computador (`ordSolFotoHTML`, `compress`); se sube a `/api/admin/foto` y queda en `seguimiento.foto`.
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),
