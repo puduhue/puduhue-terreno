@@ -29,6 +29,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     en `permClick`; `ordPersCargar` trae la lista): guarda la misma lista de acceso del servidor de Lechería (PUT de la lista entera).
     Los QR de las salas salen en un PDF A4, una hoja por sala (`ordQrPdf`, con jsPDF y qrcode-generator), porque `window.print` no
     funciona en la app instalada del iPhone.
+    Desde la v271, la pantalla sigue el orden de Rendiciones y Check list: arriba solo la barra (`.top` sin pestañas); en el contenido el
+    título «Ordeña», el nivel (`.odn-quien`), las pestañas como las de Rendiciones (`.filt.odn-tabs` con `.fb`, «Hallazgos (N)») y cada
+    pestaña dentro de `.odn-cuerpo`. Historial: el cuadro empieza por el final (`ordTras`), «–» en los días sin ningún control enviado
+    y la lista agrupada por día (`.odn-hd`); Hallazgos usa `.smord` para Abiertos/Cerrados/Todos; «Reemplazar QR» está en la hoja de
+    `ordVerQR`. El CSS de la v271 está al final de estilos.css.
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),

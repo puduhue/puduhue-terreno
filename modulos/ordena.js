@@ -380,7 +380,8 @@ async function ordFotoUrl(ruta){if(!ruta)return"";if(window.__LEC_FOTO)return wi
 const ordImg=(ruta,cls,cap)=>ruta?`<img class="${cls||"odn-th"}" alt="Foto" data-a="odnZoom" data-cap="${esc(cap||"Foto")}" data-ordfoto="${esc(ruta)}"${ORD.fotos[ruta]?` src="${ORD.fotos[ruta]}"`:window.__LEC_FOTO?` src="${window.__LEC_FOTO(ruta)}"`:""}>`:"";
 async function ordHidratar(root){const im=[...(root||document).querySelectorAll("img[data-ordfoto]:not([src])")];let i=0;
   const w=async()=>{while(i<im.length){const x=im[i++];try{x.src=await ordFotoUrl(x.dataset.ordfoto)}catch(e){}}};await Promise.all([w(),w(),w(),w()])}
-function ordTras(){const a=document.getElementById("app");if(a)ordHidratar(a)}
+function ordTras(){const a=document.getElementById("app");if(a)ordHidratar(a);
+  const mw=document.querySelector(".odn-mw");if(mw&&mw.scrollWidth>mw.clientWidth)mw.scrollLeft=mw.scrollWidth} /* v271 */
 /* hoja propia (detalle, QR, foto) */
 function ordHoja(tit,html,cls){document.querySelectorAll(".odnm").forEach(x=>x.remove());
   const m=document.createElement("div");m.className="modal odnm";
@@ -403,14 +404,14 @@ function renderORD(){
   if(!ORD.cargado&&!ORD.cargando&&!ORD.err)setTimeout(ordCargarInicio,0);
   const y=ordYo(),adm=ordAdmin();if(!ORD_TABS.some(t=>t[0]===ORD.tab&&(!t[2]||adm)))ORD.tab="hoy";
   const nAb=ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:0;
-  const tabs=ORD_TABS.filter(t=>!t[2]||adm).map(([k,t])=>`<button class="tab" data-a="odnTab" data-t="${k}" aria-selected="${ORD.tab===k}">${t}${k==="hall"&&nAb?`<span class="odn-tn">${nAb}</span>`:""}</button>`).join("");
+  const tabs=ORD_TABS.filter(t=>!t[2]||adm).map(([k,t])=>`<button class="fb" data-a="odnTab" data-t="${k}" aria-pressed="${ORD.tab===k}">${t}${k==="hall"&&nAb?` (${nAb})`:""}</button>`).join(""); /* v271: como las de Rendiciones */
   let body="";
   if(!ORD.cargado)body=ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div><div class="btns"><button class="btn" data-a="odnRecargar">Reintentar</button></div>`:`<div class="info">Trayendo los check list de ordeña…</div>`;
   else body=(ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div>`:"")+({hoy:ordHoyHTML,hall:ordHallHTML,hist:ordHistHTML,inf:ordInfHTML,salas:ordSalasHTML}[ORD.tab])();
   setTimeout(ordTras,0);
-  return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Ordeña</div>${estadoChip()}</div>
-    <nav class="tabs odn-tabs">${tabs}</nav></div></div>
-  <main class="wrap odn">${ORD.tab==="hoy"?`<h1>Ordeña</h1><p class="sub odn-quien">${esc(y?ORD_ROL[y.rol]+(y.rol==="enc"?" · "+ordVisibles().map(s=>s.nombre).join(", "):""):"")}${ORD.cargando?" · actualizando…":""}</p>`:""}${body}</main>`;
+  return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Ordeña</div>${estadoChip()}</div></div></div>
+  <main class="wrap odn"><h1>Ordeña</h1><p class="sub odn-quien">${esc(y?ORD_ROL[y.rol]+(y.rol==="enc"?" · "+ordVisibles().map(s=>s.nombre).join(", "):""):"")}${ORD.cargando?" · actualizando…":""}</p>
+    <nav class="filt odn-tabs" aria-label="Secciones de Ordeña">${tabs}</nav><div class="odn-cuerpo">${body}</div></main>`; /* v271: la barra sola arriba (como los demás módulos); título y pestañas en el contenido */
 }
 /* Hoy */
 function ordHoyHTML(){
@@ -464,8 +465,8 @@ function ordHallHTML(){
   else if(ORD.hEst==="cerrado")L=L.filter(h=>h.seg).sort((a,b)=>String(b.seg.en).localeCompare(String(a.seg.en)));
   else L.sort((a,b)=>b.r.fecha.localeCompare(a.r.fecha));
   ORD._hall=L;
-  const fb=(v,t)=>`<button class="fb" data-a="odnHEst" data-v="${v}" aria-pressed="${ORD.hEst===v}">${t}</button>`;
-  return `<div class="odn-filt"><div class="filt">${fb("abierto","Abiertos")}${fb("cerrado","Cerrados")}${fb("todos","Todos")}</div>
+  const fb=(v,t)=>`<button data-a="odnHEst" data-v="${v}" aria-pressed="${ORD.hEst===v}">${t}</button>`;
+  return `<div class="odn-filt"><div class="smord" role="group" aria-label="Estado">${fb("abierto","Abiertos")}${fb("cerrado","Cerrados")}${fb("todos","Todos")}</div>
     <div class="f odn-fsel"><label for="odnHSala">Sala</label><select id="odnHSala"><option value="">Todas</option>${ordVisibles().map(s=>`<option value="${esc(s.id)}" ${sid===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div></div>
     <p class="note">Hallazgos de los últimos 45 días.</p>
     <div class="odn-halls">${L.length?L.map((h,i)=>{const d=ordDias(h.r.fecha,hoy),p=h.r.partes[h.k[0]];
@@ -489,8 +490,9 @@ function ordHistHTML(){
   const dias=[];for(let f=desde;f<=hasta;f=ordAdd(f,1))dias.push(f);
   const vs=ordVisibles().filter(s=>!ORD.rSala||s.id===ORD.rSala);
   const filas=vs.map(s=>{const ps=[];const cel=dias.map(f=>{const d=ordDiaSala(s.id,f);if(d.pct!==null&&!d.hoy)ps.push(d.pct);
-      const tit=d.pct===null?`${s.nombre} · ${fmtD(f)}: sin controles enviados`:`${s.nombre} · ${fmtD(f)}: ${d.pct} % · ${d.hechos} de ${d.partes} controles${d.nc?` · ${d.nc} hallazgo(s)`:""}`;
-      return `<td><button class="odn-mp ${ordColor(d.pct)}${d.hoy?" hoy":""}" data-a="odnDiaSala" data-s="${esc(s.id)}" data-f="${f}" title="${esc(tit)}" aria-label="${esc(tit)}">${d.pct===null?"·":d.pct}${d.nc?`<i>${d.nc}</i>`:""}</button></td>`}).join("");
+      const sin=d.pct!==null&&!d.hoy&&!d.hechos; /* v271: ningún control enviado: «–» (cuenta como 0 %) */
+      const tit=d.pct===null?`${s.nombre} · ${fmtD(f)}: sin controles enviados`:sin?`${s.nombre} · ${fmtD(f)}: no se envió ningún control (cuenta como 0 %)`:`${s.nombre} · ${fmtD(f)}: ${d.pct} % · ${d.hechos} de ${d.partes} controles${d.nc?` · ${d.nc} hallazgo(s)`:""}`;
+      return `<td><button class="odn-mp ${ordColor(d.pct)}${sin?" sin":""}${d.hoy?" hoy":""}" data-a="odnDiaSala" data-s="${esc(s.id)}" data-f="${f}" title="${esc(tit)}" aria-label="${esc(tit)}">${d.pct===null?"·":sin?"–":d.pct}${d.nc?`<i>${d.nc}</i>`:""}</button></td>`}).join("");
     const prom=ps.length?Math.round(ps.reduce((a,b)=>a+b,0)/ps.length):null;
     return `<tr><th>${esc(s.nombre)}</th>${cel}<td class="odn-prom">${ordPct(prom)}</td></tr>`}).join("");
   const L=ordRango(ORD.rDesde,ORD.rHasta,ORD.rSala,ORD.rTurno);ORD._hist=L;
@@ -499,14 +501,15 @@ function ordHistHTML(){
       <div class="f"><label for="odnRDesde">Desde</label><input type="date" id="odnRDesde" value="${ORD.rDesde}" max="${hoy}"></div>
       <div class="f"><label for="odnRHasta">Hasta</label><input type="date" id="odnRHasta" value="${ORD.rHasta}" max="${hoy}"></div>
       <div class="f"><label for="odnRTurno">Turno</label><select id="odnRTurno"><option value="">AM y PM</option><option ${ORD.rTurno==="AM"?"selected":""}>AM</option><option ${ORD.rTurno==="PM"?"selected":""}>PM</option></select></div></div>
-    <section class="card odn-mapa"><h3>Cumplimiento por sala y día</h3><p class="note">Cada cuadro es un día de una sala: el % de ítems que quedaron bien en sus 4 controles (un control no hecho cuenta como no cumplido). El número rojo es la cantidad de hallazgos. Toca un cuadro para ver el detalle.${nota?" "+nota:""}</p>
+    <section class="card odn-mapa"><h3>Cumplimiento por sala y día</h3><p class="note">Cada cuadro es el % de ítems que quedaron bien en los 4 controles del día (un control que no se envió cuenta como no cumplido). El número rojo son los hallazgos. Toca un cuadro para ver el detalle.${nota?" "+nota:""}</p>
       <div class="odn-mw"><table class="odn-mt"><thead><tr><th>Sala</th>${dias.map(f=>`<th class="${f===hoy?"hoy":""}">${ORD_DS[ordPF(f).getDay()].slice(0,2)}<br>${ordCorta(f)}</th>`).join("")}<th>Prom.</th></tr></thead><tbody>${filas}</tbody></table></div>
-      <p class="odn-ley"><span class="odn-mp c4"></span>95–100 % <span class="odn-mp c3"></span>85–94 % <span class="odn-mp c2"></span>70–84 % <span class="odn-mp c1"></span>menos de 70 % <span class="odn-mp na"></span>sin datos</p></section>
+      <p class="odn-ley"><span><span class="odn-mp c4"></span>95–100 %</span><span><span class="odn-mp c3"></span>85–94 %</span><span><span class="odn-mp c2"></span>70–84 %</span><span><span class="odn-mp c1"></span>menos de 70 %</span><span><span class="odn-mp c1 sin">–</span>no se envió (0 %)</span><span><span class="odn-mp na hoy"></span>hoy</span></p></section>
     <div class="odn-hcab"><p><b>${L.length}</b> check list${L.length!==1?"s":""} · cumplimiento promedio <b>${ordPct(ordCumpl(all))}</b></p><button class="btn" data-a="odnXlsHist" ${L.length?"":"disabled"}>Excel</button></div>
-    <div class="list odn-hl">${L.length?L.map((r,i)=>{const a=ordSlot(r,"A",r.fecha),b=ordSlot(r,"B",r.fecha),nc=Object.values(r.items).filter(x=>x.estado==="NC").length;
+    ${L.length?`<div class="list odn-hl">${L.map((r,i)=>{const a=ordSlot(r,"A",r.fecha),b=ordSlot(r,"B",r.fecha),nc=Object.values(r.items).filter(x=>x.estado==="NC").length;
       const q=[...new Set([r.partes.A&&r.partes.A.completadoPor,r.partes.B&&r.partes.B.completadoPor].filter(Boolean))].join(" / ");
-      return `<button class="odn-hr" data-a="odnVerHist" data-i="${i}"><span class="w"><span><b>${esc(r.sala)}</b> · ${fmtD(r.fecha)} · ${r.turno}</span><small>${esc(q)}</small></span><span class="odn-chip ${a.cls}">Antes</span><span class="odn-chip ${b.cls}">Después</span><span class="p">${nc?`<span class="odn-chip bad">${nc} hallazgo${nc>1?"s":""}</span>`:ordPct(ordCumpl(r.items))}</span></button>`}).join("")
-      :`<div class="empty">No hay check list con estos filtros.</div>`}</div>`}
+      const cab=i===0||L[i-1].fecha!==r.fecha?`<div class="odn-hd">${esc(ordNomDia(r.fecha))}</div>`:""; /* v271: agrupado por día */
+      return `${cab}<button class="odn-hr" data-a="odnVerHist" data-i="${i}"><span class="w"><span><b>${esc(r.sala)}</b> · ${r.turno}</span><small>${esc(q||"–")}</small></span><span class="p">${nc?`<span class="odn-chip bad">${nc} hallazgo${nc>1?"s":""}</span>`:ordPct(ordCumpl(r.items))}</span><span class="c"><span class="odn-chip ${a.cls}">Antes</span><span class="odn-chip ${b.cls}">Después</span></span></button>`}).join("")}</div>`
+      :`<div class="empty">No hay check list con estos filtros.</div>`}`}
 function ordVerDia(sid,f){const s=ordSalaDe(sid),d=ordDiaSala(sid,f);
   const fila=t=>{const r=ordReg(sid,f,t);return `<div class="odn-dt"><div><b>Turno ${t}</b><div class="odn-chs">${["A","B"].map(S=>{const i=ordSlot(r,S,f);return `<span class="odn-chip ${i.cls}">${ORD_PC[S]}: ${esc(i.txt)}</span>`}).join("")}</div></div>${r?`<button class="btn" data-a="odnVerReg" data-id="${esc(r.id)}">Ver check list</button>`:""}</div>`};
   ordHoja(`Sala ${s?s.nombre:""} · ${ordNomDia(f)}`,`<div class="odn-kv"><div><span>Cumplimiento del día</span><b>${ordPct(d.pct)}</b></div><div><span>Controles enviados</span><b>${d.hechos} de ${d.hoy?d.partes+" (hasta ahora)":4}</b></div><div><span>Hallazgos</span><b>${d.nc}</b></div></div>${fila("AM")}${fila("PM")}`)}
@@ -522,9 +525,9 @@ function ordInfHTML(){
   const RR=D[0]?{items:Object.assign({},(D[0].regs.AM||{}).items,(D[0].regs.PM||{}).items)}:null;
   const det=uno&&D[0]?`<h3 class="odn-ih">Detalle del check list</h3>${ORD_SECC.map(g=>`<div class="odn-tw"><table class="odn-t odn-tdet"><thead><tr><th>N°</th><th class="l">${esc(g.t)}</th><th>AM</th><th>PM</th></tr></thead><tbody>${ordSecF(g.k,f,RR).map(k=>`<tr><td>${+k.slice(1)}</td><td class="l">${esc(ordTxt(k))}</td><td>${res(D[0].regs.AM&&D[0].regs.AM.items[k])}</td><td>${res(D[0].regs.PM&&D[0].regs.PM.items[k])}</td></tr>`).join("")}</tbody></table></div>`).join("")}${ordSecF("B",f,RR).includes(ORD_MEDIDA)?`<p class="note">En el punto ${+ORD_MEDIDA.slice(1)} de «${ORD_PARTE.B}», el número bajo el resultado es la diferencia de temperatura en el pre-enfriador.</p>`:""}`:"";
   return `<div class="odn-hf odn-if"><div class="f"><label for="odnIFecha">Fecha</label><input type="date" id="odnIFecha" value="${f}" max="${today()}"></div>
-      <div class="f"><label for="odnICampo">Campo</label><select id="odnICampo">${vs.length>1?`<option value="">${y.rol==="enc"?"Mis campos":"Todos los campos"} (consolidado)</option>`:""}${vs.map(s=>`<option value="${esc(s.id)}" ${ORD.iCampo===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div>
+      <div class="f"><label for="odnICampo">Sala</label><select id="odnICampo">${vs.length>1?`<option value="">${y.rol==="enc"?"Mis salas":"Todas"}</option>`:""}${vs.map(s=>`<option value="${esc(s.id)}" ${ORD.iCampo===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div>
       <div class="btns odn-ib"><button class="btn pri" data-a="odnPdf">Informe PDF</button><button class="btn" data-a="odnXlsDia">Excel</button></div></div>
-    <section class="card odn-inf"><h2>Informe diario · ${uno?esc(uno.nombre):"Consolidado"} · ${fmtD(f)}</h2><p class="note">${ok} de ${D.length*4} controles completos · ${hall.length} hallazgo${hall.length!==1?"s":""} en el día</p>
+    <section class="card odn-inf"><h2>Informe diario · ${uno?esc(uno.nombre):"Consolidado"} · <span class="odn-nw">${fmtD(f)}</span></h2><p class="note">${ok} de ${D.length*4} controles completos · ${hall.length} hallazgo${hall.length!==1?"s":""} en el día</p>
       <div class="odn-tw"><table class="odn-t"><thead><tr><th class="l">Sala</th><th>AM antes</th><th>AM después</th><th>PM antes</th><th>PM después</th><th>Cumpl.</th></tr></thead><tbody>${D.map(x=>`<tr><td class="l"><b>${esc(x.s.nombre)}</b></td>${x.slots.map(s=>`<td><span class="odn-chip ${s.cls}" title="${esc(s.txt)}">${ordSym(s.cls)}</span></td>`).join("")}<td><b>${ordPct(x.pct)}</b></td></tr>`).join("")}</tbody></table></div>
       ${det}<h3 class="odn-ih">Hallazgos del día</h3>${hall.length?hall.map(h=>`<article class="odn-hall">${ordImg(h.it.foto,"odn-hth",ordTxt(h.k))}<div class="b"><b class="w">${esc(ordTxt(h.k))}</b><span class="m">Sala ${esc(h.r.sala)} · ${h.r.turno} · ${ORD_PARTE[h.k[0]]}</span><blockquote>${esc(h.it.obs||"")}</blockquote></div></article>`).join(""):`<p class="note">Sin hallazgos en esta fecha.</p>`}</section>`}
 /* PDF sin plugins: tablas dibujadas con jsPDF */
@@ -574,11 +577,12 @@ function ordQrLib(){return ORD_QRP||(ORD_QRP=new Promise((res,rej)=>{if(window.q
 async function ordQrSvg(t){await ordQrLib();const q=qrcode(0,"M");q.addData(t);q.make();return q.createSvgTag({cellSize:8,margin:2,scalable:true})}
 const ordQrUrl=s=>ORD_APP+"?k="+encodeURIComponent(s.clave);
 function ordSalasHTML(){const act=ordSalas().filter(s=>s.activa!==false);
-  return `<div class="info odn-aperm">Quién ve Ordeña, y qué salas, se define en ${esAdmin()?`<button class="lnk" data-a="admPerm">Administración › Permisos</button>`:"Administración › Permisos"}.</div><p class="note">${act.length} salas activas. Cada QR abre el check list de su sala en Puduhue Terreno, sin cuenta. Si un QR se pierde o lo tiene alguien que no debería, reemplázalo: el anterior deja de funcionar.</p>
+  return `<div class="info odn-aperm">Quién ve Ordeña, y qué salas, se define en ${esAdmin()?`<button class="lnk" data-a="admPerm">Administración › Permisos</button>`:"Administración › Permisos"}.</div><p class="note">${act.length} salas activas. Cada QR abre el check list de su sala en Puduhue Terreno, sin cuenta. Para reemplazar un QR perdido, ábrelo con «Ver QR».</p>
     <div class="btns"><button class="btn" data-a="odnQrTodos">PDF con todos los QR</button></div>
-    <div class="list odn-sl">${act.map(s=>`<div class="odn-sr"><span class="w"><b>${esc(s.nombre)}</b><small>${s.desde?"QR vigente desde el "+fmtD(s.desde):"QR vigente"}</small></span><span class="odn-srb"><button class="btn" data-a="odnQr" data-s="${esc(s.id)}">Ver QR</button><button class="btn odn-dang" data-a="odnQrRep" data-s="${esc(s.id)}">Reemplazar QR</button></span></div>`).join("")}</div>
+    <div class="list odn-sl">${act.map(s=>`<div class="odn-sr"><span class="w"><b>${esc(s.nombre)}</b><small>${s.desde?"QR vigente desde el "+fmtD(s.desde):"QR vigente"}</small></span><span class="odn-srb"><button class="btn" data-a="odnQr" data-s="${esc(s.id)}">Ver QR</button></span></div>`).join("")}</div>
     <section class="card odn-add"><div class="f"><label for="odnSNombre">Agregar sala de ordeña</label><input id="odnSNombre" placeholder="Nombre de la sala" maxlength="40"></div><button class="btn pri" data-a="odnSalaAdd">Agregar</button></section>`}
-async function ordVerQR(s){if(!s)return;const m=ordHoja(`QR · Sala ${s.nombre}`,`<div class="odn-qr"><div class="odn-qri" id="odnQrImg"><span class="note">Generando…</span></div><b>Sala ${esc(s.nombre)}</b><span class="note">${s.desde?"Vigente desde el "+fmtD(s.desde)+". ":""}Al escanearlo se abre el check list de esta sala.</span><div class="btns"><button class="btn pri" data-a="odnQrImp" data-s="${esc(s.id)}">PDF para imprimir</button></div></div>`);
+async function ordVerQR(s){if(!s)return;const m=ordHoja(`QR · Sala ${s.nombre}`,`<div class="odn-qr"><div class="odn-qri" id="odnQrImg"><span class="note">Generando…</span></div><b>Sala ${esc(s.nombre)}</b><span class="note">${s.desde?"Vigente desde el "+fmtD(s.desde)+". ":""}Al escanearlo se abre el check list de esta sala.</span><div class="btns"><button class="btn pri" data-a="odnQrImp" data-s="${esc(s.id)}">PDF para imprimir</button></div>
+    ${ordAdmin()?`<div class="odn-qrrep"><span class="note">¿Se perdió el QR o lo tiene alguien que no debería? Al reemplazarlo, el anterior deja de funcionar.</span><button class="btn odn-dang" data-a="odnQrRep" data-s="${esc(s.id)}">Reemplazar QR</button></div>`:""}</div>`);
   try{m.querySelector("#odnQrImg").innerHTML=await ordQrSvg(ordQrUrl(s))}catch(e){m.querySelector("#odnQrImg").innerHTML=`<p class="note">No se pudo generar el QR.</p>`}}
 /* v270: los QR en PDF (una hoja por sala), igual en cualquier teléfono o computador; antes se imprimía la página (en el iPhone, la app
    instalada en la pantalla de inicio no imprime, y en el computador salía con fondo gris y el QR chico) */
@@ -693,5 +697,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="270";
+window.MODV=window.MODV||{};window.MODV["ordena"]="271";
 window.MOD_ORDENA=true;
