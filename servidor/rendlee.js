@@ -83,21 +83,26 @@ export const PAGINA = 300;
    N° distinto. Solo se marca el documento más nuevo (si el otro se subió después, no). Nota de crédito solo con nota de crédito. */
 const dRut = s => String(s || "").replace(/[^0-9kK]/g, "").toUpperCase().replace(/^0+/, "");
 const dFol = s => String(s || "").replace(/\D/g, "").replace(/^0+/, "");
+/* v243.3: la hora impresa (horaDoc, «HH:MM»): dos documentos del mismo día y total con distinta hora no son un posible duplicado
+   (dos pasadas por el mismo peaje, también de dos personas). Si la app no la manda, se toma la de la copia de la rendición. */
+const dHora = h => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || "")); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 export function buscarDups(docs, rid, L, correo) {
   const out = {}, yo = String(correo || "").toLowerCase();
+  const propia = (L || []).find(r => r.id === rid), horaPropia = k => { const x = propia && propia.d.find(t => t[0] === k); return x ? x[7] : ""; };
   for (const q of docs || []) {
     if (!q || !q.k) continue;
-    const ru = dRut(q.rut), fo = dFol(q.folio), tot = Math.round(Number(q.total) || 0), fe = String(q.fecha || ""), nc = q.tipo === "nota_credito", cr = String(q.creado || "");
+    const ru = dRut(q.rut), fo = dFol(q.folio), tot = Math.round(Number(q.total) || 0), fe = String(q.fecha || ""), nc = q.tipo === "nota_credito", cr = String(q.creado || ""), ho = dHora(q.horaDoc || horaPropia(q.k));
     if (!(tot > 0)) continue;
     let best = null;
     for (const r of L || []) {
       if (r.id === rid) continue;
-      for (const [k2, tipo, rut, folio, fecha, total, creado] of r.d) {
+      for (const [k2, tipo, rut, folio, fecha, total, creado, hora] of r.d) {
         if ((tipo === "nota_credito") !== nc) continue;
         if (cr && creado && creado > cr) continue; /* el otro es más nuevo: se marca allá, no aquí */
         const ru2 = dRut(rut), fo2 = dFol(folio);
         const seguro = !!(ru && ru2 && ru === ru2 && fo && fo2 && fo === fo2 && fo.length >= 3);
-        const posible = !seguro && total === tot && !!fe && fe === fecha && !(ru && ru2 && ru !== ru2) && !(fo && fo2 && fo !== fo2);
+        const ho2 = dHora(hora);
+        const posible = !seguro && total === tot && !!fe && fe === fecha && !(ru && ru2 && ru !== ru2) && !(fo && fo2 && fo !== fo2) && !(ho !== null && ho2 !== null && ho !== ho2);
         if (!seguro && !posible) continue;
         if (!best || (seguro && !best.seguro)) best = { seguro, rid: r.id, k: k2, persona: r.n, periodo: r.per, estado: r.est, mia: !!(yo && r.pc === yo), cuando: String(r.env || creado || "").slice(0, 10) };
         if (best.seguro) break;
@@ -155,7 +160,7 @@ export async function devolverDuplicadas(env, avisos, io, ahora = Date.now()) {
   const L = await avisos.rlDocs(), out = [];
   for (const r of L) {
     if (r.est !== "enviada") continue;
-    const docs = r.d.map(([k, tipo, rut, folio, fecha, total, creado]) => ({ k, tipo, rut, folio, fecha, total, creado }));
+    const docs = r.d.map(([k, tipo, rut, folio, fecha, total, creado, horaDoc]) => ({ k, tipo, rut, folio, fecha, total, creado, horaDoc }));
     const dups = buscarDups(docs, r.id, L, r.pc);
     if (!Object.values(dups).some(x => x.seguro)) continue;
     const cur = await io.leer(r.id);
