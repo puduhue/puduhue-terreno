@@ -333,7 +333,7 @@ function ordGuardarCache(){if(!ME)return;ordLs.set(ORD_YO_K,JSON.stringify({corr
 /* al abrir la app con cuenta: ¿está en la lista de acceso de Ordeña? (una vez por sesión) */
 async function ordRevisarAcceso(){
   if(ORD.revisado||!CUENTA||!ME||navigator.onLine===false)return;ORD.revisado=true;
-  try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ordGuardarCache();if(loaded&&view==="launch")render();else if(loaded)latSync()}
+  try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ordGuardarCache();if(loaded&&(view==="launch"||view==="perm"))render();else if(loaded)latSync()}
   catch(e){if(e&&e.code==="sin_acceso"){const habia=!!ordCache();ORD.yo=null;ordLs.del(ORD_YO_K);if(habia&&loaded)render()}}
 }
 const ordMeses=(desde,hasta)=>{const out=[];let [y,m]=desde.split("-").map(Number);const [yh,mh]=hasta.split("-").map(Number);
@@ -398,7 +398,7 @@ async function ordPedir(tit,msg,ok,html,ini,danger){const V=Object.assign({},ini
   try{const r=await ask(tit,msg,ok,danger,html);return r?V:null}finally{document.removeEventListener("input",h,true);document.removeEventListener("change",h,true)}}
 
 /* ---------- pantalla ---------- */
-const ORD_TABS=[["hoy","Hoy"],["hall","Hallazgos"],["hist","Historial"],["inf","Informes"],["salas","Salas y QR",1],["pers","Personas",1]];
+const ORD_TABS=[["hoy","Hoy"],["hall","Hallazgos"],["hist","Historial"],["inf","Informes"],["salas","Salas y QR",1]]; /* v270: «Personas» pasó a Administración › Permisos */
 function renderORD(){
   if(!ORD.cargado&&!ORD.cargando&&!ORD.err)setTimeout(ordCargarInicio,0);
   const y=ordYo(),adm=ordAdmin();if(!ORD_TABS.some(t=>t[0]===ORD.tab&&(!t[2]||adm)))ORD.tab="hoy";
@@ -406,7 +406,7 @@ function renderORD(){
   const tabs=ORD_TABS.filter(t=>!t[2]||adm).map(([k,t])=>`<button class="tab" data-a="odnTab" data-t="${k}" aria-selected="${ORD.tab===k}">${t}${k==="hall"&&nAb?`<span class="odn-tn">${nAb}</span>`:""}</button>`).join("");
   let body="";
   if(!ORD.cargado)body=ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div><div class="btns"><button class="btn" data-a="odnRecargar">Reintentar</button></div>`:`<div class="info">Trayendo los check list de ordeña…</div>`;
-  else body=(ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div>`:"")+({hoy:ordHoyHTML,hall:ordHallHTML,hist:ordHistHTML,inf:ordInfHTML,salas:ordSalasHTML,pers:ordPersHTML}[ORD.tab])();
+  else body=(ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div>`:"")+({hoy:ordHoyHTML,hall:ordHallHTML,hist:ordHistHTML,inf:ordInfHTML,salas:ordSalasHTML}[ORD.tab])();
   setTimeout(ordTras,0);
   return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Ordeña</div>${estadoChip()}</div>
     <nav class="tabs odn-tabs">${tabs}</nav></div></div>
@@ -574,16 +574,32 @@ function ordQrLib(){return ORD_QRP||(ORD_QRP=new Promise((res,rej)=>{if(window.q
 async function ordQrSvg(t){await ordQrLib();const q=qrcode(0,"M");q.addData(t);q.make();return q.createSvgTag({cellSize:8,margin:2,scalable:true})}
 const ordQrUrl=s=>ORD_APP+"?k="+encodeURIComponent(s.clave);
 function ordSalasHTML(){const act=ordSalas().filter(s=>s.activa!==false);
-  return `<p class="note">${act.length} salas activas. Cada QR abre el check list de su sala en Puduhue Terreno, sin cuenta. Si un QR se pierde o lo tiene alguien que no debería, reemplázalo: el anterior deja de funcionar.</p>
-    <div class="btns"><button class="btn" data-a="odnQrTodos">Imprimir todos los QR</button></div>
+  return `<div class="info odn-aperm">Quién ve Ordeña, y qué salas, se define en ${esAdmin()?`<button class="lnk" data-a="admPerm">Administración › Permisos</button>`:"Administración › Permisos"}.</div><p class="note">${act.length} salas activas. Cada QR abre el check list de su sala en Puduhue Terreno, sin cuenta. Si un QR se pierde o lo tiene alguien que no debería, reemplázalo: el anterior deja de funcionar.</p>
+    <div class="btns"><button class="btn" data-a="odnQrTodos">PDF con todos los QR</button></div>
     <div class="list odn-sl">${act.map(s=>`<div class="odn-sr"><span class="w"><b>${esc(s.nombre)}</b><small>${s.desde?"QR vigente desde el "+fmtD(s.desde):"QR vigente"}</small></span><span class="odn-srb"><button class="btn" data-a="odnQr" data-s="${esc(s.id)}">Ver QR</button><button class="btn odn-dang" data-a="odnQrRep" data-s="${esc(s.id)}">Reemplazar QR</button></span></div>`).join("")}</div>
     <section class="card odn-add"><div class="f"><label for="odnSNombre">Agregar sala de ordeña</label><input id="odnSNombre" placeholder="Nombre de la sala" maxlength="40"></div><button class="btn pri" data-a="odnSalaAdd">Agregar</button></section>`}
-async function ordVerQR(s){if(!s)return;const m=ordHoja(`QR · Sala ${s.nombre}`,`<div class="odn-qr"><div class="odn-qri" id="odnQrImg"><span class="note">Generando…</span></div><b>Sala ${esc(s.nombre)}</b><span class="note">${s.desde?"Vigente desde el "+fmtD(s.desde)+". ":""}Al escanearlo se abre el check list de esta sala.</span><div class="btns"><button class="btn pri" data-a="odnQrImp" data-s="${esc(s.id)}">Imprimir</button></div></div>`);
+async function ordVerQR(s){if(!s)return;const m=ordHoja(`QR · Sala ${s.nombre}`,`<div class="odn-qr"><div class="odn-qri" id="odnQrImg"><span class="note">Generando…</span></div><b>Sala ${esc(s.nombre)}</b><span class="note">${s.desde?"Vigente desde el "+fmtD(s.desde)+". ":""}Al escanearlo se abre el check list de esta sala.</span><div class="btns"><button class="btn pri" data-a="odnQrImp" data-s="${esc(s.id)}">PDF para imprimir</button></div></div>`);
   try{m.querySelector("#odnQrImg").innerHTML=await ordQrSvg(ordQrUrl(s))}catch(e){m.querySelector("#odnQrImg").innerHTML=`<p class="note">No se pudo generar el QR.</p>`}}
-async function ordImprimirQR(L){let pa=document.getElementById("odn-print");if(!pa){pa=document.createElement("div");pa.id="odn-print";document.body.appendChild(pa)}pa.innerHTML="";
-  try{for(const s of L){const svg=await ordQrSvg(ordQrUrl(s));pa.insertAdjacentHTML("beforeend",`<div class="odn-qrp"><div class="odn-qrm">PUDUHUE</div><div class="odn-qrt">Check list de ordeña</div><h1>Sala ${esc(s.nombre)}</h1><div class="odn-qrs">${svg}</div><p><b>Escanea este código con la cámara del teléfono</b></p><p>Completa el check list en cada turno: AM y PM, antes y después de ordeñar.</p></div>`)}}
-  catch(e){toast("No se pudo preparar la impresión.");return}
-  document.body.classList.add("odn-imp");setTimeout(()=>{window.print();setTimeout(()=>{document.body.classList.remove("odn-imp");pa.innerHTML=""},600)},50)}
+/* v270: los QR en PDF (una hoja por sala), igual en cualquier teléfono o computador; antes se imprimía la página (en el iPhone, la app
+   instalada en la pantalla de inicio no imprime, y en el computador salía con fondo gris y el QR chico) */
+async function ordQrPdf(L){if(!L.length)return;
+  try{await ordQrLib()}catch(e){toast("No se pudo preparar el QR. Revisa la conexión e intenta de nuevo.");return}
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  L.forEach((s,i)=>{if(i)doc.addPage();
+    try{if(typeof LOGO!=="undefined"){const ip=doc.getImageProperties(LOGO),lh=15,lw=lh*ip.width/ip.height;doc.addImage(LOGO,"JPEG",105-lw/2,16,lw,lh,"logo")}}catch(e){}
+    doc.setTextColor(23,55,94);doc.setFont("helvetica","bold");doc.setFontSize(17);doc.text("Check list de ordeña",105,44,{align:"center"});
+    let fs=34;doc.setFontSize(fs);const nom="Sala "+s.nombre;while(doc.getTextWidth(nom)>176&&fs>20){fs-=2;doc.setFontSize(fs)}
+    doc.setTextColor(17,17,17);doc.text(nom,105,60,{align:"center"});
+    const q=qrcode(0,"M");q.addData(ordQrUrl(s));q.make();const n=q.getModuleCount(),tam=130,mm=tam/(n+8),x0=105-tam/2,y0=70;
+    doc.setDrawColor(200,205,212);doc.setLineWidth(.4);doc.roundedRect(x0-3,y0-3,tam+6,tam+6,4,4,"S");doc.setFillColor(0,0,0);
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x0+(c+4)*mm,y0+(r+4)*mm,mm+.03,mm+.03,"F");
+    doc.setFont("helvetica","bold");doc.setFontSize(16);doc.setTextColor(17,17,17);doc.text("Escanea este código con la cámara del teléfono",105,y0+tam+16,{align:"center"});
+    doc.setFont("helvetica","normal");doc.setFontSize(12.5);doc.setTextColor(60,66,74);
+    doc.text("Completa el check list en cada turno: AM y PM, antes y después de ordeñar.",105,y0+tam+25,{align:"center"});
+    doc.text("No necesitas cuenta de Puduhue.",105,y0+tam+32,{align:"center"});
+    doc.setFontSize(9);doc.setTextColor(120,126,134);
+    doc.text(`Puduhue Terreno · QR vigente desde el ${fmtD(s.desde||today())}. Si se pierde o se daña, pide uno nuevo a la administración.`,105,284,{align:"center"})});
+  await compartirBlob(doc.output("blob"),L.length===1?`QR_Ordena_${ordNomArch(L[0].nombre)}.pdf`:"QR_Ordena_todas_las_salas.pdf",L.length===1?"PDF del QR listo para imprimir.":`PDF con los ${L.length} QR listo para imprimir.`)}
 async function ordQrReemplazar(s){if(!s)return;
   if(!(await ask(`¿Reemplazar el QR de la sala ${s.nombre}?`,"El QR actual deja de funcionar de inmediato. Los teléfonos que lo usaban tendrán que escanear el nuevo. Después imprime el nuevo y retira el anterior de la sala.","Sí, reemplazar",true)))return;
   try{ORD.salas=(await ordApi("/api/admin/salas",{method:"POST",body:JSON.stringify({accion:"reemplazar",salaId:s.id})})).salas;ordGuardarCache();toast("QR reemplazado. Imprime el nuevo.");render();ordVerQR(ordSalaDe(s.id))}
@@ -591,32 +607,42 @@ async function ordQrReemplazar(s){if(!s)return;
 async function ordSalaAgregar(){const i=document.getElementById("odnSNombre"),n=String(i&&i.value||"").trim();if(!n){toast("Escribe el nombre de la sala.");if(i)i.focus();return}
   try{ORD.salas=(await ordApi("/api/admin/salas",{method:"POST",body:JSON.stringify({accion:"agregar",nombre:n})})).salas;ordGuardarCache();toast(`Sala ${n} agregada.`);render();ordVerQR(ordSalas().find(s=>s.nombre===n)||ordSalas()[ordSalas().length-1])}
   catch(e){toast((e&&e.message)||"No se pudo agregar.",5000)}}
-/* Personas */
-function ordPersHTML(){
-  if(!ORD.personas){if(!ORD._pc){ORD._pc=1;ordApi("/api/admin/personas").then(j=>{ORD.personas=j.personas||[]}).catch(e=>{ORD.err=(e&&e.message)||"No se pudo traer la lista."}).finally(()=>{ORD._pc=0;if(view==="ord")render()})}return `<div class="info">Trayendo la lista…</div>`}
-  const ini=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join("");
-  return `<p class="note">Quiénes ven Ordeña en Puduhue Terreno y qué pueden hacer. <b>Administrador</b>: todo, además salas, QR y personas. <b>Supervisor</b>: todas las salas y cierra hallazgos. <b>Encargado de campo</b>: solo sus salas.</p>
-    <div class="btns"><button class="btn pri" data-a="odnPerEd" data-i="-1">Agregar persona</button></div>
-    <div class="list odn-pl">${ORD.personas.map((p,i)=>`<div class="odn-pr"><span class="odn-av">${esc(ini(p.nombre))}</span><span class="w"><b>${esc(p.nombre)}${p.correo===meCorreo()?" <small>(tú)</small>":""}</b><small>${esc(p.correo)}</small>${p.rol==="enc"?`<small>Salas: ${esc((p.salas||[]).map(id=>(ordSalaDe(id)||{}).nombre||id).join(", ")||"ninguna")}</small>`:""}<span class="odn-chip ${p.rol==="admin"?"ok":p.rol==="sup"?"warn":"na"}">${ORD_ROL[p.rol]||p.rol}</span></span>
-      <span class="odn-pb"><button class="btn" data-a="odnPerEd" data-i="${i}">Editar</button>${p.correo!==meCorreo()?`<button class="btn odn-dang" data-a="odnPerDel" data-i="${i}">Quitar</button>`:""}</span></div>`).join("")}</div>`}
-async function ordPersEditar(i){const L=ORD.personas||[],p=i>=0?L[i]:{nombre:"",correo:"",rol:"sup",salas:[]};
-  const html=`<div class="f"><label for="odnfN">Nombre</label><input id="odnfN" value="${esc(p.nombre)}" placeholder="Nombre y apellido"></div>
-    <div class="f"><label for="odnfC">Correo de Puduhue</label><input id="odnfC" type="email" value="${esc(p.correo)}" placeholder="nombre@puduhue.cl" autocapitalize="off"></div>
-    <div class="f"><label for="odnfR">Nivel de acceso</label><select id="odnfR">${Object.entries(ORD_ROL).map(([k,v])=>`<option value="${k}" ${p.rol===k?"selected":""}>${v}</option>`).join("")}</select></div>
-    <div class="f"><label>Salas que puede ver (solo encargado de campo)</label><div class="odn-chk">${ordSalas().filter(s=>s.activa!==false).map(s=>`<label><input type="checkbox" name="odnfsala" id="odnfs-${esc(s.id)}" value="${esc(s.id)}" ${(p.salas||[]).includes(s.id)?"checked":""}> ${esc(s.nombre)}</label>`).join("")}</div></div>`;
-  const V=await ordPedir(i>=0?"Editar persona":"Agregar persona","",i>=0?"Guardar":"Agregar",html,{odnfN:p.nombre,odnfC:p.correo,odnfR:p.rol,salas:p.salas||[]});if(!V)return;
-  const n=String(V.odnfN||"").trim(),c=String(V.odnfC||"").trim().toLowerCase(),rol=V.odnfR,ss=V.salas||[];
-  if(!n){toast("Escribe el nombre.");return}if(!/^[^@\s]+@puduhue\.cl$/.test(c)){toast("El correo debe terminar en @puduhue.cl.");return}
-  if(L.some((x,j)=>x.correo===c&&j!==i)){toast("Esa persona ya está en la lista.");return}
-  if(p.correo===meCorreo()&&rol!=="admin"){toast("No puedes quitarte a ti mismo el nivel de administrador.");return}
-  if(rol==="enc"&&!ss.length){toast("Marca al menos una sala para el encargado de campo.");return}
-  const np=Object.assign({nombre:n,correo:c,rol},rol==="enc"?{salas:ss}:{}),nueva=L.slice();if(i>=0)nueva[i]=np;else nueva.push(np);
-  try{ORD.personas=(await ordApi("/api/admin/personas",{method:"PUT",body:JSON.stringify({personas:nueva})})).personas;toast(i>=0?"Cambios guardados.":`${n} ya puede entrar a Ordeña.`);render()}
-  catch(e){toast((e&&e.message)||"No se pudo guardar.",5000)}}
-async function ordPersQuitar(i){const p=(ORD.personas||[])[i];if(!p)return;
-  if(!(await ask("¿Quitar el acceso?",`${p.nombre} (${p.correo}) dejará de ver Ordeña de inmediato.`,"Quitar acceso",true)))return;
-  try{ORD.personas=(await ordApi("/api/admin/personas",{method:"PUT",body:JSON.stringify({personas:ORD.personas.filter(x=>x!==p)})})).personas;toast("Acceso quitado.");render()}
-  catch(e){toast((e&&e.message)||"No se pudo guardar.",5000)}}
+/* v270: quién ve Ordeña se define en Administración › Permisos (la misma lista del servidor de Lechería, /api/admin/personas) */
+const ORD_ROL_C={admin:"Admin.",sup:"Superv.",enc:"Encarg."};
+function ordPersCargar(){if(ORD.personas||ORD._pc||!ordAdmin()||navigator.onLine===false)return;ORD._pc=1;ORD.persErr="";
+  ordApi("/api/admin/personas").then(j=>{ORD.personas=j.personas||[]}).catch(e=>{ORD.persErr=(e&&e.message)||"No se pudo traer la lista de Ordeña."})
+    .finally(()=>{ORD._pc=0;if(view==="perm"){render();const h=document.querySelector(".permsheet [data-c]");if(h)permHoja(h.dataset.c)}})}
+const ordCorreosDe=c=>{try{const col=colabs().find(x=>correosDe(x).includes(c));if(col)return correosDe(col)}catch(e){}return [c]};
+function ordPersDe(c){const cs=ordCorreosDe(permNorm(c));return (ORD.personas||[]).find(p=>cs.includes(permNorm(p.correo)))||null}
+/* celda de la tabla de Permisos */
+function ordPermCelda(c){if(!ordAdmin())return "";
+  if(!ORD.personas)return `<span class="permc pnone" role="cell" aria-label="Ordeña: cargando">…</span>`;
+  const p=ordPersDe(c),r=p&&p.rol;if(!r)return `<span class="permc pnone" role="cell" aria-label="Ordeña: no la ve">–</span>`;
+  return `<span class="permc ${r==="enc"?"pver":"pagregar"}" role="cell" aria-label="Ordeña: ${esc(ORD_ROL[r].toLowerCase())}${r==="enc"?`, ${(p.salas||[]).length} ${(p.salas||[]).length===1?"sala":"salas"}`:""}"><span class="pcl">${esc(ORD_ROL[r])}</span><span class="pcc" aria-hidden="true">${esc(ORD_ROL_C[r])}</span></span>`}
+/* bloque «Ordeña» en la hoja de la persona */
+function ordPermHojaHTML(c){if(!ordAdmin())return "";
+  if(!ORD.personas){ordPersCargar();return `<div class="f permmod permord"><label>Ordeña</label><p class="note">${ORD.persErr?esc(ORD.persErr):"Trayendo la lista de Ordeña…"}</p></div>`}
+  const p=ordPersDe(c),r=p?p.rol:"no",cs=ordCorreosDe(permNorm(c)),okC=cs.some(x=>/@puduhue\.cl$/i.test(x)),yo=cs.includes(meCorreo())&&r==="admin";
+  if(!okC)return `<div class="f permmod permord"><label>Ordeña</label><p class="note">Para ver Ordeña necesita un correo @puduhue.cl.</p></div>`;
+  const op=[["no","No ve","NA"],["enc","Encargado de campo","P"],["sup","Supervisor","C"],["admin","Administrador","C"]]; /* «No ve» en gris: es lo de casi todos */
+  const desc={no:"No le aparece Ordeña.",enc:"Ve solo las salas que marques y cierra sus hallazgos.",sup:"Ve todas las salas y cierra hallazgos.",admin:"Todo, además las salas y sus QR."}[r];
+  const salas=r==="enc"?`<div class="odn-chk permsalas" role="group" aria-label="Salas que ve">${ordSalas().filter(s=>s.activa!==false).map(s=>`<label><input type="checkbox" data-a="permOrdSala" data-c="${esc(c)}" data-s="${esc(s.id)}" ${(p.salas||[]).includes(s.id)?"checked":""} ${ORD._guardando?"disabled":""}> ${esc(s.nombre)}</label>`).join("")}</div>${(p.salas||[]).length?"":`<p class="note permord-falta">Marca al menos una sala: sin salas no ve ningún check list.</p>`}`:"";
+  return `<div class="f permmod permord"><label>Ordeña</label><div class="seg permord2" role="group" aria-label="Ordeña">${op.map(([k,t,e])=>`<button data-a="permOrd" data-c="${esc(c)}" data-v="${k}" data-e="${e}" aria-pressed="${r===k}" ${(yo&&k!=="admin")||ORD._guardando?"disabled":""}>${t}</button>`).join("")}</div>
+    <p class="note">${desc}${yo?" No puedes quitarte a ti mismo el nivel de administrador.":""}${r!=="no"&&!yo?" Le aparece la próxima vez que abra la app.":""}</p>${salas}</div>`}
+async function ordPermGuardar(c,rol,salas){
+  const L=(ORD.personas||[]).slice(),p=ordPersDe(c),i=p?L.indexOf(p):-1,cs=ordCorreosDe(permNorm(c));
+  const correo=(p&&p.correo)||cs.find(x=>/@puduhue\.cl$/i.test(x));if(!correo){toast("Para ver Ordeña necesita un correo @puduhue.cl.");return}
+  const per=permPersonas().find(x=>x.c===c),nombre=(p&&p.nombre)||(per&&per.n!==per.c&&per.n)||correo;
+  if(rol==="no"){if(i<0)return;L.splice(i,1)}
+  else{const np=Object.assign({nombre,correo,rol},rol==="enc"?{salas:salas||[]}:{});if(i>=0)L[i]=np;else L.push(np)}
+  ORD._guardando=1;const h=document.querySelector(".permsheet [data-c]");if(h)permHoja(c);
+  try{ORD.personas=(await ordApi("/api/admin/personas",{method:"PUT",body:JSON.stringify({personas:L})})).personas;
+    toast(rol==="no"?`${nombre} ya no ve Ordeña.`:i<0?`${nombre} ve Ordeña desde la próxima vez que abra la app.`:"Ordeña: cambio guardado.")}
+  catch(e){toast("No se pudo guardar en Ordeña: "+((e&&e.message)||"error"),5000)}
+  finally{ORD._guardando=0;if(view==="perm")render();if(document.querySelector(".permsheet"))permHoja(c)}}
+/* ficha de «Datos de una persona» */
+function ordFichaFilas(correos){try{if(!ORD.personas)return [];const p=(correos||[]).map(ordPersDe).find(Boolean);
+  return [["Ordeña",p?ORD_ROL[p.rol]+(p.rol==="enc"?` (salas: ${(p.salas||[]).map(id=>(ordSalaDe(id)||{}).nombre||id).join(", ")||"ninguna"})`:""):"No ve"]]}catch(e){return []}}
 async function ordDesbloquear(r,S){
   const V=await ordPedir("Habilitar corrección",`La parte «${ORD_PARTE[S]}» de la sala ${r.sala} (${fmtD(r.fecha)} ${r.turno}) queda abierta 24 horas para corregirla desde cualquier teléfono con el QR de la sala. La versión actual se guarda en el historial.`,"Habilitar",
     `<div class="f"><label for="odnfMot">Motivo de la corrección</label><textarea id="odnfMot" rows="2" data-obl="3" data-oblmsg="Escribe el motivo de la corrección." placeholder="Ej.: El ordeñador marcó por error «No cumple» en el ítem 3."></textarea></div>`);
@@ -662,12 +688,10 @@ async function ordClick(A,b){const d=b.dataset||{};
     await ordXlsx(`Informe_Ordena_${uno?ordNomArch(uno.nombre):"Consolidado"}_${f}.xlsx`,["AM","PM"].flatMap(t=>ordInfSalas().map(s=>ordReg(s.id,f,t)).filter(Boolean)),ordDatosDia(f));return true}
   if(A==="odnXlsHist"){await ordXlsx(`Checklist_Ordena_${ORD.rDesde}_a_${ORD.rHasta}.xlsx`,ordRango(ORD.rDesde,ORD.rHasta,ORD.rSala,ORD.rTurno));return true}
   if(A==="odnQr"){ordVerQR(ordSalaDe(d.s));return true}
-  if(A==="odnQrImp"){ordImprimirQR([ordSalaDe(d.s)].filter(Boolean));return true}
-  if(A==="odnQrTodos"){ordImprimirQR(ordSalas().filter(s=>s.activa!==false));return true}
+  if(A==="odnQrImp"){await ordQrPdf([ordSalaDe(d.s)].filter(Boolean));return true}
+  if(A==="odnQrTodos"){await ordQrPdf(ordSalas().filter(s=>s.activa!==false));return true}
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
-  if(A==="odnPerEd"){await ordPersEditar(+d.i);return true}
-  if(A==="odnPerDel"){await ordPersQuitar(+d.i);return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="269";
+window.MODV=window.MODV||{};window.MODV["ordena"]="270";
 window.MOD_ORDENA=true;

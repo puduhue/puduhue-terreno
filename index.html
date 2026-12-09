@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SpcJKvqCLC+yXYTxckiCcsJxmk3PxVR4+kL7gRjn7qs=' 'sha256-2WFU4SJgP4/AcLilZkfGId14UBo3h5sIYMv5CPGZ2YI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CqnmvzA1mVSaHgShSpGwBQGQdnajF3zBaYNhJ/I+0bg=' 'sha256-2WFU4SJgP4/AcLilZkfGId14UBo3h5sIYMv5CPGZ2YI=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=269">
+<link rel="stylesheet" href="estilos.css?v=270">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="269";
+const APP_VER="270";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -1226,7 +1226,7 @@ function dpLibro(P){
     cuenta[mod]=rows.length-1;const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:40},{wch:12},{wch:14},{wch:40},{wch:90},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,mod)});
   const c=P.col||{},pm=P.correos.map(x=>[x,PERM.personas[x]]).filter(x=>x[1]);
   const fic=[["Lista de colaboradores (Rendiciones)",""]].concat(Object.entries(RDCOL_ETQ).map(([k,t])=>[t,k==="activo"?(c.activo===false?"Inactivo":c.nombre?"Activo":""):String(c[k]||"")]),[[""],["Permisos en la app",""]],
-    pm.length?pm.flatMap(([cr,p])=>PERM_MODS.filter(x=>x.k!=="cl").concat(CL_SUBS).map(x=>[`${x.t||x.k} (${cr})`,({agregar:"Ve y agrega",ver:"Solo ve",no:"No ve"})[permDe(x.k,cr)]||permDe(x.k,cr)])):[["Sin permisos especiales","Ve y agrega en todo (valor por defecto)"]]);
+    pm.length?pm.flatMap(([cr,p])=>PERM_MODS.filter(x=>x.k!=="cl").concat(CL_SUBS).map(x=>[`${x.t||x.k} (${cr})`,({agregar:"Ve y agrega",ver:"Solo ve",no:"No ve"})[permDe(x.k,cr)]||permDe(x.k,cr)])):[["Sin permisos especiales","Ve y agrega en todo (valor por defecto)"]],typeof ordFichaFilas==="function"?ordFichaFilas(P.correos):[]); /* v270: Ordeña */
   const wf=XLSX.utils.aoa_to_sheet(fic);wf["!cols"]=[{wch:36},{wch:50}];XLSX.utils.book_append_sheet(wb,wf,"Ficha");
   const ahora=new Date(),res=[["Datos personales en Puduhue Terreno"],[""],["Persona",P.nombre],["RUT",P.rut||"(sin RUT en la lista de colaboradores)"],["Correo",P.correos.join(", ")],[""],
     ["Generado por",ME?ME.nombre||ME.correo:""],["Fecha",ahora.toLocaleString("es-CL")],["Datos del equipo sincronizados",SYNC_INFO.ultima?new Date(SYNC_INFO.ultima).toLocaleString("es-CL"):"sin dato"],[""],
@@ -1348,6 +1348,7 @@ function permPersonas(){
   const M=new Map(),todos=new Set();
   try{colabs().filter(c=>c.activo!==false).forEach(c=>{const L=correosDe(c);L.forEach(x=>todos.add(x));if(L.length&&!M.has(L[0]))M.set(L[0],{c:L[0],n:String(c.nombre||L[0]),col:true})})}catch(e){}
   Object.keys(PERM.personas).concat(Object.keys(PERM.nombres||{})).forEach(c=>{if(!M.has(c)&&!todos.has(c))M.set(c,{c,n:String((PERM.nombres||{})[c]||c),col:false})});
+  try{if(typeof ORD!=="undefined"&&ORD.personas)ORD.personas.forEach(p=>{const c=permNorm(p.correo);if(c&&!M.has(c)&&!todos.has(c))M.set(c,{c,n:String(p.nombre||c),col:false,ord:true})})}catch(e){} /* v270: los que solo están en Ordeña */
   return [...M.values()]}
 const permCon=c=>PERM_MODS.concat(CL_SUBS).some(m=>permDe(m.k,c)!=="agregar");
 function permLista(){const t=normTxt(permQ.trim());
@@ -1357,9 +1358,11 @@ function permFilasHTML(){
   if(!L.length)return `<p class="note permvac">${permQ.trim()?"Nadie coincide con la búsqueda.":permSolo?"Nadie tiene restricciones: todos ven y editan en todo.":"No hay personas en Colaboradores. Agrega a alguien por su correo."}</p>`;
   const cel=(m,c)=>{if(m.k==="cl"&&permClMixto(c))return `<span class="permc pver" role="cell" aria-label="${esc(m.c)}: ${esc(CL_SUBS.map(x=>x.c+" "+({agregar:"ve y edita",ver:"solo ve",no:"no ve"})[permDe(x.k,c)]).join(", "))}">Parcial</span>`; /* v264 */
     const v=permDe(m.k,c);return `<span class="permc p${v}" role="cell" aria-label="${esc(m.c)}: ${v==="no"?"no ve":v==="ver"?"solo ve":m.soloVer?"ve":"ve y edita"}">${v==="no"?"No ve":v==="ver"?"Solo ve":m.soloVer?"Ve":"Edita"}</span>`};
-  return L.map(p=>`<button class="permfila" role="row" data-a="permAbrir" data-c="${esc(p.c)}"><span class="permn" role="cell"><b>${esc(p.n)}</b><small>${esc(p.c)}</small></span>${PERM_MODS.map(m=>cel(m,p.c)).join("")}</button>`).join("")}
+  const ord=typeof ordPermCelda==="function"?ordPermCelda:()=>""; /* v270 */
+  return L.map(p=>`<button class="permfila" role="row" data-a="permAbrir" data-c="${esc(p.c)}"><span class="permn" role="cell"><b>${esc(p.n)}</b><small>${esc(p.c)}</small></span>${PERM_MODS.map(m=>cel(m,p.c)).join("")}${ord(p.c)}</button>`).join("")}
 function renderPerm(){
-  const head=band("Permisos","adm","Volver");
+  const head=band("Permisos","adm","Volver"),conOrd=typeof ordAdmin==="function"&&ordAdmin(); /* v270 */
+  if(conOrd)ordPersCargar();
   if(!esAdmin())return head+`<main class="wrap"><h1>Permisos por persona</h1><div class="empty">Solo el administrador de la app ve esta pantalla.</div></main>`;
   const P=permPersonas(),nr=P.filter(p=>permCon(p.c)).length;
   const est=PERM_PEND?`<div class="info">Hay cambios sin guardar en OneDrive${PERM_ERR?`: ${esc(PERM_ERR)}`:navigator.onLine===false?" (sin señal)":""}. Se guardan solos cuando haya conexión.</div>`
@@ -1369,9 +1372,9 @@ function renderPerm(){
     ${est}
     <div class="f permbus"><input id="permbus" type="search" placeholder="Buscar persona o correo" value="${esc(permQ)}" autocomplete="off" aria-label="Buscar persona"></div>
     <div class="filt"><button class="fb" data-a="permFil" data-v="" aria-pressed="${!permSolo}">Todas (${P.length})</button><button class="fb" data-a="permFil" data-v="1" aria-pressed="${esc(permSolo)}">Con restricciones (${nr})</button></div>
-    <div class="permtab" role="table" aria-label="Permisos por persona"><div class="permfila permcab" role="row"><span role="columnheader">Persona</span>${PERM_MODS.map(m=>`<span role="columnheader">${esc(m.c)}</span>`).join("")}</div>
+    <div class="permtab${conOrd?" conord":""}" role="table" aria-label="Permisos por persona"><div class="permfila permcab" role="row"><span role="columnheader">Persona</span>${PERM_MODS.map(m=>`<span role="columnheader">${esc(m.c)}</span>`).join("")}${conOrd?`<span role="columnheader">Ordeña</span>`:""}</div>
     <div id="permfilas" role="rowgroup">${permFilasHTML()}</div></div>
-    <p class="note"><b>Edita:</b> ve, agrega y modifica registros. <b>Solo ve:</b> ve los registros, pero no agrega, no modifica ni elimina. <b>No ve:</b> el módulo no le aparece. <b>Parcial:</b> en el Check list, distinto en Visitas a predios, Bodegas y Camionetas (se ve al tocar a la persona). Rendiciones es para todos. Quien no tiene cambios ve y edita en todo; el administrador, siempre.</p>
+    <p class="note"><b>Edita:</b> ve, agrega y modifica registros. <b>Solo ve:</b> ve los registros, pero no agrega, no modifica ni elimina. <b>No ve:</b> el módulo no le aparece. <b>Parcial:</b> en el Check list, distinto en Visitas a predios, Bodegas y Camionetas (se ve al tocar a la persona). Rendiciones es para todos.${conOrd?` <b>Ordeña:</b> solo quien tenga un nivel (Encargado de campo: sus salas; Supervisor: todas; Administrador: además salas y QR); le aparece la próxima vez que abra la app.${ORD.persErr?` <span class="permord-falta">${esc(ORD.persErr)}</span>`:""}`:""} Quien no tiene cambios ve y edita en todo; el administrador, siempre.</p>
     <section class="admit"><b>Agregar a alguien que no está en Colaboradores</b><p>Escribe su correo de Puduhue.</p><div class="permadd"><div class="f"><input id="permnuevo" type="email" placeholder="nombre@puduhue.cl" autocomplete="off" aria-label="Correo"></div><button class="btn" data-a="permAgregar">Agregar</button></div></section>
     <p class="note">Se guarda en OneDrive (Apps de terreno / _config / ${PERM_FILE}) y llega a cada teléfono al sincronizar.</p>
   </main>`}
@@ -1383,8 +1386,9 @@ function permHoja(c){
       const seg=(k0,lab)=>{const v=permDe(k0,c);return `<div class="seg" style="grid-template-columns:repeat(${op.length},1fr)" role="group" aria-label="${esc(lab)}">${op.map(([k,t,e])=>`<button data-a="permSet" data-c="${esc(c)}" data-mod="${esc(k0)}" data-v="${esc(k)}" data-e="${esc(e)}" aria-pressed="${v===k}">${t}</button>`).join("")}</div>`};
       if(m.k==="cl")return `<div class="f permmod permcl"><label>${esc(m.t)}</label>${CL_SUBS.map(x=>`<div class="permsub"><span>${esc(x.c)}</span>${seg(x.k,x.t)}</div>`).join("")}</div>`; /* v264 */
       return `<div class="f permmod"><label>${esc(m.t)}</label>${seg(m.k,m.t)}</div>`}).join("")}
+    ${typeof ordPermHojaHTML==="function"?ordPermHojaHTML(c):""}
     <p class="note">Rendiciones: todas las personas. Los cambios se guardan solos.</p>
-    <div class="btns">${permCon(c)||!p.col?`<button class="btn" data-a="permTodo" data-c="${esc(c)}">${p.col?"Dar acceso a todo":"Quitar de la lista"}</button>`:""}<button class="btn pri" data-a="permCerrar" style="flex:1">Listo</button></div></div>`;
+    <div class="btns">${permCon(c)||(!p.col&&!(p.ord&&!PERM.personas[c]&&!PERM.nombres[c]))?`<button class="btn" data-a="permTodo" data-c="${esc(c)}">${p.col?"Dar acceso a todo":"Quitar de la lista"}</button>`:""}<button class="btn pri" data-a="permCerrar" style="flex:1">Listo</button></div></div>`;
   let m=document.querySelector(".permsheet");
   if(m){m.innerHTML=html;return}
   m=document.createElement("div");m.className="modal permsheet";m.innerHTML=html;document.body.appendChild(m);
@@ -1403,7 +1407,13 @@ async function permClick(A,b){
     else if(v==="no"||v==="ver")p[m]=v;else delete p[m];
     if(Object.keys(p).length)PERM.personas[c]=p;else delete PERM.personas[c];
     permCambio();permHoja(c);return true}
-  if(A==="permTodo"){const c=permNorm(b.dataset.c);delete PERM.personas[c];delete PERM.nombres[c];permCambio();document.querySelectorAll(".permsheet").forEach(x=>x.remove());return true}
+  if(A==="permOrd"){if(typeof ordPermGuardar!=="function")return true;const c=permNorm(b.dataset.c),p=ordPersDe(c),v=b.dataset.v;if((p?p.rol:"no")===v)return true;
+    await ordPermGuardar(c,v,v==="enc"?(p&&p.rol==="enc"?p.salas||[]:[]):null);return true} /* v270 */
+  if(A==="permOrdSala"){const c=permNorm(b.dataset.c),p=ordPersDe(c);if(!p||p.rol!=="enc")return true;
+    const ss=new Set(p.salas||[]);if(b.checked)ss.add(b.dataset.s);else ss.delete(b.dataset.s);await ordPermGuardar(c,"enc",[...ss]);return true}
+  if(A==="permTodo"){const c=permNorm(b.dataset.c),pp=permPersonas().find(x=>x.c===c);delete PERM.personas[c];delete PERM.nombres[c];permCambio();document.querySelectorAll(".permsheet").forEach(x=>x.remove());
+    if(pp&&!pp.col&&typeof ordPersDe==="function"&&ordAdmin()&&ordPersDe(c))await ordPermGuardar(c,"no"); /* v270: quien no está en Colaboradores sale también de Ordeña */
+    return true}
   if(A==="permAgregar"){const i=$("#permnuevo");let c=permNorm(i&&i.value);
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)){toast("Escribe un correo válido.");return true}
     try{const col=colabs().find(x=>x.activo!==false&&correosDe(x).includes(c));if(col)c=correosDe(col)[0]}catch(e){}
@@ -4086,11 +4096,11 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=269"></script>
-<script src="modulos/bodega.js?v=269"></script>
-<script src="modulos/rendiciones.js?v=269"></script>
-<script src="modulos/actas-entrega.js?v=269"></script>
-<script src="modulos/ordena.js?v=269"></script>
+<script src="modulos/checklist.js?v=270"></script>
+<script src="modulos/bodega.js?v=270"></script>
+<script src="modulos/rendiciones.js?v=270"></script>
+<script src="modulos/actas-entrega.js?v=270"></script>
+<script src="modulos/ordena.js?v=270"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña */
