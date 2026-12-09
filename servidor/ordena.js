@@ -5,6 +5,8 @@
    - GET y PUT /ord/avisos (con cuenta, solo el administrador, CORREOS_ACTUALIZAR): a quiénes se avisa (Administración › Permisos ›
      Ordeña › «Recibe los avisos de No cumple»). Las direcciones se guardan en el Durable Object, no en el código (repositorio público).
    El aviso es una notificación de Puduhue Terreno: la persona tiene que tener la app con las notificaciones activadas. */
+import { odConfig, graphApp } from "./onedrive.js";
+import { idHijo } from "./rendod.js";
 export const LECHERIA = "https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev";
 const ITEMS = {
   A1: "Ropa de trabajo limpia y EPP", A2: "Suministro de agua de procesos y bebederos", A3: "Suministro de energía", A4: "Equipo electrógeno",
@@ -32,6 +34,14 @@ export function textoAviso(sala, fecha, turno, parte, quien, ncs) {
   const uno = ncs.length === 1 ? `${ITEMS[ncs[0].k] || ncs[0].k}${ncs[0].obs ? `: «${ncs[0].obs}»` : ""}` : `${ncs.length} puntos: ${ncs.map(x => ITEMS[x.k] || x.k).join(", ")}`;
   return { titulo: titulo.slice(0, 80), texto: `${corta(fecha)} · ${PARTE[parte]} · ${quien || "sin nombre"}. ${uno}`.slice(0, 240) };
 }
+/* v243.2: mientras la lista no se cambie desde la app (Permisos), vale la de Apps de terreno/_config/Ordena_avisos.json { correos } */
+const limpiarCorreos = L => [...new Set((Array.isArray(L) ? L : []).map(x => String(x || "").trim().toLowerCase()).filter(x => /^[^@\s]+@puduhue\.cl$/.test(x)))].slice(0, 20);
+async function paraInicial(env) {
+  try { const c = odConfig(env), d = encodeURIComponent(c.drive), conf = await idHijo(env, c.raiz, "_config", false); if (!conf) return [];
+    const r = await graphApp(env, `/drives/${d}/items/${conf}:/Ordena_avisos.json:/content`); if (!r.ok) return [];
+    return limpiarCorreos((await r.json()).correos); } catch (e) { return []; }
+}
+export async function destinatarios(env, avisos) { const L = await avisos.ordAvLeer(); return L === null || L === undefined ? paraInicial(env) : L; }
 export async function rutaAvisoOrdena(req, env, ctx, url, { json, avisos, sujeto }) {
   if (url.pathname !== "/ord/aviso") return null;
   if (req.method !== "POST") return json({ error: "Usa POST." }, 405);
@@ -45,7 +55,7 @@ export async function rutaAvisoOrdena(req, env, ctx, url, { json, avisos, sujeto
   if (!reg || !sala || !reg.partes || !reg.partes[parte]) return json({ ok: true, enviadas: 0, motivo: "sin parte" });
   const ncs = Object.entries(reg.items || {}).filter(([kk, it]) => kk[0] === parte && it && it.estado === "NC").map(([kk, it]) => ({ k: kk, obs: String(it.obs || "").slice(0, 140) }));
   if (!ncs.length) return json({ ok: true, enviadas: 0, motivo: "sin no cumple" });
-  const para = await avisos.ordAvLeer(); /* sin destinatarios no se marca nada como avisado */
+  const para = await destinatarios(env, avisos); /* sin destinatarios no se marca nada como avisado */
   if (!para.length) return json({ ok: true, enviadas: 0, motivo: "sin destinatarios" });
   const nuevos = await avisos.ordNuevos(ncs.map(x => `${reg.id || sala.id + "_" + fecha + "_" + turno}:${x.k}`), sala.id, fecha, TOPE_DIA);
   const avisar = ncs.filter(x => nuevos.includes(`${reg.id || sala.id + "_" + fecha + "_" + turno}:${x.k}`));
@@ -54,14 +64,14 @@ export async function rutaAvisoOrdena(req, env, ctx, url, { json, avisos, sujeto
   const res = await avisos.enviar(para, { titulo: t.titulo, texto: t.texto, url: "./?ord=hall", etiqueta: `ord-${sala.id}-${fecha}-${turno}-${parte}` }, sujeto);
   return json({ ok: true, enviadas: res.enviadas, sinEquipos: res.sinEquipos.length });
 }
-export async function rutasAvisosOrdena(req, url, { json, avisos, autorizado }) {
+export async function rutasAvisosOrdena(req, env, url, { json, avisos, autorizado }) {
   if (url.pathname !== "/ord/avisos") return null;
   if (!autorizado) return json({ error: "Solo el administrador." }, 403);
   if (!avisos) return json({ error: "Avisos no disponibles." }, 503);
-  if (req.method === "GET") return json({ ok: true, correos: await avisos.ordAvLeer() });
+  if (req.method === "GET") return json({ ok: true, correos: await destinatarios(env, avisos) });
   if (req.method === "POST") {
     let b; try { b = await req.json(); } catch (e) { return json({ error: "Cuerpo inválido." }, 400); }
-    const L = [...new Set((Array.isArray(b.correos) ? b.correos : []).map(x => String(x || "").trim().toLowerCase()).filter(x => /^[^@\s]+@puduhue\.cl$/.test(x)))].slice(0, 20);
+    const L = limpiarCorreos(b.correos);
     await avisos.ordAvGuardar(L); return json({ ok: true, correos: L });
   }
   return json({ error: "Usa GET o POST." }, 405);

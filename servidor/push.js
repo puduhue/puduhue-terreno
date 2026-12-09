@@ -120,7 +120,7 @@ export class Avisos extends DurableObject {
   }
   /* v136 (A-09): pedidos desde la dirección antigua de la app */
   /* v243: avisos de «No cumple» del check list de ordeña (servidor/ordena.js) */
-  async ordAvLeer() { return (await this.ctx.storage.get("ord:av:para")) || []; }
+  async ordAvLeer() { const L = await this.ctx.storage.get("ord:av:para"); return Array.isArray(L) ? L : null; } /* v243.2: null = nunca se cambió desde la app */
   async ordAvGuardar(L) { await this.ctx.storage.put("ord:av:para", L); return L; }
   async ordNuevos(ids, salaId, fecha, tope) {
     const vistos = (await this.ctx.storage.get("ord:av:vistos")) || {}, kd = "ord:av:n:" + salaId + ":" + fecha, n = (await this.ctx.storage.get(kd)) || 0;
