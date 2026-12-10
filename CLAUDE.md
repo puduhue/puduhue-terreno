@@ -56,6 +56,10 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     nombre que usan los de siempre) están al final de estilos.css (sección v274), con `:is(#app,.modal)` para ganarle a las reglas
     generales anteriores. Las pantallas se pasan a estas piezas por etapas: 2 Inicio, barra de abajo, menú y Cuenta; 3 Rendiciones;
     4 Check list; 5 Actas y Capacitaciones; 6 Bodega y Stock; 7 Ordeña y Administración (cada una con vista previa y aprobación).
+    Etapa 2 (v275): el Inicio, la barra de arriba de todas las pantallas, la barra de abajo, el menú del computador y las hojas
+    «Nuevo» y «Cuenta» usan las medidas del sistema (sección v275 al final de estilos.css; solo medidas, no cambia qué hay ni dónde).
+    Una sola flecha en toda la app: `ICO.arrow` es «›» (`svg.ico-chev`). En teléfonos de menos de 360 px con «Tamaño de letra» Grande
+    o Más grande, las etiquetas de los módulos se quedan en 12 px en la pantalla (`calc(… / var(--letra))`).
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),

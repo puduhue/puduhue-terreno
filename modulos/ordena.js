@@ -783,5 +783,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="274";
+window.MODV=window.MODV||{};window.MODV["ordena"]="275";
 window.MOD_ORDENA=true;
