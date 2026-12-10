@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 278 | 2026-12-10 | [06e1a94](https://github.com/puduhue/puduhue-terreno/tree/06e1a94) | La fecha de las filas de Viviendas y Vehículos queda en 13 px también en el computador (sistema de diseño). |
 | 277 | 2026-12-10 | [3a94789](https://github.com/puduhue/puduhue-terreno/tree/3a94789) | Etapas 4 a 7 del rediseño en una versión: Check list, Actas y Capacitaciones, Bodega, Stock, Ordeña y Administración con las medidas del sistema de diseño; una sola tarjeta de cifras. |
 | 276 | 2026-12-10 | [5e5871b](https://github.com/puduhue/puduhue-terreno/tree/5e5871b) | Etapa 3 del rediseño: Rendiciones con las medidas del sistema de diseño y las piezas comunes de toda la app (un solo botón con esquinas de 12 px, filtros, pestañas, avisos, títulos y filas). |
 | 275 | 2026-12-10 | [93906b3](https://github.com/puduhue/puduhue-terreno/tree/93906b3) | Etapa 2 del rediseño: Inicio, barra de arriba, barra de abajo, menú del computador y hojas «Nuevo» y «Cuenta» con las medidas del sistema de diseño; una sola flecha («›») en toda la app. |
