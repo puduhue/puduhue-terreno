@@ -3692,3 +3692,116 @@ h2{font-size:var(--ds-f-seccion)}
 @media (min-width:1100px){body.conlat #app :is(.tip,.info,.note.box){border-radius:var(--ds-r-m)}}
 /* computador: las pestañas de Rendiciones (y Ordeña) siguen subrayadas, sin redondeo (v223) */
 @media (min-width:1100px){body.conlat #app .filt .fb{border-radius:0}}
+
+/* ===================== v277: etapas 4 a 7 del rediseño (Check list, Actas y Capacitaciones, Bodega y Stock, Ordeña y Administración) =====================
+   Benja: «para no publicar tantas versiones, hace todo lo que falta en una versión». Los módulos que faltaban pasan a las medidas del
+   sistema (v274). Solo medidas: no cambia qué hay ni dónde. Las cifras de arriba de Stock, Visitas y Ordeña › Hoy (y del Resumen)
+   quedan como la tarjeta de cifras: un solo bloque con separadores de 1 px. */
+/* --- campos de todos los formularios: 17 px, radio de 12 --- */
+#app main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){border-radius:var(--ds-r-m);font-size:var(--ds-f-fila)}
+#app main .f :is(label,.lbl){font-size:var(--ds-f-nota)}
+#app main .f :is(.hint,span:not([class])){font-size:var(--ds-f-nota)}
+h3{font-size:var(--ds-f-fila)}
+#app h3 .cnt{font-size:var(--ds-f-texto);font-weight:var(--ds-w-normal)}
+#app .card h2{font-size:var(--ds-f-seccion)}
+#app main :is(ul,ol)>li,#app main blockquote{font-size:var(--ds-f-texto)}
+#app .empty{font-size:var(--ds-f-texto)}
+#app .row .who{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .row .where,#app .by .aut{font-size:var(--ds-f-nota)}
+#app .mini{min-height:var(--ds-b-s);font-size:var(--ds-f-texto)}
+#app .link{min-height:var(--ds-b-s)}
+#app .steps>button{min-height:var(--ds-b-m)}
+#app .sig .lb{font-size:var(--ds-f-texto)}
+#app :is(.sig .pad,.sig input,.sig label.nf){border-radius:var(--ds-r-m)}
+#app .dlbox span{font-size:var(--ds-f-texto)}
+/* --- tarjeta de cifras: un solo bloque con separadores (Stock, Visitas, Ordeña › Hoy y Resumen) --- */
+#app .smres{border-radius:var(--ds-r-m)}
+#app .smres>div>b{font-size:var(--ds-f-titulo)}
+#app .smres>div>span{font-size:var(--ds-f-nota)}
+#app .lx-stats{border-radius:var(--ds-r-m)}
+#app .lx-stats b{font-weight:var(--ds-w-negrita)}
+#app .lx-stats span{font-size:var(--ds-f-nota)}
+@media (max-width:599px){
+  #app .lx-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app .lx-stats>div:first-child{grid-column:1/-1}
+  #app .lx-stats>div:first-child b{font-size:var(--ds-f-cifra)}
+  #app .lx-stats>div+div{border-left:0;border-top:1px solid var(--ds-linea)}
+  #app .lx-stats>div+div+div{border-left:1px solid var(--ds-linea)}
+}
+#app .jr-kpi{gap:0;background:var(--ds-superficie);border:1px solid var(--ds-linea);border-radius:var(--ds-r-m);overflow:hidden}
+#app .jr-kpi>.jr-k{border:0;border-radius:0;box-shadow:1px 0 0 var(--ds-linea),0 1px 0 var(--ds-linea)}
+#app .jr-k .jr-ke,#app .jr-k .jr-ks{font-size:var(--ds-f-nota)}
+/* --- Check list --- */
+#app .top .tabs .tab{border-radius:var(--ds-r-m);font-size:var(--ds-f-nota)}
+#app .top .tabs .tab small{font-size:var(--ds-f-etiqueta)}
+#app .it .txt,#app .it .hzt{font-size:var(--ds-f-fila)}
+#app .it .ref,#app .it .ref i{font-size:var(--ds-f-nota)}
+#app .it .nm .cod{font-size:var(--ds-f-texto)}
+#app .it .cc-tx,#app .it .nm .chk{font-size:var(--ds-f-texto)}
+#app .it .cc-e,#app .hzq .pz{font-size:var(--ds-f-etiqueta)}
+#app .it .addf.addm{position:relative;min-height:var(--ds-b-s);border-radius:var(--ds-r-m)}
+#app .it .addf.addm::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+#app .it .addf.addm span,#app .hzq span,#app .smley span,#app .cl-datos .cld-tx,#app .cld-tx b{font-size:var(--ds-f-nota)}
+#app .it input.obs{border-radius:var(--ds-r-m)}
+#app .it .addobs{position:relative;min-height:var(--ds-b-s);font-size:var(--ds-f-texto)}
+#app .it .addobs::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+#app .hzfs .hzf{min-height:var(--ds-b-m)}
+#app .smsin{border-radius:var(--ds-r-m)}
+#app .smsin .smsc{min-height:var(--ds-b-s);font-size:var(--ds-f-nota)}
+#app :is(.vcard,.evo,.rkhero,.rkent,.rkrow,.smrow,details.rkar){border-radius:var(--ds-r-m)}
+#app .rkent .rkico{border-radius:var(--ds-r-s)}
+#app .rkg b.a{font-size:var(--ds-f-cifra)}
+#app .rkg small.a,#app .rkp b,#app .rkar summary .rkap{font-size:var(--ds-f-seccion);font-weight:var(--ds-w-negrita)}
+#app .rkpd .rkmed{font-size:var(--ds-f-fila);font-weight:var(--ds-w-negrita)}
+#app .rkrow .rkpos{font-weight:var(--ds-w-negrita)}
+#app :is(.rkv,.rkp,.rkg) small,#app .evc :is(.evn,.evp){font-size:var(--ds-f-etiqueta)}
+#app .rkpd b{font-size:var(--ds-f-texto)}
+#app :is(.rkat,.rkt,.rkxt) b,#app :is(.rkat,.rkt,.rkxt)>b{font-size:var(--ds-f-fila)}
+#app p.rksub{font-size:var(--ds-f-texto)}
+#app .sgt{font-size:var(--ds-f-nota)}
+#app .rkvs .rkv,#app .evr i{border-radius:var(--ds-r-pildora)}
+/* --- Ordeña (panel y modo sala) --- */
+#app :is(article.odn-hall,section.odn-sala){border-radius:var(--ds-r-m)}
+#app .odn-hall img.odn-hth{border-radius:var(--ds-r-s)}
+#app h3.odn-ih{font-size:var(--ds-f-fila)}
+#app h2 .odn-nw{font-size:inherit}
+#app p.odn-quien{font-size:var(--ds-f-texto)}
+#app .odn-hcab p,#app .privsec p{font-size:var(--ds-f-texto)}
+#app :is(.odn-ley,.odn-sh)>span,#app .odn-slot .t,#app .w small,#app small.odn-sadm{font-size:var(--ds-f-nota)}
+#app .odn-slot b{font-size:var(--ds-f-texto)}
+#app .odn-hr .p,#app .w>span{font-size:var(--ds-f-fila)}
+#app .reps button{border-radius:var(--ds-r-m);font-size:var(--ds-f-nota)}
+#app .odn-mp{border-radius:var(--ds-r-s);font-size:var(--ds-f-etiqueta)}
+#app table th{font-size:var(--ds-f-etiqueta)}
+#app .it .txt{font-size:var(--ds-f-fila)}
+#app :is(.ods-op,.ods-pt) small{font-size:var(--ds-f-nota)}
+#app .ods-op .ods-n{font-size:var(--ds-f-nota);font-weight:var(--ds-w-negrita)}
+#app .nm .ods-nuevo{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-negrita)}
+#app .nm>span:not([class]){font-size:var(--ds-f-fila)}
+#app p.ods-ayuda{font-size:var(--ds-f-nota);border-radius:var(--ds-r-m)}
+#app .ods-ayuda b{font-size:var(--ds-f-nota)}
+#app p.ods-st{font-size:var(--ds-f-nota)}
+#app .ods-cabi .lx-sig{min-height:var(--ds-b-s)}
+#app .obsl textarea{border-radius:var(--ds-r-m)}
+/* --- Stock y Control de bodega --- */
+#app .warn>b,#app .lx-stats div>b{font-weight:var(--ds-w-negrita)}
+#app .warn>span,#app div>span.l{font-size:var(--ds-f-nota)}
+/* --- Administración y Permisos --- */
+#app :is(section.admit,div.admit,div.admsts,.permtab.conord){border-radius:var(--ds-r-m)}
+#app .admit b{font-size:var(--ds-f-fila)}
+#app .admit p{font-size:var(--ds-f-texto)}
+#app .admit p.note{font-size:var(--ds-f-nota)}
+#app .admst :is(b,span),#app .permn b{font-size:var(--ds-f-texto)}
+#app .miss li{font-size:var(--ds-f-texto)}
+#app .permc,#app .permc :is(.pcc,.pcl),#app .permfila .permc{font-size:var(--ds-f-etiqueta)}
+#app td>b,#app .l>b{font-size:var(--ds-f-nota)}
+/* --- lo que quedaba suelto --- */
+#app :is(.dlbox,.w)>b,#app .odn-fecha>b,#app .odn-fecha b{font-size:var(--ds-f-fila)}
+#app .lx-stats>div>b{font-size:var(--ds-f-titulo)}
+#app .dlbox>span,#app .dlbox span:not([class]),#app .sig .pad span{font-size:var(--ds-f-texto)}
+#app .steps>button,#app .reps button,#app .mini{padding-top:0;padding-bottom:0}
+#app .reps button{min-height:var(--ds-b-m)}
+#app table td{font-size:var(--ds-f-nota)}
+#app .meter{border-radius:var(--ds-r-pildora)}
+/* Ordeña › Informes en un teléfono angosto: la tabla con letra de 12 (etiqueta), para que quepa sin deslizar (v271) */
+@media (max-width:420px){#app .odn-inf .odn-t :is(th,td){font-size:var(--ds-f-etiqueta)}#app .odn-inf .odn-t :is(th,td){padding-left:1px;padding-right:1px}}

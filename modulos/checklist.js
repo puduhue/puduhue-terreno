@@ -1066,7 +1066,7 @@ function renderCLV(){
     ${clProgHTML()}
     ${ro?"":disUnoSwitchHTML()}
     <div class="filt"${DIS.uno&&!ro?" hidden":""}>${[["all","Todos"],["pend",`Sin revisar${(()=>{const n=areaItems.filter(i=>!(v.items[i.key]||{}).e).length;return n?` (${n})`:""})()}`],["hall",`Hallazgos anteriores${nHall?` (${nHall})`:""}`],["mal","Parcial / No cumple"]].map(([k,t])=>`<button class="fb" data-a="clFiltro" data-f="${esc(k)}" aria-pressed="${clFiltro===k}">${t}</button>`).join("")}</div>
-    <h1 style="font-size:22px">${esc(AREA_NAME[clArea])}</h1>
+    <h1 class="ds-f-seccion">${esc(AREA_NAME[clArea])}</h1>
     ${clArea==="casa"&&tipoDe(v)==="visitas"?chCasaHTML(v,ro):""}
     ${DIS.uno&&!ro?disUnoHTML(v):body}
     ${tipoDe(v)==="huespedes"||(clArea==="casa"&&!v.sinCasa)?chResHTML(v,ro):""}
@@ -1175,7 +1175,7 @@ function renderCLCat(){
     <input class="search" type="search" placeholder="Buscar ítem, grupo o código" value="${esc(catQ)}" data-catq="1">
     <datalist id="dl-grupos">${grupos_dl}</datalist>
     ${nuevo}
-    <h1 style="font-size:22px">${esc(AREA_NAME[catArea])}</h1>
+    <h1 class="ds-f-seccion">${esc(AREA_NAME[catArea])}</h1>
     ${body}
     <div class="btns"><button class="btn pri" data-a="clCatGuardar" style="flex:1">Guardar en OneDrive</button></div>
   </main>`;
@@ -1549,4 +1549,4 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="276"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="277"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

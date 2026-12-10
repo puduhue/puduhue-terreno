@@ -301,7 +301,7 @@ function capPart(p,i){
 function capParticipantes(){
   const a=cur,U=capUsados(a),nf=U.filter(p=>capFirma(a,p).img).length,pct=U.length?Math.round(nf/U.length*100):0;
   const K=Object.values(capConocidos()).sort((x,y)=>x.nombre.localeCompare(y.nombre,"es"));
-  return `<h1 style="font-size:22px">Participantes</h1><p class="lead" style="margin-top:0">Cada participante revisa su nombre, RUT y cargo, y firma en el teléfono.</p>
+  return `<h1 class="ds-f-seccion">Participantes</h1><p class="lead" style="margin-top:0">Cada participante revisa su nombre, RUT y cargo, y firma en el teléfono.</p>
   <div class="prog"><span>${nf} de ${U.length} ${U.length===1?"firmado":"firmados"}</span><span class="meter"><i style="width:${pct}%"></i></span><span>${pct}%</span></div>
   <datalist id="capPers">${K.map(o=>`<option value="${esc(o.nombre)}"></option>`).join("")}</datalist>
   ${(a.participantes||[]).map(capPart).join("")||`<div class="empty">Todavía no hay participantes.</div>`}
@@ -310,10 +310,10 @@ function capParticipantes(){
 /* Capacitación · paso 3 */
 function capFirmas(){
   const a=cur,f=(a.firmas||{}).relator||{},U=capUsados(a);
-  return `<h1 style="font-size:22px">Registro de capacitación</h1>
+  return `<h1 class="ds-f-seccion">Registro de capacitación</h1>
   <div class="acta"><p><b>${esc(String(a.tema||"").trim()||"Sin tema")}</b>${a.detalle?`<br>${esc(a.detalle)}`:""}</p>
     <p>${fmtD(a.fecha)}${a.inicio?` · de ${esc(a.inicio)}${a.fin?" a "+esc(a.fin):""}`:""}${capDur(a)?` (${capDur(a)})`:""}<br>${esc(capPredios(a).join(", ")||"Sin predios")} · ${U.length} ${U.length===1?"participante":"participantes"}, ${U.filter(p=>capFirma(a,p).img).length} con firma</p></div>
-  <div class="dlbox"><b>Descarga</b><br><span style="font-size:14px;color:var(--muted)">El PDF trae el registro con la firma de cada participante y las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
+  <div class="dlbox"><b>Descarga</b><br><span class="ds-f-nota" style="color:var(--muted)">El PDF trae el registro con la firma de cada participante y las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
   <h2>Firma del relator</h2><div class="sigs"><div class="sig"><div class="lb">Relator(a)</div><div class="sub">${esc(a.realizadaPor||"Escribe quién la realiza en el paso 1")}</div>
     <button class="pad" data-a="sign" data-r="relator" ${axDis()} aria-label="${f.img?"Cambiar firma":"Firmar"}">${f.img?`<img src="${esc(f.img)}" alt="Firma registrada">`:`<span>Tocar para firmar</span>`}</button></div></div>
   <div id="closeBox">${axCloseBox()}</div>`;
@@ -338,7 +338,7 @@ function ynHTML(grp,k,l){
 /* Vehículo · paso 2 */
 function vehAcc(){
   const a=cur,n=VEH_ACC.concat(VEH_DOC).filter(([k])=>a.acc[k]||a.docs[k]).length,T=VEH_ACC.length+VEH_DOC.length;
-  return `<h1 style="font-size:22px">${esDev(a)?"Accesorios y documentación devuelta":"Accesorios y documentación entregada"}</h1>${esDev(a)?`<div class="info">Junto a cada ítem se ve lo que se entregó. Si algo se entregó y no vuelve, queda destacado.${(a.antes||{}).estadoDesc?`<br><b>Estado al entregar:</b> ${esc(a.antes.estadoDesc)}`:""}</div>`:""}
+  return `<h1 class="ds-f-seccion">${esDev(a)?"Accesorios y documentación devuelta":"Accesorios y documentación entregada"}</h1>${esDev(a)?`<div class="info">Junto a cada ítem se ve lo que se entregó. Si algo se entregó y no vuelve, queda destacado.${(a.antes||{}).estadoDesc?`<br><b>Estado al entregar:</b> ${esc(a.antes.estadoDesc)}`:""}</div>`:""}
   <div class="prog"><span>${n} de ${T} marcados</span><span class="meter"><i style="width:${Math.round(n/T*100)}%"></i></span><span>${Math.round(n/T*100)}%</span></div>
   <section class="sec"><h3>Accesorios</h3>${VEH_ACC.map(([k,l],i)=>ynHTML("acc",k,`${i+1}. ${l}`)).join("")}</section>
   <section class="sec"><h3>12. Documentación</h3>${VEH_DOC.map(([k,l])=>ynHTML("docs",k,l)).join("")}</section>
@@ -350,7 +350,7 @@ function vehAcc(){
 /* Vehículo · paso 3 */
 function vehFirmas(){
   const a=cur;
-  return `<h1 style="font-size:22px">${VEH_TIT.charAt(0)+VEH_TIT.slice(1).toLowerCase()}</h1>
+  return `<h1 class="ds-f-seccion">${VEH_TIT.charAt(0)+VEH_TIT.slice(1).toLowerCase()}</h1>
   <div class="acta"><p>${esc(vehIntro(a))}</p>
   <details class="resp"${ro()?"":" open"}><summary><b>2. Responsabilidades de Seguridad del Conductor</b> 3. Régimen disciplinario y 4. Aceptación (leer junto al conductor)</summary>
     <p>${esc(VEH_R2)}</p>${VEH_RESP.map(([n,t,x])=>`<p>${n?`<b>${esc(n)} ${esc(t)}</b> `:""}${esc(x)}</p>`).join("")}
@@ -358,7 +358,7 @@ function vehFirmas(){
     <p class="k">4. Aceptación</p><p>${esc(VEH_ACEPT)}</p>
   </details></div>
   ${VEH_PEND?`<div class="info" style="background:var(--r-bg);color:var(--r-ink)">El texto del punto 3.4 está incompleto: falta la página siguiente del acta en papel. Hasta completarlo, el acta se puede llenar y firmar como borrador, pero no cerrar.</div>`:""}
-  <div class="dlbox"><b>Descarga</b><br><span style="font-size:14px;color:var(--muted)">El PDF trae el acta completa con las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
+  <div class="dlbox"><b>Descarga</b><br><span class="ds-f-nota" style="color:var(--muted)">El PDF trae el acta completa con las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
   <h2>Firmas</h2><div class="sigs">${axFirmas()}</div>
   <div id="closeBox">${axCloseBox()}</div>`;
 }
@@ -381,7 +381,7 @@ function actActivos(){
     <div class="f"><label for="x_${x.id}_estado">Estado</label><select id="x_${x.id}_estado" data-xa="${esc(x.id)}" data-k="estado" ${axDis()}><option value="">Elige</option>${ACT_ESTADOS.map(e=>`<option ${x.estado===e?"selected":""}>${e}</option>`).join("")}</select></div></div>
     <div class="f"><label for="x_${x.id}_obs">Observación</label><input id="x_${x.id}_obs" data-xa="${esc(x.id)}" data-k="obs" value="${esc(x.obs)}" placeholder="Accesorios incluidos, detalles" ${axDis()}></div>
     ${axFotos("a_"+x.id,"Fotos del activo (opcional)").replace('class="it"','class="it" style="border:0;padding:0;margin:0"')}</div>`;
-  return `<h1 style="font-size:22px">Activos que se entregan</h1><p class="lead" style="margin-top:0">${esc(ACT_INTRO)}</p>
+  return `<h1 class="ds-f-seccion">Activos que se entregan</h1><p class="lead" style="margin-top:0">${esc(ACT_INTRO)}</p>
   ${a.activos.map(row).join("")}
   ${ro()?"":`<div class="btns"><button class="btn" data-a="axAddAct">Agregar otro activo</button></div>`}
   <div class="f"><label for="x_obs">Observaciones generales</label><textarea id="x_obs" data-x="obs" rows="3" ${axDis()}>${esc(a.obs)}</textarea></div>`;
@@ -389,9 +389,9 @@ function actActivos(){
 /* Activo · paso 3 */
 function actFirmas(){
   const a=cur;
-  return `<h1 style="font-size:22px">Registro de entrega de activos</h1>
+  return `<h1 class="ds-f-seccion">Registro de entrega de activos</h1>
   <div class="acta"><p>${esc(actCompromiso(a))}</p></div>
-  <div class="dlbox"><b>Descarga</b><br><span style="font-size:14px;color:var(--muted)">El PDF trae la ficha completa con las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
+  <div class="dlbox"><b>Descarga</b><br><span class="ds-f-nota" style="color:var(--muted)">El PDF trae la ficha completa con las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
   <h2>Firmas</h2><div class="sigs">${axFirmas()}</div>
   <div id="closeBox">${axCloseBox()}</div>`;
 }
@@ -407,9 +407,9 @@ function vehDevDatos(){
 }
 function vehDevFirmas(){
   const a=cur,falt=VEH_ACC.concat(VEH_DOC).filter(([k])=>((a.antes||{}).acc||{})[k]==="si"&&a.acc[k]==="no"||((a.antes||{}).docs||{})[k]==="si"&&a.docs[k]==="no").map(([,l])=>l);
-  return `<h1 style="font-size:22px">Acta de devolución de vehículo</h1>
+  return `<h1 class="ds-f-seccion">Acta de devolución de vehículo</h1>
   <div class="acta"><p>${esc(vehDevIntro(a))}</p>${falt.length?`<p><b>No se devuelven:</b> ${esc(falt.join(", "))}.</p>`:`<p>Se devuelven todos los accesorios y documentos entregados.</p>`}</div>
-  <div class="dlbox"><b>Descarga</b><br><span style="font-size:14px;color:var(--muted)">El PDF compara la devolución con la entrega y trae las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
+  <div class="dlbox"><b>Descarga</b><br><span class="ds-f-nota" style="color:var(--muted)">El PDF compara la devolución con la entrega y trae las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
   <h2>Firmas</h2><div class="sigs">${axFirmas()}</div>
   <div id="closeBox">${axCloseBox()}</div>`;
 }
@@ -429,15 +429,15 @@ function actDevActivos(){
     ${x.devuelto==="si"?`<div class="f" style="margin-top:8px"><label for="x_${x.id}_estadoDev">Estado al devolver</label><select id="x_${x.id}_estadoDev" data-xa="${esc(x.id)}" data-k="estadoDev" ${axDis()}><option value="">Elige</option>${ACT_ESTADOS.filter(e=>e!=="Nuevo").map(e=>`<option ${x.estadoDev===e?"selected":""}>${e}</option>`).join("")}</select></div>`:""}
     ${x.devuelto?`<div class="f"><label for="x_${x.id}_obsDev">Observación</label><input id="x_${x.id}_obsDev" data-xa="${esc(x.id)}" data-k="obsDev" value="${esc(x.obsDev)}" placeholder="${x.devuelto==="no"?"Motivo: extravío, robo, queda asignado…":"Daños, accesorios faltantes"}" ${axDis()}></div>`:""}
     ${x.devuelto==="si"?axFotos("a_"+x.id,"Fotos al devolver (opcional)").replace('class="it"','class="it" style="border:0;padding:0;margin:0"'):""}</div>`;
-  return `<h1 style="font-size:22px">Activos que se devuelven</h1><p class="lead" style="margin-top:0">${esc(actDevIntro(a))}</p>
+  return `<h1 class="ds-f-seccion">Activos que se devuelven</h1><p class="lead" style="margin-top:0">${esc(actDevIntro(a))}</p>
   ${(a.activos||[]).map(row).join("")||`<div class="empty">El registro de entrega no tiene activos.</div>`}
   <div class="f"><label for="x_obs">Observaciones generales</label><textarea id="x_obs" data-x="obs" rows="3" ${axDis()}>${esc(a.obs)}</textarea></div>`;
 }
 function actDevFirmas(){
   const a=cur,no=(a.activos||[]).filter(x=>x.devuelto==="no");
-  return `<h1 style="font-size:22px">Registro de devolución de activos</h1>
+  return `<h1 class="ds-f-seccion">Registro de devolución de activos</h1>
   <div class="acta"><p>${esc(actDevIntro(a))}</p><p>${(a.activos||[]).filter(x=>x.devuelto==="si").length} de ${(a.activos||[]).length} ${(a.activos||[]).length===1?"activo devuelto":"activos devueltos"}.</p>${no.length?`<p><b>No se devuelven:</b> ${esc(no.map(x=>[x.tipo,x.marca].filter(Boolean).join(" ")).join(", "))}. ${esc(ACT_DEV_PEND)}</p>`:""}</div>
-  <div class="dlbox"><b>Descarga</b><br><span style="font-size:14px;color:var(--muted)">El PDF trae la ficha de devolución con las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
+  <div class="dlbox"><b>Descarga</b><br><span class="ds-f-nota" style="color:var(--muted)">El PDF trae la ficha de devolución con las fotos al final.</span><div class="btns"><button class="btn pri" data-a="axPdf" data-id="${esc(a.id)}">Descargar PDF</button></div></div>
   <h2>Firmas</h2><div class="sigs">${axFirmas()}</div>
   <div id="closeBox">${axCloseBox()}</div>`;
 }
@@ -832,4 +832,4 @@ function axXlsx(tipo,manual){return subirExcel("ax:"+tipo,manual,()=>axXlsxUploa
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_ACTAS_ENTREGA=true;
-window.MODV=window.MODV||{};window.MODV["actas-entrega"]="276"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["actas-entrega"]="277"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
