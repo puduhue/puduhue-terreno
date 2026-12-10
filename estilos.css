@@ -3589,3 +3589,106 @@ body.ordsala #tabbar,body.ordsala #lateral{display:none!important}
   body.conlat .modal .sheet{border-radius:var(--ds-r-l)}
   body.conlat .modal.anc>.sheet{border-radius:var(--ds-r-m)} /* «Nuevo» y «Cuenta» junto a su botón (v266) */
 }
+
+/* ===================== v276: etapa 3 del rediseño (Rendiciones y piezas comunes) =====================
+   Rendiciones (Mis rendiciones, Contabilidad, la rendición, el documento, Fondos por rendir, Resumen y Maestros) pasa a las medidas
+   del sistema (v274). Como usa las piezas comunes de la app (títulos, notas, botones, filtros, pestañas, avisos, estados y filas),
+   esas cambian en todas las pantallas: un solo botón (radio de 12 px; 44 px, 52 el principal y 36 el chico con 44 para el dedo).
+   Solo medidas: no cambia qué hay ni dónde. */
+/* --- piezas comunes: títulos y textos (las reglas sin clase cambian solo lo que usaba la medida general) --- */
+#app main h1{font-size:var(--ds-f-titulo)}
+#app main h1 .ini-h1i{border-radius:var(--ds-r-s)}
+h2{font-size:var(--ds-f-seccion)}
+#app h2 .cnt{font-size:var(--ds-f-texto);font-weight:var(--ds-w-normal)}
+#app main p.lead{font-size:var(--ds-f-texto)}
+.note{font-size:var(--ds-f-nota)}
+#app .lnk{font-size:var(--ds-f-texto)}
+#app :is(.note,p,li,.tipt) .lnk{font-size:inherit}
+#app main :is(dt,dd){font-size:var(--ds-f-texto)}
+/* --- botones: una forma; 44 px normal, 52 el principal de la pantalla y la barra de acciones, 36 el chico --- */
+:is(#app,.modal) .btn{border-radius:var(--ds-r-m);border-width:1px;line-height:22px;padding-top:10px;padding-bottom:10px;min-height:var(--ds-b-m);font-size:var(--ds-f-texto)}
+:is(#app,.modal) :is(.accb .btn,.btn.lx-big,.btn.pri.rdcam,.btns>.btn.pri:only-child){line-height:24px;padding-top:13px;padding-bottom:13px;min-height:var(--ds-b-l)}
+:is(#app,.modal) :is(.btn.lx-big,.btn.pri.rdcam,.btns>.btn.pri:only-child){font-size:var(--ds-f-fila)}
+:is(#app,.modal) :is(.rdctools .btn,.dupbox .btn,.quitbox .btn,.relbox .btn,.colpl .btn,.fdpie .btn,.rdpdf .btn,.btn.kpi-x,.lx-sync .btn,.rdcpago .btn){position:relative;line-height:20px;padding-top:7px;padding-bottom:7px;min-height:var(--ds-b-s)}
+:is(#app,.modal) :is(.rdctools .btn,.dupbox .btn,.quitbox .btn,.relbox .btn,.colpl .btn,.fdpie .btn,.rdpdf .btn,.btn.kpi-x,.lx-sync .btn,.rdcpago .btn)::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+:is(#app,.modal) .btn .rd-lg{font-size:inherit}
+/* --- filtros (píldoras) y pestañas (control segmentado) --- */
+#app .fb{min-height:var(--ds-b-s);padding-top:0;padding-bottom:0;padding-left:14px;padding-right:14px;font-size:var(--ds-f-nota);border-radius:var(--ds-r-pildora)}
+#app .smord{padding:var(--ds-e1)}
+#app .smord button{min-height:var(--ds-b-s);font-size:var(--ds-f-nota);border-radius:var(--ds-r-s)}
+/* --- avisos con «Entendido», estados y filas --- */
+#app .tip{border-radius:var(--ds-r-m)}
+#app .tip .tipt,#app .tip .tipt b{font-size:var(--ds-f-texto)}
+#app .tip .tipx{min-height:var(--ds-b-s);padding:0 var(--ds-e2);font-size:var(--ds-f-texto);border-radius:var(--ds-r-m)}
+#app .xp{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-semi);border-radius:var(--ds-r-pildora)}
+#app .bod .bodn{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .bod .bodm{font-size:var(--ds-f-nota)}
+#app .big{border-radius:var(--ds-r-m)}
+#app .big strong{font-size:var(--ds-f-fila)}
+#app .big>span{font-size:var(--ds-f-nota)}
+/* --- Rendiciones: lista, «Por resolver», Contabilidad --- */
+#app :is(.rdprh,.rdcgh){font-size:var(--ds-f-etiqueta)}
+#app .rdpri .rdpro{border-radius:var(--ds-r-s)}
+#app .bod .rdc-v{font-size:var(--ds-f-fila)}
+#app .rdct b{font-size:var(--ds-f-texto)}
+#app .rdct .rdcw,#app .rdpt .rdps{font-weight:var(--ds-w-normal)}
+#app .rdcres,#app .rdst,#app .rdherr{border-radius:var(--ds-r-m)}
+#app .rdherr .rdherri{border-radius:var(--ds-r-s)}
+#app .rdst .rdsf{font-size:var(--ds-f-texto)}
+/* --- la rendición y el documento --- */
+#app .rdx .rdt{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .rdx .rdm,#app :is(.rdcr,.rr)>span{font-size:var(--ds-f-nota)}
+#app .rdok{border-radius:var(--ds-r-m)}
+#app .rdok .rdok-et{font-size:var(--ds-f-texto)}
+#app .rdok .rdok-v{font-size:var(--ds-f-texto);font-weight:var(--ds-w-semi)}
+#app .rdok :is(.rdok-meta,.rdok-lap),#app .rdok-mas .lnk{font-size:var(--ds-f-nota)}
+#app :is(.rv-b,.rv-i),#app :is(.rv-b,.rv-r) .lnk{font-size:var(--ds-f-texto)}
+#app .rvd summary{font-size:var(--ds-f-fila)}
+#app .rdmf b{font-size:var(--ds-f-fila)}
+#app .rdmf .hint{font-size:var(--ds-f-nota)}
+/* --- fondo por rendir --- */
+#app :is(.fdc,.fdcfg,.smres.fdres,details.fdwarn){border-radius:var(--ds-r-m)}
+#app .fdc .fdh b,#app .fdc .fdm span,#app .fdpie span,#app .fdhr,#app .smt .sms{font-size:var(--ds-f-nota)}
+#app .fdc :is(.fdal,.fdn),#app .smrow .fdav{font-size:var(--ds-f-texto)}
+#app .fdc .fdal.aa{border-radius:var(--ds-r-m)}
+#app .fdrm b{font-size:var(--ds-f-fila)}
+#app .fdmas{min-height:var(--ds-b-m);font-size:var(--ds-f-texto)}
+#app .fdcfg .fdsw{position:relative}
+#app .fdcfg .fdsw::after{content:"";position:absolute;left:-4px;right:-4px;top:-6px;bottom:-6px}
+/* --- Resumen para jefaturas --- */
+#app :is(.jr-c,.jr-k){border-radius:var(--ds-r-m)}
+#app .jr-k .jr-kv{font-size:var(--ds-f-titulo)}
+#app .jr-num .jr-h,#app .jr-bar :is(.jr-bn,.jr-bv),#app .jr-c :is(.jr-dev,.jr-vacio){font-size:var(--ds-f-texto)}
+#app .jr-ti{border-radius:var(--ds-r-s)}
+#app .jr-pers .jr-per,#app .jr-c :is(.jr-nota,.jr-cs),#app .jr-ordsel span,#app .kpi-cab p,#app :is(.jr-cm,.jr-cod,.jr-sub){font-size:var(--ds-f-nota)}
+#app .jr-sub{font-weight:var(--ds-w-normal)}
+#app :is(.jr-cv,.jr-cv .l,.jr-cv .c),#app .jr-t th,#app .jr-th{font-size:var(--ds-f-etiqueta)}
+#app .jr-t td{font-size:var(--ds-f-texto)}
+#app .jr-ordsel select{border-radius:var(--ds-r-m)}
+#app .jr-ct i{border-radius:var(--ds-r-pildora)}
+#app .kpi-v{border-radius:var(--ds-r-s);font-size:var(--ds-f-fila)}
+#app .kpi-v small{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-normal)}
+#app .kpi-v.na{font-size:var(--ds-f-texto);font-weight:var(--ds-w-normal)}
+/* --- lo que quedaba suelto en Rendiciones --- */
+#app :is(.rdprx,.rdv,.smt)>b,#app .rdprx b{font-size:var(--ds-f-fila)}
+#app .rr b{font-size:var(--ds-f-seccion)}
+#app main h2.jr-grupo{font-size:var(--ds-f-seccion)}
+#app .jr-cs{font-size:var(--ds-f-nota)}
+#app .jr-ti>div{border-radius:var(--ds-r-s)}
+#app .jr-pers .jr-per{min-height:var(--ds-b-s)}
+#app .fdmas{padding-top:0;padding-bottom:0}
+#app .lx-sync.sks{border-radius:var(--ds-r-m)}
+#app .lx-sync .lx-synct{font-size:var(--ds-f-fila)}
+#app :is(.p-act,.p-pend,.p-ok,.p-dev) small{font-size:var(--ds-f-etiqueta)}
+#app .rdmf>span,#app .rdok-mas>span,#app .rdpt>span:not(.rdps),#app .smsep>span{font-size:var(--ds-f-nota)}
+#app .rdherr>span,#app .rdok-av>span{font-size:var(--ds-f-texto)}
+@media (min-width:1100px){body.conlat #app .top .bar .back:not([data-a="launch"]){font-size:var(--ds-f-texto)}} /* en el teléfono, en la primera pantalla de cada módulo, «volver» es solo la flecha (letra 0) */
+/* --- cifras de Fondos por rendir (como la tarjeta de cifras: la principal de 32 px, las demás de 26) y tiempos del Resumen --- */
+#app .smres.fdres>div>b{font-size:var(--ds-f-titulo)}
+#app .smres.fdres>div:first-child>b{font-size:var(--ds-f-cifra)}
+#app .smres.fdres>div>span,#app .jr-ti>div>span{font-size:var(--ds-f-nota)}
+#app .jr-ti>div>b{font-size:var(--ds-f-seccion)}
+#app :is(.info,.note.box){border-radius:var(--ds-r-m)}
+@media (min-width:1100px){body.conlat #app :is(.tip,.info,.note.box){border-radius:var(--ds-r-m)}}
+/* computador: las pestañas de Rendiciones (y Ordeña) siguen subrayadas, sin redondeo (v223) */
+@media (min-width:1100px){body.conlat #app .filt .fb{border-radius:0}}

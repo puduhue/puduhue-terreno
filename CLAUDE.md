@@ -60,6 +60,10 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     «Nuevo» y «Cuenta» usan las medidas del sistema (sección v275 al final de estilos.css; solo medidas, no cambia qué hay ni dónde).
     Una sola flecha en toda la app: `ICO.arrow` es «›» (`svg.ico-chev`). En teléfonos de menos de 360 px con «Tamaño de letra» Grande
     o Más grande, las etiquetas de los módulos se quedan en 12 px en la pantalla (`calc(… / var(--letra))`).
+    Etapa 3 (v276): Rendiciones completo y las piezas comunes de toda la app (sección v276 de estilos.css): un solo botón `.btn`
+    (radio 12; 44 px, 52 la barra de acciones `.accb`, «Agregar documento» y el principal solo en su fila, 36 los chicos con 44 para
+    el dedo), filtros `.fb` y pestañas `.smord` de 36, avisos `.tip`, estados `.xp`, filas `.bod`, `h1` 26, `h2` 20, notas 13. En el
+    computador las pestañas `.filt .fb` siguen subrayadas (v223) y «volver» de la primera pantalla de un módulo sigue siendo solo la flecha.
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),
