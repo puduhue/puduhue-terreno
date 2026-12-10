@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 276 | 2026-12-10 | [5e5871b](https://github.com/puduhue/puduhue-terreno/tree/5e5871b) | Etapa 3 del rediseño: Rendiciones con las medidas del sistema de diseño y las piezas comunes de toda la app (un solo botón con esquinas de 12 px, filtros, pestañas, avisos, títulos y filas). |
 | 275 | 2026-12-10 | [93906b3](https://github.com/puduhue/puduhue-terreno/tree/93906b3) | Etapa 2 del rediseño: Inicio, barra de arriba, barra de abajo, menú del computador y hojas «Nuevo» y «Cuenta» con las medidas del sistema de diseño; una sola flecha («›») en toda la app. |
 | 274 | 2026-12-09 | [070b277](https://github.com/puduhue/puduhue-terreno/tree/070b277) | Etapa 1 del rediseño: sistema de diseño (Administración › Sistema de diseño); posible duplicado y ya rendido con quién y cuándo también para quien revisa; Resumen a 1100 px sin cortes; accesibilidad del check list y de Ordeña. |
 | 273 | 2026-12-09 | [abc5913](https://github.com/puduhue/puduhue-terreno/tree/abc5913) | Hallazgos de ordeña: los cierra solo quien tiene «Cierra hallazgos» (Rafael), con foto de la solución opcional (servidor de Lechería v15). |
