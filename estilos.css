@@ -3805,3 +3805,8 @@ h3{font-size:var(--ds-f-fila)}
 #app .meter{border-radius:var(--ds-r-pildora)}
 /* Ordeña › Informes en un teléfono angosto: la tabla con letra de 12 (etiqueta), para que quepa sin deslizar (v271) */
 @media (max-width:420px){#app .odn-inf .odn-t :is(th,td){font-size:var(--ds-f-etiqueta)}#app .odn-inf .odn-t :is(th,td){padding-left:1px;padding-right:1px}}
+
+/* ===================== v278: fecha de las filas de Viviendas y Vehículos en el computador =====================
+   La fecha a la derecha de cada fila (.row .when) tenía 13 px solo en el teléfono (.mcard, dentro de una media query); en el computador
+   quedaba con 14 px, fuera del sistema de diseño. Ahora es la nota del sistema (13 px) en todos los tamaños. */
+#app .row .when{font-size:var(--ds-f-nota)}
