@@ -3498,3 +3498,94 @@ body.ordsala #tabbar,body.ordsala #lateral{display:none!important}
 .smord button[aria-selected="true"]{background:var(--sm-seg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 /* computador: las pestañas, del ancho de su contenido */
 @media (min-width:1100px){body.conlat :is(#app,.modal) .ds-pestanas{display:inline-flex;min-width:360px;max-width:100%}}
+
+/* ===================== v275: etapa 2 del rediseño (Inicio, barras, menú del computador, Nuevo y Cuenta) =====================
+   Pasa al sistema de diseño (v274) lo que se ve al entrar: tamaños de letra, pesos, radios y alturas de las piezas del Inicio, de la
+   barra de arriba (todas las pantallas), de la barra de abajo, del menú del computador y de las hojas «Nuevo» y «Cuenta».
+   Solo medidas y colores con nombre: no cambia qué hay en cada pantalla ni dónde está. */
+/* --- una sola flecha en toda la app: ICO.arrow es un «›» (antes «→» en Inicio, Bodega, Stock y Rendiciones) --- */
+:is(#app,.modal) svg.ico-chev{width:20px;height:20px;flex:none;color:var(--ds-sec)}
+/* --- barra de arriba (todas las pantallas) --- */
+#app .top .bar .ttl{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .top .bar .saved.est{position:relative;min-height:var(--ds-b-s);padding:0 var(--ds-e3);border-radius:var(--ds-r-pildora)}
+#app .top .bar .saved.est::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+#app .top .bar .saved.est>span{font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi)}
+#app .top .bar .back{position:relative;min-height:var(--ds-b-m)}
+/* --- Inicio: encabezado --- */
+#app .lx-hero .lx-date{font-size:var(--ds-f-texto);font-weight:var(--ds-w-normal)}
+#app .lx-hero .lx-h1{font-size:var(--ds-f-titulo);font-weight:var(--ds-w-negrita);letter-spacing:-.02em;line-height:1.15}
+#app .lx-hero .lx-sig{min-height:var(--ds-b-s);position:relative}
+#app .lx-hero .lx-sig>span{font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi)}
+#app .lx-hero .lx-sig::after,#app .lx-hero .lx-tema::after{content:"";position:absolute;left:-4px;right:-4px;top:-4px;bottom:-4px}
+#app .lx-hero .lx-tema{position:relative;width:var(--ds-b-s);height:var(--ds-b-s)}
+#app .lx-hero .lx-bus{min-height:var(--ds-campo);border-radius:var(--ds-r-m)}
+#app .lx-hero .lx-bus>span{font-size:var(--ds-f-fila)}
+#app .lx-hero .ini-i{border-radius:var(--ds-r-m)}
+#app .lx-hero .iacl{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-semi)}
+#app .lx-hero .iacn{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-negrita)}
+/* teléfono de menos de 360 px con «Tamaño de letra» Grande o Más grande: las etiquetas de los módulos se quedan en 12 px en la pantalla
+   (la letra de la app se amplía con zoom: 12 px ÷ zoom × zoom), para que «Rendiciones» no se encime con «Check list».
+   Antes de la v275 bajaban a 10 px en esos teléfonos. */
+@media (max-width:359px){html.letra-gr #app .lx-hero .iacl{font-size:calc(var(--ds-f-etiqueta) / var(--letra,1))}}
+/* --- Inicio: avisos («Te damos la bienvenida», «Tus datos») como los avisos del sistema --- */
+#app .lx-main .tip{border-radius:var(--ds-r-m);padding:var(--ds-e3) var(--ds-e4)}
+#app .lx-main .tip .tipt,#app .lx-main .tip .tipt b,#app .lx-main .tip .tipt .lnk{font-size:var(--ds-f-texto)}
+#app .lx-main .tip .tipx{position:relative;min-height:var(--ds-b-s);padding:0 var(--ds-e2);font-size:var(--ds-f-texto);font-weight:var(--ds-w-semi);border-radius:var(--ds-r-m)}
+#app .lx-main .tip .tipx::after,#app .lx-main .tip .tipt .lnk{position:relative}
+#app .lx-main .tip .tipx::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
+/* --- Inicio: tarjeta del fondo por rendir --- */
+#app .ifd{border-radius:var(--ds-r-m)}
+#app .ifd .ifdh b,#app .ifd .ifdx span,#app .ifd .ifds,#app .ifd .ifdst span,#app .ifd .ifdst b,#app .ifd span>b{font-size:var(--ds-f-nota)}
+#app .ifd .ifdb,#app .ifd .ifdb i{border-radius:var(--ds-r-pildora)}
+/* --- Inicio: «Resumen de tu equipo», «Para hoy», «En cifras» y «Lo último» --- */
+#app .jr-ini{border-radius:var(--ds-r-m)}
+#app .jr-ini .jr-ini-t b{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .jr-ini .jr-ini-t span{font-size:var(--ds-f-nota)}
+#app .jr-ini .jr-ini-c{font-size:var(--ds-f-seccion)}
+#app .lx-main .lx-h2{font-size:var(--ds-f-seccion);font-weight:var(--ds-w-negrita);letter-spacing:-.01em}
+#app .lx-main .lx-h2 .cnt{font-size:var(--ds-f-texto)}
+#app .lx-cont .lx-ct{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .lx-cont .lx-cw,#app .lx-cont .lx-cn{font-size:var(--ds-f-nota)}
+#app .ini-cif .icf,#app .ifd .ifdx{min-height:56px} /* filas: 56 px o más */
+#app .ini-cif .icf>span{font-size:var(--ds-f-texto)}
+#app .ini-cif .icf>b{font-size:var(--ds-f-seccion);font-weight:var(--ds-w-negrita)}
+#app .ini-cif .icf small{font-size:var(--ds-f-nota)}
+#app .bsqit .bsqtx b{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .bsqit .bsqd b{font-size:var(--ds-f-texto)}
+#app .bsqit .bsqic{border-radius:var(--ds-r-s)}
+#app .bsqit .xp,#app .lx-main .xp{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-semi);border-radius:var(--ds-r-pildora)}
+/* --- barra de abajo --- */
+#tabbar .tbt{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-semi)}
+#tabbar .tbav{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-negrita)}
+#tabbar .tbind{border-radius:var(--ds-r-l)}
+/* --- hojas («Nuevo», «Cuenta» y las demás) --- */
+.modal .sheet{border-top-left-radius:var(--ds-r-l);border-top-right-radius:var(--ds-r-l)}
+.modal .sheet .tbtir{border-radius:var(--ds-r-pildora)}
+.modal .sheet>h3{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-semi)}
+.modal .sheet .tbop span>b,.modal .sheet .tbnot-t>b{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+.modal .sheet .tbop select{border-radius:var(--ds-r-m)}
+.modal .sheet .tbop .sw-t{position:relative}
+.modal .sheet .tbop .sw-t::after{content:"";position:absolute;left:-4px;right:-4px;top:-7px;bottom:-7px}
+.modal .sheet .lx-sync{border-radius:var(--ds-r-m)}
+.modal .sheet .lx-sync .lx-synct{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+.modal .sheet .lnk{position:relative;font-size:var(--ds-f-texto)}
+.modal .sheet .lnk::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
+.modal .sheet .tbver{font-size:var(--ds-f-nota)}
+/* --- computador: menú de la izquierda, encabezado y hojas centradas --- */
+@media (min-width:1100px){
+  #lateral .lat-it{min-height:var(--ds-b-m);border-radius:var(--ds-r-s)}
+  #lateral .lat-it .lat-t{font-size:var(--ds-f-texto)}
+  #lateral .lat-it .lat-n{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-negrita)}
+  #lateral .lat-nuevo{min-height:var(--ds-b-m);border-radius:var(--ds-r-m)}
+  #lateral .lat-nuevo>span{font-size:var(--ds-f-texto);font-weight:var(--ds-w-semi)}
+  #lateral .lat-cta{min-height:var(--ds-b-l)}
+  #lateral .lat-ct b{font-size:var(--ds-f-texto)}
+  #lateral .lat-cta .tbav{font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-negrita)}
+  #lateral .lat-tema{width:var(--ds-b-s);height:var(--ds-b-s)}
+  body.conlat #app .top .bar .ttl{font-size:var(--ds-f-texto)}
+  body.conlat #app .lx-cont,body.conlat #app .lx-hero .lx-bus,body.conlat #app .lx-main .tip{border-radius:var(--ds-r-m)}
+  body.conlat #app .lx-cont{border-radius:var(--ds-r-s)}
+  body.conlat #app .ini-ultl .bsqit{border-radius:var(--ds-r-s)}
+  body.conlat .modal .sheet{border-radius:var(--ds-r-l)}
+  body.conlat .modal.anc>.sheet{border-radius:var(--ds-r-m)} /* «Nuevo» y «Cuenta» junto a su botón (v266) */
+}
