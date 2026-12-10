@@ -68,7 +68,8 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     Administración (sección v277 de estilos.css). Campos de 17 px con radio 12 (`#app main input/select/textarea`); nombres de campo 13.
     Tarjeta de cifras única: `.smres`, `.lx-stats` (en el teléfono la primera a lo ancho, 32 px) y `.jr-kpi` (Ordeña › Hoy y Resumen:
     un bloque con separadores, sin bordes por tarjeta). Los títulos de área o de paso con `style="font-size:22px"` pasaron a
-    `class="ds-f-seccion"` (20 px) y el texto de las descargas a `ds-f-nota`. Con esto toda la app usa el sistema de diseño.
+    `class="ds-f-seccion"` (20 px) y el texto de las descargas a `ds-f-nota`. Con esto toda la app usa el sistema de diseño. En la v278, la
+    fecha de las filas `.row .when` (Viviendas y Vehículos) quedó en 13 px también en el computador.
 - `sw.js`: service worker. Guarda la app para abrir sin señal (index.html, estilos.css y los módulos, en la caché de la versión),
   separa las bibliotecas en cachés propias y muestra las notificaciones.
 - `lib/<biblioteca>-<versión>/`: bibliotecas de terceros, sin cambios: MSAL 3.30.0 (inicio de sesión), SheetJS 0.20.3 mini (Excel; desde la v140, M-30; la carpeta de la 0.18.5 queda para los teléfonos sin actualizar),
