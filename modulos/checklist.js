@@ -559,8 +559,20 @@ function renderCLHub(){
       ${clHubVer().map(([t,a,nom,desc],i)=>`<button class="big ${i===1?"dev":"ent"}" data-a="${esc(a)}"><strong>${nom}</strong><span>${desc}</span><span><b>${clHubCnt(t)}</b></span></button>`).join("")}
     </div>
     ${(t=>t?rkEntrada(t):"")(clHubVer().map(x=>x[0])[0])} <!-- v264: el ranking del primer tipo que ve -->
+    ${typeof latAncho==="function"&&latAncho()?clHubPanelHTML():""}
   </main>`;
 }
+/* v279: en el computador, «En curso» (visitas sin cerrar, con su avance) y «Lo último» (las últimas cerradas, con su puntaje) */
+function clHubPanelHTML(){try{
+  const TV=["visitas","huespedes","bodega","camionetas"].filter(t=>permVeT(t)),f=v=>String(v.actualizado||v.fecha||""),fc=v=>String(v.cerrada||v.fecha||"");
+  const L=Object.values(VIS).filter(v=>v&&!v.anulada&&CLK[tipoDe(v)]&&TV.includes(tipoDe(v)));
+  const cur=L.filter(v=>v.estado!=="cerrada").sort((a,b)=>f(b).localeCompare(f(a))),ult=L.filter(v=>v.estado==="cerrada").sort((a,b)=>fc(b).localeCompare(fc(a))).slice(0,HUB_MAX);
+  const fila=v=>{const sc=puntaje(v),T=itemsDe(v).length,pct=T?Math.round(sc.rev/T*100):0;
+    return `<button class="lx-cont" data-a="clAbrir" data-id="${esc(v.id)}">${anillo(pct)}<span class="lx-ctx"><span class="lx-ct">Visita ${esc(v.n)} · ${esc(v.predio)}</span><span class="lx-cw">${esc([CLK[tipoDe(v)].titulo,fmtD(v.fecha),v.revisor].filter(Boolean).join(" · "))}</span><span class="lx-cn">${sc.rev} de ${T} ítems revisados</span></span>${ICO.arrow}</button>`};
+  return `<div class="hubpan">
+    <section class="lx-sec lx-hoy" aria-label="En curso"><h2 class="lx-h2">En curso<span class="cnt">${cur.length}</span></h2>${cur.length?`<div class="lx-conts">${cur.slice(0,HUB_MAX).map(fila).join("")}</div>${cur.length>HUB_MAX?`<p class="note hubmas">Y ${cur.length-HUB_MAX} más, en cada tipo de check list.</p>`:""}`:`<p class="hubvacio">No hay visitas sin cerrar.</p>`}</section>
+    <section class="ini-ult" aria-label="Lo último"><h2 class="lx-h2">Lo último</h2>${ult.length?`<div class="ini-ultl">${ult.map(disItVis).join("")}</div>`:`<p class="hubvacio">Todavía no hay visitas cerradas.</p>`}</section>
+  </div>`}catch(e){console.warn("check list, en curso",e);return ""}}
 function renderCL(){
   if(!permVeT(clTipo)){const h=clHubVer()[0];if(h)clTipo=h[0]} /* v264: un tipo que no ve no se muestra */
   const K=KC(),nAct=catalogoActivo().filter(i=>enTipo(clTipo,i.area)).length,nTot=CL_ITEMS.filter(i=>enTipo(clTipo,i.area)).length;
@@ -1549,4 +1561,4 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="278"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="279"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

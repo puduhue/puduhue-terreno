@@ -205,9 +205,24 @@ function renderAxHub(){
       <button class="big dev" data-a="axList" data-t="activo" style="border-left-color:var(--r-ink)"><strong>${AX.activo.nom}</strong><span>${esc(AX.activo.desc)}</span><span><b>${cnt(a=>a.tipo==="activo","entrega","entregas")}</b></span></button>
       <button class="big ent" data-a="axList" data-t="capacitacion"><strong>${AX.capacitacion.nom}</strong><span>${esc(AX.capacitacion.desc)}</span><span><b>${cnt(a=>a.tipo==="capacitacion","registro","registros")}</b></span></button>
     </div>
+    ${typeof latAncho==="function"&&latAncho()?axHubPanelHTML():""}
     <div class="pendslot">${slotHTML()}</div>
   </main>`;
 }
+/* v279: en el computador, debajo de las tarjetas, «Por terminar» (las actas en borrador de todos los tipos, con su avance) y «Lo
+   último» (las últimas cerradas). Benja (11-12-2026): «¿no crees que se ve medio vacío?». En el teléfono no cambia. */
+const HUB_MAX=6;
+function axHubPanelHTML(){try{
+  const L=Object.values(ACTAS).filter(a=>a&&!a.anulada),f=a=>String(a.actualizado||a.creado||a.fecha||"");
+  const bor=L.filter(a=>a.estado!=="cerrada").sort((a,b)=>f(b).localeCompare(f(a))),ult=L.filter(a=>a.estado==="cerrada").sort((a,b)=>f(b).localeCompare(f(a))).slice(0,HUB_MAX);
+  const fila=a=>{if(!esAx(a)){const done=ITEMS.filter(i=>(a.items&&a.items[i.k]||{}).v).length,pct=Math.round(done/ITEMS.length*100);
+      return `<button class="lx-cont" data-a="open" data-id="${esc(a.id)}">${anillo(pct)}<span class="lx-ctx"><span class="lx-ct">${a.tipo==="devolucion"?"Recepción":"Entrega"} de vivienda · ${esc(a.trabajador||"Sin nombre")}</span><span class="lx-cw">${esc([predioDe(a),a.vivienda].filter(Boolean).join(", ")||"Sin predio")}</span><span class="lx-cn">${done} de ${ITEMS.length} ítems revisados${quien(a.creadoPor)?" · "+esc(quien(a.creadoPor)):""}</span></span>${ICO.arrow}</button>`}
+    const m=axFaltantes(a).length;
+    return `<button class="lx-cont" data-a="axOpen" data-id="${esc(a.id)}">${anillo(Math.max(5,100-m*6))}<span class="lx-ctx"><span class="lx-ct">${esc(axTitulo(a))} · ${esc(axQuien(a))}</span><span class="lx-cw">${esc(axDonde(a)||"Sin datos")}</span><span class="lx-cn">${m?`${m} ${m===1?"dato pendiente":"datos pendientes"}`:"Lista para cerrar"}${quien(a.creadoPor)?" · "+esc(quien(a.creadoPor)):""}</span></span>${ICO.arrow}</button>`};
+  return `<div class="hubpan">
+    <section class="lx-sec lx-hoy" aria-label="Por terminar"><h2 class="lx-h2">Por terminar<span class="cnt">${bor.length}</span></h2>${bor.length?`<div class="lx-conts">${bor.slice(0,HUB_MAX).map(fila).join("")}</div>${bor.length>HUB_MAX?`<p class="note hubmas">Y ${bor.length-HUB_MAX} más, en cada tipo de acta.</p>`:""}`:`<p class="hubvacio">No hay actas en borrador.</p>`}</section>
+    <section class="ini-ult" aria-label="Lo último"><h2 class="lx-h2">Lo último</h2>${ult.length?`<div class="ini-ultl">${ult.map(a=>esAx(a)?disItAx(a,true):disItActa(a,true)).join("")}</div>`:`<p class="hubvacio">Todavía no hay actas cerradas.</p>`}</section>
+  </div>`}catch(e){console.warn("actas, por terminar",e);return ""}}
 let axQ="";
 function renderAxList(){
   const T=AX[axTipo],t=axQ.trim().toLowerCase();
@@ -832,4 +847,4 @@ function axXlsx(tipo,manual){return subirExcel("ax:"+tipo,manual,()=>axXlsxUploa
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_ACTAS_ENTREGA=true;
-window.MODV=window.MODV||{};window.MODV["actas-entrega"]="278"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["actas-entrega"]="279"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

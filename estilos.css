@@ -3810,3 +3810,22 @@ h3{font-size:var(--ds-f-fila)}
    La fecha a la derecha de cada fila (.row .when) tenía 13 px solo en el teléfono (.mcard, dentro de una media query); en el computador
    quedaba con 14 px, fuera del sistema de diseño. Ahora es la nota del sistema (13 px) en todos los tamaños. */
 #app .row .when{font-size:var(--ds-f-nota)}
+
+/* ===================== v279: Actas y Check list en el computador, con «Por terminar» y «Lo último» =====================
+   Benja (11-12-2026), viendo Actas en el computador: «¿no crees que se ve medio vacío?». Debajo de las tarjetas, dos bloques útiles
+   (los mismos del Inicio del computador): lo que está en borrador o en curso, con su avance, y lo último cerrado. Las tarjetas de
+   Actas van en una fila de 4 cuando hay ancho. Solo en el computador (body.conlat); el teléfono no cambia. */
+@media (min-width:1100px){
+  body.conlat .hubpan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;margin-top:24px}
+  body.conlat .hubpan>*{margin:0;min-width:0}
+  body.conlat .hubpan>.lx-hoy{box-shadow:none;border-radius:var(--ds-r-m)}
+  body.conlat .hubpan>.ini-ult{border-radius:var(--ds-r-m)}
+  body.conlat #app .hubpan .lx-h2{font-size:var(--ds-f-seccion);font-weight:var(--ds-w-negrita);letter-spacing:-.01em}
+  body.conlat #app .hubpan .lx-h2 .cnt{font-size:var(--ds-f-texto);font-weight:var(--ds-w-normal)}
+  body.conlat .hubpan .hubvacio{margin:4px 0 14px;font-size:var(--ds-f-texto);color:var(--ds-sec)}
+  body.conlat .hubpan .hubmas{margin:2px 0 12px}
+  body.conlat[data-pant="clhub"] .rkent{margin-top:14px}
+}
+@media (min-width:1360px){
+  body.conlat[data-pant="axhub"] .wrap>.start{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
