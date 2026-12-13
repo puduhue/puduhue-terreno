@@ -145,14 +145,27 @@ export class Avisos extends DurableObject {
   async rlMetas() { const m = await this.ctx.storage.list({ prefix: "rl:m:" }); const o = {}; for (const [k, v] of m) o[k.slice(5)] = v; return o; }
   async rlAplicar(cambios) {
     let seq = (await this.ctx.storage.get("rl:seq")) || 0; const S = this.ctx.storage, n = x => String(x).padStart(12, "0");
+    /* v243.4: el orden importa (si algo se corta a medias): el número, los datos, el lugar en el registro y al final el índice con la
+       versión. Antes el índice iba antes que los datos: si se cortaba ahí, quedaba la versión correcta sin datos y nadie la recibía. */
     for (const [id, c] of Object.entries(cambios || {})) {
-      const prev = await S.get("rl:m:" + id); if (prev && prev.s) await S.delete("rl:s:" + n(prev.s));
+      const prev = await S.get("rl:m:" + id);
       if (!c && (!prev || prev.borrado)) continue;
-      seq++; await S.put("rl:s:" + n(seq), id);
-      if (!c) { await S.put("rl:m:" + id, { borrado: true, s: seq }); await S.delete("rl:d:" + id); }
-      else { await S.put("rl:m:" + id, { ...c.meta, s: seq }); await S.put("rl:d:" + id, c.data); }
+      seq++; await S.put("rl:seq", seq);
+      if (!c) await S.delete("rl:d:" + id); else await S.put("rl:d:" + id, c.data);
+      await S.put("rl:s:" + n(seq), id);
+      await S.put("rl:m:" + id, c ? { ...c.meta, s: seq } : { borrado: true, s: seq });
+      if (prev && prev.s && prev.s !== seq) await S.delete("rl:s:" + n(prev.s));
     }
     await S.put("rl:seq", seq); try { await this.avisarQuitados(cambios); } catch (e) {} /* v235 */ return seq;
+  }
+  /* v243.4: las que quedaron a medias: índice sin datos, o sin su lugar en el registro de cambios (conciliar las vuelve a leer) */
+  async rlRevisar(metas) {
+    const S = this.ctx.storage, n = x => String(x).padStart(12, "0"), out = [];
+    for (const [id, m] of Object.entries(metas || {})) {
+      if (!m || m.borrado) continue;
+      if (!m.s || (await S.get("rl:s:" + n(m.s))) !== id || (await S.get("rl:d:" + id)) == null) out.push(id);
+    }
+    return out;
   }
   /* v235: documentos quitados por repetidos (r.quitados): una notificación a quien rinde, una vez por documento y solo si se
      quitó hace menos de 7 días. Sirve también cuando se quitan directo en OneDrive (llega por conciliar). */

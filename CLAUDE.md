@@ -86,7 +86,10 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   «Apps de terreno»); desde el v194, `rendod.js` guarda los registros de Rendiciones (`POST /od/rend`) y, desde el v195, sus archivos (`/od/subida`, sesión de carga; `/od/maestros`, `/od/celdas`, `/od/borrar`), y revisa quién puede cambiar
   qué (`revisarRendicion`; `OD_MODO` aviso/bloquear; `/od/avisos`). Desde el v196, `rendlee.js` también lee por las personas
   (`/od/rend/bajar` con copia en el Durable Object, `/od/rend/leer`, `/od/maestros/leer`, `/od/permisos/leer`, `/od/archivo`):
-  cada uno ve solo lo suyo y nadie necesita acceso a la carpeta (`OD_LEE`; `/yo` dice `odLee`). En la app (v194-v196):
+  cada uno ve solo lo suyo y nadie necesita acceso a la carpeta (`OD_LEE`; `/yo` dice `odLee`). Desde el v243.4, la copia de
+  Rendiciones en el Durable Object no queda a medias: `rlAplicar` guarda en orden (número, datos, lugar en el registro, índice) y
+  `conciliar` vuelve a leer primero las que quedaron con índice pero sin datos o sin lugar en el registro (`rlRevisar`); desde la
+  v282, la app pide Rendiciones desde el principio cada 12 horas (`RLT_K`, en `pullColCambios`). En la app (v194-v196):
   `odRendCol`, `odLeeCol`, `pullColSrv`, `metaRegistro`, `leerArchivo`, `odPedir` antes de
   `guardarConflicto` en index.html; `/yo` dice `odRend`. Plan completo: docs/plan_servidor_onedrive.md en herramientas. Se publica solo con
   GitHub Actions al subir cambios de `servidor/` a main. Desde el v243, `ordena.js` avisa cada «No cumple» del check list de ordeña
