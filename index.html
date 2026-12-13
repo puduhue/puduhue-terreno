@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vLLHNASF8jjA1pYJIt6QeaPvXnljr4NxscH4rE4Cv4Y=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cmsMFPI+ghZwCxYEQSR9I3yJd2lXZ6DHRUogzEzvBd0=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=280">
+<link rel="stylesheet" href="estilos.css?v=281">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="280";
+const APP_VER="281";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -488,7 +488,7 @@ async function pull(manual){
     guardarEtags();SYNC_INFO.ultima=new Date().toISOString();SYNC_INFO.error="";if(noWrite){noWrite=false;schedSync(1000)} /* v106 (A-03) */try{localStorage.setItem(LK,SYNC_INFO.ultima)}catch(e){}
     if(manual)toast(sinAccesoTxt()||(cambios?`Actualizado: ${cambios} ${cambios===1?"registro":"registros"} con cambios.`:"Todo al día."),sinAccesoTxt()?6000:0);
   }catch(e){SYNC_INFO.error=errMsg(e);Object.values(SNAP).forEach(x=>{if(x.err)x.err(e)});if(manual)toast(SYNC_INFO.error);if(e&&e.code==="forbidden")noWrite=true}
-  finally{pulling=false;SYNC_INFO.estado="";status();setTimeout(()=>{try{traspasarBodega()}catch(e){console.warn("traspaso bodega",e)}reintentarExcel().then(()=>{if(typeof rdExcelAlDia==="function")return rdExcelAlDia()}).catch(e=>console.warn("excel",e)); /* v280 */pdfsPendientes();leerPendientes();try{rdCompletarRut();rdSinJefaturaADirecto()}catch(e){console.warn("rut rendiciones",e)}abrirEnlace(true);try{pushSincronizar()}catch(e){};rdAgendaPublicar().catch(()=>{});setTimeout(mudanzaRevisar,500);enviarCorreosPend()},1500)}
+  finally{pulling=false;SYNC_INFO.estado="";status();setTimeout(()=>{try{traspasarBodega()}catch(e){console.warn("traspaso bodega",e)}reintentarExcel().then(()=>excelesAlDia()).catch(e=>console.warn("excel",e)); /* v280; v281: todos los Excel */pdfsPendientes();leerPendientes();try{rdCompletarRut();rdSinJefaturaADirecto()}catch(e){console.warn("rut rendiciones",e)}abrirEnlace(true);try{pushSincronizar()}catch(e){};rdAgendaPublicar().catch(()=>{});setTimeout(mudanzaRevisar,500);enviarCorreosPend()},1500)}
 }
 function errMsg(e){if(!e)return"Error desconocido.";if(e.code==="auth")return"Hay que iniciar sesión de nuevo para sincronizar.";if(e.code==="forbidden")return"Tu cuenta no tiene acceso a las carpetas de la app en OneDrive. Pide acceso a TI.";if(e.code==="network")return"Sin conexión con OneDrive.";if(e.code==="not_found")return"No se encontraron las carpetas de la app en OneDrive, o tu cuenta no tiene acceso. Pide ayuda a TI.";return"OneDrive respondió con un error"+(e.detail?": "+e.detail:".")}
 /* ---------- v132: sin acceso a la carpeta de un módulo (auditoría M-24) ----------
@@ -1297,6 +1297,14 @@ let PERM=(()=>{try{const x=JSON.parse(localStorage.getItem(PERM_K)||"null");retu
 let PERM_ETAG=PERM._etag||"",PERM_PEND=!!PERM._pend,PERM_ERR="",PERM_T=null,permQ="",permSolo=false;
 if(!PERM.nombres||typeof PERM.nombres!=="object")PERM.nombres={};
 function permLocal(){try{localStorage.setItem(PERM_K,JSON.stringify(Object.assign({},PERM,{_etag:PERM_ETAG,_pend:PERM_PEND})))}catch(e){}}
+/* v281: la última versión leída del servidor (PERM_BASE): al guardar, si el servidor tiene otra, se guarda esa con solo lo cambiado
+   en este equipo encima (antes se guardaba la lista entera de este equipo y se perdía lo que otro equipo cambió entremedio) */
+const PERM_BK="actas-permisos-base";
+let PERM_BASE=(()=>{try{const x=JSON.parse(localStorage.getItem(PERM_BK)||"null");return x&&x.personas?x:null}catch(e){return null}})();
+function permBase(){PERM_BASE={personas:JSON.parse(JSON.stringify(PERM.personas||{})),nombres:JSON.parse(JSON.stringify(PERM.nombres||{}))};try{localStorage.setItem(PERM_BK,JSON.stringify(PERM_BASE))}catch(e){}}
+function permMezclar(srv){const B=PERM_BASE||{personas:{},nombres:{}},out={personas:Object.assign({},srv.personas||{}),nombres:Object.assign({},srv.nombres||{})};
+  for(const s of ["personas","nombres"]){const L=PERM[s]||{},b=B[s]||{};new Set(Object.keys(L).concat(Object.keys(b))).forEach(k=>{if(JSON.stringify(L[k])!==JSON.stringify(b[k])){if(L[k]===undefined)delete out[s][k];else out[s][k]=L[k]}})}
+  return out}
 const permNorm=c=>String(c||"").trim().toLowerCase();
 function permDe(m,c){const p=PERM.personas[permNorm(c)]||{},n=v=>v==="no"||(v==="ver"&&!(PERM_MOD[m]&&PERM_MOD[m].soloVer))?v:"agregar";
   if(CL_SUB.includes(m))return n(p[m]!==undefined?p[m]:p.cl); /* v264 */
@@ -1329,16 +1337,18 @@ async function permPull(){
   if(PERM_PEND&&esAdmin())return await permSubir();
   {const j=await odPedir("/od/permisos/leer",{}); /* v196; v215: también el administrador; v222: siempre por el servidor */
     if(j.vacio){if(!Object.keys(PERM.personas).length)return false;PERM=permVacio();PERM_ETAG="";permLocal();return true}
-    if(j.eTag===PERM_ETAG)return false;const x=j.datos||{};
-    PERM={personas:x.personas||{},nombres:x.nombres&&typeof x.nombres==="object"?x.nombres:{},actualizado:x.actualizado||"",por:x.por||""};PERM_ETAG=j.eTag||"";permLocal();return true}
+    if(j.eTag===PERM_ETAG){if(!PERM_BASE)permBase();return false}const x=j.datos||{}; /* v281: punto de partida para mezclar */
+    PERM={personas:x.personas||{},nombres:x.nombres&&typeof x.nombres==="object"?x.nombres:{},actualizado:x.actualizado||"",por:x.por||""};PERM_ETAG=j.eTag||"";permLocal();permBase();return true}
 }
 async function permSubir(){
   if(!esAdmin())return false;
   if(!DB||navigator.onLine===false){PERM_PEND=true;PERM_ERR="";permLocal();return false}
-  const body=JSON.stringify({v:1,personas:PERM.personas,nombres:PERM.nombres,actualizado:PERM.actualizado,por:PERM.por},null,1);
-  const put=async()=>odPedir("/od/permisos",{datos:JSON.parse(body)}); /* v214: por el servidor; v222: siempre */
-  try{const it=await put();
-    PERM_ETAG=(it&&it.eTag)||"";PERM_PEND=false;PERM_ERR="";permLocal();return true}
+  try{ /* v281: antes de guardar, la versión del servidor; si cambió desde la que se leyó, se mezcla */
+    let srv=null;try{const j=await odPedir("/od/permisos/leer",{});if(j&&!j.vacio&&j.eTag&&j.eTag!==PERM_ETAG)srv=j.datos||{}}catch(e){if(!(e&&e.code==="not_found"))throw e}
+    if(srv&&PERM_BASE){const m=permMezclar(srv);PERM.personas=m.personas;PERM.nombres=m.nombres}
+    const body=JSON.stringify({v:1,personas:PERM.personas,nombres:PERM.nombres,actualizado:PERM.actualizado,por:PERM.por},null,1);
+    const it=await odPedir("/od/permisos",{datos:JSON.parse(body)}); /* v214: por el servidor; v222: siempre */
+    PERM_ETAG=(it&&it.eTag)||"";PERM_PEND=false;PERM_ERR="";permLocal();permBase();if(srv&&view==="perm")render();return true}
   catch(e){console.error(e);PERM_PEND=true;PERM_ERR=errMsg(e);permLocal();return false}}
 function permCambio(){
   PERM.actualizado=new Date().toISOString();PERM.por=(ME&&ME.nombre)||"";PERM_PEND=true;permLocal();
@@ -3290,10 +3300,10 @@ async function subirExcel(clave,manual,fn){
      pull() volvía sin bajar nada y el Excel se escribía con lo que hubiera */
   try{let esp=0;while(pulling&&esp<480){await new Promise(r=>setTimeout(r,250));esp++}if(pulling)throw{code:"sinDatos"};
     const antes=SYNC_INFO.ultima;await pull(false);if(SYNC_INFO.error||!SYNC_INFO.ultima||SYNC_INFO.ultima===antes)throw{code:"sinDatos"}
-    if(/^rend:/.test(clave)&&SIN_ACCESO.rendiciones)throw{code:"sinDatos"}} /* v280: sin leer Rendiciones, su Excel no se reescribe */
+    if(SIN_ACCESO[xlsCol(clave)])throw{code:"sinDatos"}} /* v280: sin leer la carpeta, su Excel no se reescribe (v281: todos los módulos) */
   catch(e){XPEND[clave]=1;xpendSave();if(manual)toast("No se actualizaron los datos desde OneDrive, así que no se reescribió el Excel. Se intentará de nuevo.");return false}
   if(pend()){try{await sync()}catch(e){}}
-  try{await fn();delete XPEND[clave];xpendSave();if(manual)toast("Excel actualizado en OneDrive.");return true}
+  try{const f0=xlsFirmaDe(clave);await fn();delete XPEND[clave];xpendSave();xlsMarcar(clave,f0); /* v281 */if(manual)toast("Excel actualizado en OneDrive.");return true}
   catch(e){console.warn("excel",clave,e);XPEND[clave]=1;xpendSave();
     if(excelBloqueado(e)){toast("El Excel está abierto por otra persona en este momento. Se actualizará solo cuando lo cierren.");}
     else if(manual)toast("No se pudo guardar el Excel: "+errMsg(e));
@@ -3303,6 +3313,46 @@ async function reintentarExcel(){
   if(!DB||navigator.onLine===false||syncing)return;const ks=Object.keys(XPEND);if(!ks.length)return;
   for(const k of ks){if(k==="stock"){delete XPEND.stock;xpendSave();await stockExcel();continue}if(k==="actas")await subirExcel("actas",false,actasXlsxUpload);else if(k.startsWith("ax:"))await subirExcel(k,false,()=>axXlsxUpload(k.slice(3)));else if(/^(visitas|bodega|camionetas|huespedes):/.test(k)){const t=k.slice(0,k.indexOf(":"));await subirExcel(k,false,()=>clXlsxUpload(k.slice(t.length+1),t))} /* v151: también camionetas y casas de huéspedes */else if(k.startsWith("rend:"))await subirExcel(k,false,()=>rdXlsxUpload(k.slice(5)))}
 }
+/* ---------- v281: todos los Excel consolidados al día ----------
+   Benja (13-12-2026), después de la v280 (Excel del mes de Rendiciones): «revisar que no ocurra algo parecido en todos los otros
+   Excel». Cada Excel consolidado tiene una firma con lo que muestra. Después de cada sincronización completa (sin errores, con la
+   carpeta leída, nada del equipo por subir y la bajada de hace menos de 2 minutos), el equipo que puede escribirlo lo rearma con esos
+   datos si la firma cambió desde la última vez que lo escribió: también cuando el cambio lo hizo otra persona o cuando la escritura
+   anterior falló en otro teléfono. Lo hacen solo los equipos del administrador y de Contabilidad (con «agregar» en el módulo): por
+   defecto todos tienen «agregar», y así no rearman el mismo Excel decenas de teléfonos; quien hace algo en su teléfono lo sigue
+   escribiendo como antes. Como mucho 3 por vez y cada uno como mucho cada 3 minutos. La primera vez en un equipo: Contabilidad
+   rearma los de Rendiciones (v280) y el administrador, todos; los demás toman lo que hay como punto de partida. */
+const xlsCol=c=>/^rend:/.test(c)?"rendiciones":/^(actas$|ax:)/.test(c)?"actas":/^(visitas|bodega|camionetas|huespedes):/.test(c)?"visitas":"";
+function xlsFirma(F){const t=F.map(x=>x.join("|")).sort().join("\n");let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return F.length+":"+(h>>>0).toString(36)}
+const xlsFila=r=>[r.id,r.estado||"",r.anulada?1:0,(r.estado==="cerrada"||r.anulada)?(r.actualizado||""):""]; /* de un borrador solo cuenta que exista */
+function xlsLista(){const L=[];
+  try{if(typeof actasXlsxUpload==="function"){const A=()=>Object.values(ACTAS).filter(a=>a&&a._col!=="visitas"&&!esAx(a));
+    if(A().length)L.push({clave:"actas",col:"actas",puede:()=>esAdmin()||(esContab()&&permAgrega("ax")),firma:()=>xlsFirma(A().map(xlsFila)),subir:()=>actasXlsxUpload()})}}catch(e){}
+  try{if(typeof axXlsxUpload==="function"&&typeof AX==="object")Object.keys(AX).forEach(t=>{const A=()=>Object.values(ACTAS).filter(a=>a&&a.tipo===t);
+    if(A().length)L.push({clave:"ax:"+t,col:"actas",puede:()=>esAdmin()||(esContab()&&permAgrega("ax")),firma:()=>xlsFirma(A().map(xlsFila)),subir:()=>axXlsxUpload(t)})})}catch(e){}
+  try{if(typeof clXlsxUpload==="function"){const P={};Object.values(VIS).forEach(v=>{if(!v||!v.predio||!(v.estado==="cerrada"||v.anulada))return;const t=tipoDe(v);if(CLK[t])P[t+":"+v.predio]=[t,v.predio]});
+    Object.entries(P).forEach(([k,[t,p]])=>L.push({clave:k,col:"visitas",puede:()=>esAdmin()||(esContab()&&permAgregaT(t)),firma:()=>xlsFirma(visitasDe(p,t).filter(v=>v.estado==="cerrada"||v.anulada).map(xlsFila)),subir:()=>clXlsxUpload(p,t)}))}}catch(e){}
+  try{if(typeof rdXlsxUpload==="function")[...new Set(Object.values(REND).filter(r=>r&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort().forEach(p=>
+    L.push({clave:"rend:"+p,col:"rendiciones",puede:()=>esContab(),firma:()=>rdFirmaMes(p),subir:()=>rdXlsxUpload(p),primera:true,legado:"pdh-rdxls-firma:"+p}))}catch(e){}
+  return L}
+const XLS_K=c=>"pdh-xls-firma:"+c,XLS_T=c=>"pdh-xls-hora:"+c,XLS_CADA=180e3,XLS_MAX=3;
+function xlsFirmaDe(clave){try{const d=xlsLista().find(x=>x.clave===clave);return d?d.firma():""}catch(e){return ""}}
+function xlsMarcar(clave,f){if(!f)return;try{localStorage.setItem(XLS_K(clave),f);localStorage.setItem(XLS_T(clave),String(Date.now()))}catch(e){}}
+const xlsListo=col=>!!(DB&&navigator.onLine!==false&&!syncing&&!pulling&&!SYNC_INFO.error&&!SIN_ACCESO[col]&&window.XLSX&&SYNC_INFO.ultima
+  &&Date.now()-Date.parse(SYNC_INFO.ultima)<120e3&&!pend());
+let XLS_CORRE=false;
+async function excelesAlDia(){
+  if(XLS_CORRE||!DB)return 0;XLS_CORRE=true;let hechos=0;
+  try{for(const d of xlsLista()){
+      if(hechos>=XLS_MAX)break;
+      let ok=false;try{ok=!!d.puede()}catch(e){}if(!ok||XPEND[d.clave]||!xlsListo(d.col))continue;
+      const f=d.firma();let g="",t=0;try{g=localStorage.getItem(XLS_K(d.clave))||(d.legado&&localStorage.getItem(d.legado))||"";t=+localStorage.getItem(XLS_T(d.clave))||0}catch(e){}
+      if(g===f)continue;
+      if(!g&&!d.primera&&!esAdmin()){xlsMarcar(d.clave,f);try{localStorage.removeItem(XLS_T(d.clave))}catch(e){}continue} /* primera vez aquí: punto de partida */
+      if(Date.now()-t<XLS_CADA)continue; /* este Excel se escribió hace poco: en la próxima */
+      try{await d.subir();hechos++;xlsMarcar(d.clave,f)}catch(e){console.warn("excel al día",d.clave,e);break}}} /* p. ej., abierto por otra persona: en la próxima */
+  catch(e){console.warn("excel al día",e)}finally{XLS_CORRE=false}
+  return hechos}
 /* ---------- Excel consolidado de actas de vivienda ---------- */
 function actasXlsxBuild(){
   const L=Object.values(ACTAS).filter(a=>a._col!=="visitas"&&!esAx(a)).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
@@ -4102,12 +4152,12 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=280"></script>
-<script src="modulos/bodega.js?v=280"></script>
-<script src="modulos/rendiciones.js?v=280"></script>
-<script src="modulos/actas-entrega.js?v=280"></script>
-<script src="modulos/ordena.js?v=280"></script>
-<script src="modulos/diseno.js?v=280"></script>
+<script src="modulos/checklist.js?v=281"></script>
+<script src="modulos/bodega.js?v=281"></script>
+<script src="modulos/rendiciones.js?v=281"></script>
+<script src="modulos/actas-entrega.js?v=281"></script>
+<script src="modulos/ordena.js?v=281"></script>
+<script src="modulos/diseno.js?v=281"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */

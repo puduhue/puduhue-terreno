@@ -47,6 +47,8 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     casilla en Permisos › Ordeña, acción `permOrdCierra`; `ordCierra`, y `ORD.cierran` de `/api/admin/yo` para decir quién cierra).
     Al cerrar (`ordCerrarH`, hoja propia; `ordCerrarOk`) se puede agregar una foto de la solución: Cámara y Galería en el teléfono,
     «Subir foto» en el computador (`ordSolFotoHTML`, `compress`); se sube a `/api/admin/foto` y queda en `seguimiento.foto`.
+    Desde la v281, la lista de acceso (`ordPermGuardar`) y la de avisos (`ordAvisosGuardar`) se vuelven a leer justo antes de guardarlas
+    (se guardan enteras); si no se pueden leer, no se guardan.
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
@@ -128,6 +130,7 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
 | (v139, tras `function status()`) | `v139: número en el ícono de la app` | Número en el ícono (insignia/insigniaYa, setAppBadge; base «puduhue-insignia» que lee sw.js; el servidor manda el número con insigniaDe en servidor/push.js) y hoja «Subiendo fotos» al cerrar (esperarFotos, llamada en los 5 cierres) |
 | (v132 y v192, antes de `function errSubida`) | `sin acceso a la carpeta de un módulo` | Sin acceso a una carpeta de OneDrive, los demás módulos siguen: `SIN_ACCESO[col]` («forbidden», «not_found» o «escritura»), `pullAcceso`, `sinAccesoTxt(col)` (el aviso) y `sinAccesoTrasRender` (aviso arriba de la pantalla del módulo). Desde la v192 el aviso general no nombra los módulos que la persona no ve (`sinAccesoVe`, `COL_PERM`), sin acceso a ninguna carpeta usa el texto general de `errMsg`, y no se repite arriba si lo pendiente (`pendHTML`) ya lo dice |
 | (v184, antes de `const TB_RAIZ=`) | `escritorio: menú lateral` | Solo con 1.100 px de ancho o más: menú fijo a la izquierda (`#lateral`, `latSync` después de `tbSync` en cada render; `latAncho`, `latModDe`) en lugar de la barra de abajo. Sus botones usan la acción `latIr` (al inicio de `onClickAccion`): guarda con `flush`, suelta el registro abierto (`cur`, `clv`, `cbv`, `rdv`, `rdd`) y sigue con la acción de siempre. `body.conlat` y `body[data-pant]` (la pantalla abierta) solo existen con el menú. El CSS está al final de estilos.css, todo dentro de `@media (min-width:1100px)`: bajo ese ancho no cambia nada |
+| (v281, antes de «Excel consolidado de actas de vivienda») | `v281: todos los Excel consolidados al día` | `excelesAlDia` (al final de cada `pull`, después de `reintentarExcel`): cada Excel consolidado de `xlsLista` (Actas de vivienda, Vehículos, Activos fijos, Capacitaciones, Check list por tipo y predio, Rendiciones por mes) tiene una firma con lo que muestra (`xlsFirma`, `xlsFila`: de un borrador solo cuenta que exista); el equipo del administrador o de Contabilidad (con «agregar» en el módulo o tipo; en Rendiciones, Contabilidad) lo rearma si cambió desde la última vez que lo escribió (`pdh-xls-firma:<clave>`), solo justo después de una sincronización completa, como mucho 3 por vez y cada uno cada 3 minutos (`pdh-xls-hora:<clave>`). Los teléfonos de terreno no rearman nada (por defecto todos tienen «agregar»): quien hace algo lo sigue escribiendo como antes. La primera vez en un equipo, solo el administrador (todos) y Contabilidad (Rendiciones) escriben; los demás toman la firma como punto de partida. `subirExcel` no escribe si la sincronización no pudo leer la carpeta del módulo (`xlsCol`, `SIN_ACCESO`). Permisos por persona: `permSubir` lee antes la versión del servidor y, si cambió, guarda esa con lo cambiado aquí encima (`PERM_BASE`, `permMezclar`) |
 | 2423-2498 | `---------- Inicio ----------` | Pantalla de inicio |
 | 2499-fin | `Actualización automática` | Aviso de versión nueva |
 
@@ -144,6 +147,8 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   completa (sin errores, con Rendiciones leída y nada del equipo por subir), si cambió algo de ese mes (`rdExcelAlDia`, `rdFirmaMes`,
   firma guardada en `pdh-rdxls-firma:<mes>` al escribir con `rdXlsxUpload`); antes solo cuando Contabilidad hacía algo en su equipo.
   `subirExcel` (index.html) no escribe el de Rendiciones si la sincronización no pudo leer esa carpeta (`SIN_ACCESO.rendiciones`).
+  Desde la v281 eso vale para todos los Excel consolidados (ver «v281: todos los Excel consolidados al día» en el mapa del código general) y el PDF de la
+  rendición en OneDrive se rehace al contabilizarla (`rdArchivos`, con el N° de asiento).
   Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
   (vista rdcol, rdColClick; escribe celda por celda en el Excel de _maestros con la API de Excel). Desde la v183, antes de
   `disConfHTML`: datos por corregir (`rdcItems` junta lo que falta, lo pedido al revisar y las reglas contables; `rdcResumenHTML` es el
