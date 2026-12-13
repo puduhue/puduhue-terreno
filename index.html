@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-52jV9TN4kdtXlezp8B81f6TENravxoS7wePpq5NwrQo=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vLLHNASF8jjA1pYJIt6QeaPvXnljr4NxscH4rE4Cv4Y=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=279">
+<link rel="stylesheet" href="estilos.css?v=280">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="279";
+const APP_VER="280";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -488,7 +488,7 @@ async function pull(manual){
     guardarEtags();SYNC_INFO.ultima=new Date().toISOString();SYNC_INFO.error="";if(noWrite){noWrite=false;schedSync(1000)} /* v106 (A-03) */try{localStorage.setItem(LK,SYNC_INFO.ultima)}catch(e){}
     if(manual)toast(sinAccesoTxt()||(cambios?`Actualizado: ${cambios} ${cambios===1?"registro":"registros"} con cambios.`:"Todo al día."),sinAccesoTxt()?6000:0);
   }catch(e){SYNC_INFO.error=errMsg(e);Object.values(SNAP).forEach(x=>{if(x.err)x.err(e)});if(manual)toast(SYNC_INFO.error);if(e&&e.code==="forbidden")noWrite=true}
-  finally{pulling=false;SYNC_INFO.estado="";status();setTimeout(()=>{try{traspasarBodega()}catch(e){console.warn("traspaso bodega",e)}reintentarExcel();pdfsPendientes();leerPendientes();try{rdCompletarRut();rdSinJefaturaADirecto()}catch(e){console.warn("rut rendiciones",e)}abrirEnlace(true);try{pushSincronizar()}catch(e){};rdAgendaPublicar().catch(()=>{});setTimeout(mudanzaRevisar,500);enviarCorreosPend()},1500)}
+  finally{pulling=false;SYNC_INFO.estado="";status();setTimeout(()=>{try{traspasarBodega()}catch(e){console.warn("traspaso bodega",e)}reintentarExcel().then(()=>{if(typeof rdExcelAlDia==="function")return rdExcelAlDia()}).catch(e=>console.warn("excel",e)); /* v280 */pdfsPendientes();leerPendientes();try{rdCompletarRut();rdSinJefaturaADirecto()}catch(e){console.warn("rut rendiciones",e)}abrirEnlace(true);try{pushSincronizar()}catch(e){};rdAgendaPublicar().catch(()=>{});setTimeout(mudanzaRevisar,500);enviarCorreosPend()},1500)}
 }
 function errMsg(e){if(!e)return"Error desconocido.";if(e.code==="auth")return"Hay que iniciar sesión de nuevo para sincronizar.";if(e.code==="forbidden")return"Tu cuenta no tiene acceso a las carpetas de la app en OneDrive. Pide acceso a TI.";if(e.code==="network")return"Sin conexión con OneDrive.";if(e.code==="not_found")return"No se encontraron las carpetas de la app en OneDrive, o tu cuenta no tiene acceso. Pide ayuda a TI.";return"OneDrive respondió con un error"+(e.detail?": "+e.detail:".")}
 /* ---------- v132: sin acceso a la carpeta de un módulo (auditoría M-24) ----------
@@ -3289,7 +3289,8 @@ async function subirExcel(clave,manual,fn){
   /* v131 (M-05): se espera a que termine la bajada en curso (hasta 2 minutos) y se exige una bajada completa; antes, a los 10 s
      pull() volvía sin bajar nada y el Excel se escribía con lo que hubiera */
   try{let esp=0;while(pulling&&esp<480){await new Promise(r=>setTimeout(r,250));esp++}if(pulling)throw{code:"sinDatos"};
-    const antes=SYNC_INFO.ultima;await pull(false);if(SYNC_INFO.error||!SYNC_INFO.ultima||SYNC_INFO.ultima===antes)throw{code:"sinDatos"}}
+    const antes=SYNC_INFO.ultima;await pull(false);if(SYNC_INFO.error||!SYNC_INFO.ultima||SYNC_INFO.ultima===antes)throw{code:"sinDatos"}
+    if(/^rend:/.test(clave)&&SIN_ACCESO.rendiciones)throw{code:"sinDatos"}} /* v280: sin leer Rendiciones, su Excel no se reescribe */
   catch(e){XPEND[clave]=1;xpendSave();if(manual)toast("No se actualizaron los datos desde OneDrive, así que no se reescribió el Excel. Se intentará de nuevo.");return false}
   if(pend()){try{await sync()}catch(e){}}
   try{await fn();delete XPEND[clave];xpendSave();if(manual)toast("Excel actualizado en OneDrive.");return true}
@@ -4101,12 +4102,12 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=279"></script>
-<script src="modulos/bodega.js?v=279"></script>
-<script src="modulos/rendiciones.js?v=279"></script>
-<script src="modulos/actas-entrega.js?v=279"></script>
-<script src="modulos/ordena.js?v=279"></script>
-<script src="modulos/diseno.js?v=279"></script>
+<script src="modulos/checklist.js?v=280"></script>
+<script src="modulos/bodega.js?v=280"></script>
+<script src="modulos/rendiciones.js?v=280"></script>
+<script src="modulos/actas-entrega.js?v=280"></script>
+<script src="modulos/ordena.js?v=280"></script>
+<script src="modulos/diseno.js?v=280"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */
