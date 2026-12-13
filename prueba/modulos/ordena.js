@@ -654,8 +654,9 @@ async function ordAvisosCargar(){if(ORD.avisos||ORD._avc||!(typeof esAdmin==="fu
   try{const r=await srvFetch("/ord/avisos");const j=await r.json();if(r.ok)ORD.avisos=j.correos||[];else ORD.avisosErr=j.error||"No se pudo traer la lista de avisos."}
   catch(e){ORD.avisosErr="No se pudo traer la lista de avisos."}finally{ORD._avc=0;if(view==="perm"||view==="ord")render();const h=document.querySelector(".permsheet [data-c]");if(h&&view==="perm")permHoja(h.dataset.c)}}
 async function ordAvisosGuardar(correo,si){ /* v281: la lista se guarda entera: se vuelve a leer justo antes */
+  ORD._avg=1;
   try{const r0=await srvFetch("/ord/avisos");const j0=await r0.json();if(!r0.ok)throw j0;ORD.avisos=j0.correos||[]}
-  catch(e){toast("No se pudo leer la lista de avisos, así que no se guardó el cambio: "+((e&&(e.error||e.message))||"error"),5000);return}
+  catch(e){ORD._avg=0;toast("No se pudo leer la lista de avisos, así que no se guardó el cambio: "+((e&&(e.error||e.message))||"error"),5000);return}
   const L=new Set(ORD.avisos||[]);if(si)L.add(correo);else L.delete(correo);ORD._avg=1;
   try{const r=await srvFetch("/ord/avisos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({correos:[...L]})});const j=await r.json();if(!r.ok)throw j;ORD.avisos=j.correos||[];toast(si?"Recibirá una notificación por cada «No cumple».":"Ya no recibirá los avisos de «No cumple».")}
   catch(e){toast("No se pudo guardar: "+((e&&e.error)||"error"),5000)}finally{ORD._avg=0;const h=document.querySelector(".permsheet [data-c]");if(h)permHoja(h.dataset.c);else render()}}
@@ -718,13 +719,15 @@ function ordPermHojaHTML(c){if(!ordAdmin())return "";
 function ordAvisoCasillaHTML(correo){if(!(typeof esAdmin==="function"&&esAdmin()))return "";if(!ORD.avisos){ordAvisosCargar();return ORD.avisosErr?`<p class="note">${esc(ORD.avisosErr)}</p>`:""}
   return `<label class="permaviso"><input type="checkbox" data-a="permOrdAviso" data-c="${esc(correo)}" ${ORD.avisos.includes(correo)?"checked":""} ${ORD._avg?"disabled":""}> Recibe una notificación por cada «No cumple» (sala, turno, quién y por qué)</label>`}
 async function ordPermGuardar(c,rol,salas,cierra){
-  /* v281: la lista se guarda entera: se vuelve a leer justo antes, para no borrar lo que otro equipo cambió; si no se puede, no se guarda */
+  /* v281: la lista se guarda entera: se vuelve a leer justo antes, para no borrar lo que otro equipo cambió; si no se puede, no se
+     guarda. «Guardando» desde que empieza a leer. */
+  ORD._guardando=1;
   try{const j=await ordApi("/api/admin/personas");if(j&&Array.isArray(j.personas))ORD.personas=j.personas;else throw{message:"respuesta sin lista"}}
-  catch(e){toast("No se pudo leer la lista de Ordeña, así que no se guardó el cambio: "+((e&&e.message)||"error"),5000);return}
+  catch(e){ORD._guardando=0;toast("No se pudo leer la lista de Ordeña, así que no se guardó el cambio: "+((e&&e.message)||"error"),5000);return}
   const L=(ORD.personas||[]).slice(),p=ordPersDe(c),i=p?L.indexOf(p):-1,cs=ordCorreosDe(permNorm(c));
-  const correo=(p&&p.correo)||cs.find(x=>/@puduhue\.cl$/i.test(x));if(!correo){toast("Para ver Ordeña necesita un correo @puduhue.cl.");return}
+  const correo=(p&&p.correo)||cs.find(x=>/@puduhue\.cl$/i.test(x));if(!correo){ORD._guardando=0;toast("Para ver Ordeña necesita un correo @puduhue.cl.");return}
   const per=permPersonas().find(x=>x.c===c),nombre=(p&&p.nombre)||(per&&per.n!==per.c&&per.n)||correo;
-  if(rol==="no"){if(i<0)return;L.splice(i,1)}
+  if(rol==="no"){if(i<0){ORD._guardando=0;return}L.splice(i,1)}
   else{const ci=cierra===undefined?!!(p&&p.cierra):!!cierra; /* v273: «Cierra hallazgos» se conserva al cambiar el nivel */
     const np=Object.assign({nombre,correo,rol},rol==="enc"?{salas:salas||[]}:{},ci?{cierra:true}:{});if(i>=0)L[i]=np;else L.push(np)}
   ORD._guardando=1;const h=document.querySelector(".permsheet [data-c]");if(h)permHoja(c);
