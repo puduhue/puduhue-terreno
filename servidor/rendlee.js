@@ -62,8 +62,11 @@ export async function conciliar(env, avisos, forzar = false, ahora = Date.now())
     url = j["@odata.nextLink"] || null;
   }
   const metas = await avisos.rlMetas(), cambios = {};
+  /* v243.4: primero las que quedaron a medias en la copia (índice sin datos o sin su lugar en el registro): con la versión correcta
+     en el índice, antes no se volvían a leer nunca y ningún equipo las recibía */
+  const malas = new Set(avisos.rlRevisar ? (await avisos.rlRevisar(metas)).filter(id => vistos[id]) : []);
   /* v240: como máximo MAX_CONCILIAR por vez (cada /content es una redirección que cuenta como otro subpedido); el resto, la vez siguiente */
-  const leer = Object.keys(vistos).filter(id => !metas[id] || metas[id].borrado || metas[id].e !== vistos[id].eTag).slice(0, MAX_CONCILIAR);
+  const leer = [...malas].concat(Object.keys(vistos).filter(id => !malas.has(id) && (!metas[id] || metas[id].borrado || metas[id].e !== vistos[id].eTag))).slice(0, MAX_CONCILIAR);
   await enParalelo(leer, 6, async id => {
     const r = await graphApp(env, `/drives/${d}/items/${vistos[id].id}/content`); if (!r.ok) return;
     let x = null; try { x = await r.json(); } catch (e) { return; }
