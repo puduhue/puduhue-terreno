@@ -34,6 +34,7 @@ function fdPadronDatos(){return{mostrar:fdVisible(), /* v186: el servidor avisa 
   personas:colabs().filter(c=>c.rut&&c.activo!==false).map(c=>{const o=orgPorRut(c.rut);return{rut:c.rut,nombre:c.nombre,correos:correosDe(c),org:o?{codigo:o[0],nombre:o[1]}:null}}),contab:contabCorreos()}}
 async function fdPadron(forzar){
   if(!esContab()||(!forzar&&Date.now()-FD_PADRON_OK<30*60e3))return;
+  try{await rdMaePull()}catch(e){} /* v281: la última lista de colaboradores */
   const d=fdPadronDatos();if(d.personas.length<3)return;
   try{const r=await srvFetch("/fondo/padron",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}); /* v141 (M-26) */if(r.ok)FD_PADRON_OK=Date.now();else console.warn("padrón",r.status)}
   catch(e){console.warn("padrón",e)}
@@ -1226,6 +1227,7 @@ async function rdAgendaPublicar(forzar){
   if(!esContab())return false; /* v134 (M-20): el servidor la acepta solo de Contabilidad y el administrador */
   /* solo con datos recién sincronizados, para no pisar la agenda con una copia vieja */
   if(!forzar&&(!SYNC_INFO.ultima||Date.now()-Date.parse(SYNC_INFO.ultima)>15*60e3))return false;
+  if(SIN_ACCESO.rendiciones)return false; /* v281: si la sincronización no pudo leer Rendiciones, la copia puede ser vieja */
   const ag=rdAgenda(),h=hashTxt(JSON.stringify(ag));let prev=null;try{prev=JSON.parse(localStorage.getItem(AGENDA_K)||"null")}catch(e){}
   if(!forzar&&prev&&prev.h===h&&Date.now()-prev.t<6*3600e3)return false;
   AGENDA_ENVIANDO=true;
@@ -1838,6 +1840,7 @@ async function rdFinnEnviar(){
   r.estado="contabilizada";r.contab={asiento:String(j.numero||"").trim(),fecha:today(),por:yo(),finnegans:{idExt:j.idExt||rdIdExt(r),interno:j.interno==null?null:j.interno,ya:!!j.ya}};
   rdHist(r,"contabilizada",`${j.ya?"ya estaba en FinnegansGO":"enviada a FinnegansGO"}${j.numero?": "+j.numero:""}`);
   r.actualizado=new Date().toISOString();await saveRend(r);if(rdv&&rdv.id===id)rdv=r;render();
+  rdArchivos(r); /* v281: el PDF en OneDrive se rehace con el N° de asiento (antes quedaba el de la aprobación) */
   await rdFinnAdjuntar(r,true); /* v182: el Resumen PDF y cada documento, adjuntos al asiento */
 }
 /* v182: adjuntar en FinnegansGO el Resumen PDF y cada documento (el PDF original si lo tiene; si no, la foto), por el servidor
@@ -2581,7 +2584,7 @@ async function rdMaeCargar(files){
   if(!window.XLSX){toast("No se pudo cargar el lector de Excel.");return}
   if(!DB||navigator.onLine===false){toast("Se necesita señal para guardar los maestros en OneDrive.");return}
   toast("Leyendo los archivos…");
-  const nuevo=JSON.parse(JSON.stringify(MAE||{}));delete nuevo.etag;nuevo.archivos=nuevo.archivos||{};
+  const nuevo={archivos:{}}; /* v281: solo lo que traen los archivos; se guarda sobre la última versión en OneDrive (rdMaeGuardar) */
   const hora=new Date().toISOString(),ok=[],mal=[],sub=[];let orgs=null,orgsN=[];
   for(const f of files){
     let res=null;try{res=rdMaeParse(XLSX.read(await f.arrayBuffer(),{type:"array"}),f.name)}catch(e){console.warn(e)}
@@ -2593,11 +2596,9 @@ async function rdMaeCargar(files){
   }
   if(orgs){nuevo.orgs=orgs;nuevo.archivos.orgs={nombre:orgsN.join(" + "),filas:Object.keys(orgs).length,hora,por:ME&&ME.nombre};ok.push("orgs")}
   if(!sub.length){toast(mal.length?`No se reconoció el formato de: ${mal.join(", ")}.`:"No se eligió ningún archivo.");return}
-  nuevo.hora=hora;nuevo.por=yo();
   try{
     for(const f of sub){try{await rdSubir([RD.maeDir],f.name,f,f.type||"application/octet-stream")}catch(e){console.warn("maestro",f.name,e)}}
-    const it=await rdMaeEscribir(nuevo);
-    nuevo.etag=it.eTag;MAE=nuevo;MAE_ETAG=it.eTag;try{if(IDB.db)await IDB.put("remote","rend/maestros",nuevo)}catch(e){}
+    await rdMaeGuardar(n=>{Object.keys(nuevo).forEach(k=>{if(k==="archivos")Object.assign(n.archivos,nuevo.archivos);else n[k]=nuevo[k]})}); /* v281 */
     const nombres=Object.fromEntries(MAE_TIPOS.map(x=>[x[0],x[1]]));nombres.aprob="Aprobadores";nombres.dist="Distribuciones";
     toast(`Maestros actualizados: ${[...new Set(ok)].map(k=>nombres[k]||k).join(", ")}.${mal.length?` No se reconoció: ${mal.join(", ")}.`:""}`);
   }catch(e){toast("No se pudieron guardar los maestros: "+errMsg(e))}
@@ -2963,10 +2964,11 @@ async function rdClick(A,b){
     if(!(await ask("¿Adjuntar en FinnegansGO?",`Se ${n===1?"sube 1 archivo":`suben ${n} archivos`} al asiento${r.contab&&r.contab.asiento?" "+r.contab.asiento:""}: ${rdAdjFaltan(r).map(x=>x.k==="resumen"?"el resumen":x.nombre).slice(0,4).join(", ")}${n>4?"…":""}.`,"Adjuntar")))return true;
     await rdFinnAdjuntar(r,false);return true}
   if(A==="rdContabilizar"){if(!puedeContabilizar(rdv))return true;const o=await askVal("¿Marcar como contabilizada?","Hazlo cuando el asiento ya esté cargado en FinnegansGO.","Marcar contabilizada",`<div class="f"><label for="rdAsN">N° de asiento en FinnegansGO (opcional)</label><input id="rdAsN" data-v="asiento" inputmode="numeric"></div>`);if(!o)return true;
-    rdv.estado="contabilizada";rdv.contab={asiento:String(o.asiento||"").trim(),fecha:today(),por:yo()};rdHist(rdv,"contabilizada",rdv.contab.asiento);rdv.actualizado=new Date().toISOString();await saveRend(rdv);render();exito("Rendición contabilizada","");return true}
+    rdv.estado="contabilizada";rdv.contab={asiento:String(o.asiento||"").trim(),fecha:today(),por:yo()};rdHist(rdv,"contabilizada",rdv.contab.asiento);rdv.actualizado=new Date().toISOString();await saveRend(rdv);rdArchivos(rdv); /* v281: PDF con el asiento */render();exito("Rendición contabilizada","");return true}
   if(A==="rdContabTodas"){if(!esContab())return true;const L=Object.values(REND).filter(r=>!r.anulada&&r.estado==="aprobada"&&r.exportada);if(!L.length)return true;
     if(!(await ask("¿Marcar como contabilizadas?",`${L.length} ${L.length===1?"rendición exportada":"rendiciones exportadas"} a Excel. Hazlo cuando ya estén cargadas en FinnegansGO.`,"Marcar contabilizadas")))return true;
-    for(const r of L){r.estado="contabilizada";r.contab={asiento:"",fecha:today(),por:yo()};rdHist(r,"contabilizada");r.actualizado=new Date().toISOString();await saveRend(r)}render();toast(`${L.length} ${L.length===1?"rendición contabilizada":"rendiciones contabilizadas"}.`);return true}
+    for(const r of L){r.estado="contabilizada";r.contab={asiento:"",fecha:today(),por:yo()};rdHist(r,"contabilizada");r.actualizado=new Date().toISOString();await saveRend(r)}
+    L.forEach((r,i)=>setTimeout(()=>rdArchivos(r),1500+i*4000)); /* v281: el PDF de cada una, como contabilizada */render();toast(`${L.length} ${L.length===1?"rendición contabilizada":"rendiciones contabilizadas"}.`);return true}
   if(A==="rdImpUna"){if(!esContab()||!rdv)return true;const As=rdAsiento(rdv);if(As.bloq){toast("El asiento tiene cosas por corregir.");return true}
     /* v133 (A-07): descargar de nuevo una ya exportada o contabilizada pide confirmar */
     if(rdv.estado==="contabilizada"&&!(await ask("¿Descargar de nuevo?",`Esta rendición ya está contabilizada en FinnegansGO${rdv.contab&&rdv.contab.asiento?` (asiento ${rdv.contab.asiento})`:""}. No la cargues otra vez.`,"Descargar de nuevo")))return true;
@@ -3437,27 +3439,10 @@ function rdXlsxLibro(RS,comoLibro){ /* v231: comoLibro devuelve el libro (datos 
    pasar»). Antes solo se rearmaba cuando Contabilidad hacía algo con una rendición de ese mes en su equipo; lo que hacían los demás
    (enviar, aprobar como jefatura, agregar documentos) no lo actualizaba. La firma de un mes resume lo que sale en su Excel: cada
    rendición con su versión en OneDrive, su fecha de cambio, su estado y si está anulada. */
-const RDX_K=p=>"pdh-rdxls-firma:"+p;
 function rdFirmaMes(p){const L=Object.values(REND).filter(r=>r&&r.periodo===p).map(r=>[r.id,ETAGS[rkey("rendiciones",r.id)]||"",r.actualizado||"",r.estado||"",r.anulada?1:0].join("|")).sort();
   const t=L.join("\n");let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return L.length+":"+(h>>>0).toString(36)}
-async function rdXlsxUpload(periodo){if(!esContab())return;const f=rdFirmaMes(periodo);await rdSubir([periodo],`Rendiciones_${periodo}.xlsx`,new Blob([rdXlsxBuild(periodo)]),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  try{localStorage.setItem(RDX_K(periodo),f)}catch(e){}}
-/* v280: justo después de cada sincronización completa (sin errores, con Rendiciones leída y nada de este equipo por subir), en los
-   equipos de Contabilidad y del administrador: si la firma de un mes cambió desde el último Excel que escribió este equipo, se rearma
-   con esos datos recién bajados. No vuelve a sincronizar ni sube lo pendiente (eso lo hace la sincronización); si algo no calza, se
-   espera a la próxima. */
-let RDX_CORRE=false;
-const rdxListo=()=>esContab()&&DB&&navigator.onLine!==false&&!syncing&&!pulling&&!SYNC_INFO.error&&!SIN_ACCESO.rendiciones&&window.XLSX&&!!SYNC_INFO.ultima
-  &&Date.now()-Date.parse(SYNC_INFO.ultima)<120e3&&!pend();
-async function rdExcelAlDia(){
-  if(RDX_CORRE||!rdxListo())return;
-  RDX_CORRE=true;
-  try{const P=[...new Set(Object.values(REND).filter(r=>r&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort();
-    for(const p of P){let g="";try{g=localStorage.getItem(RDX_K(p))||""}catch(e){}
-      if(g===rdFirmaMes(p)||XPEND["rend:"+p])continue; /* al día, o ya lo reintenta reintentarExcel */
-      if(!rdxListo())break;
-      try{await rdXlsxUpload(p)}catch(e){console.warn("excel al día",p,e);break}}} /* si no se pudo (por ejemplo, abierto por otra persona), en la próxima */
-  catch(e){console.warn("excel al día",e)}finally{RDX_CORRE=false}}
+async function rdXlsxUpload(periodo){if(!esContab())return;await rdSubir([periodo],`Rendiciones_${periodo}.xlsx`,new Blob([rdXlsxBuild(periodo)]),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+/* v281: rearmar el Excel cuando cambia algo del mes pasó a excelesAlDia (index.html), para todos los Excel consolidados */
 async function rdArchivos(r){
   try{if(Object.values(r.docs||{}).some(d=>(d.foto&&QF[d.foto])||(d.pdf&&QF[d.pdf]))){setTimeout(()=>rdArchivos(r),20000);return}
     await rdPdf(r,true);
@@ -3728,4 +3713,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="280"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="281"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
