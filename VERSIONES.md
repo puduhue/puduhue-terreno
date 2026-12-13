@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 282 | 2026-12-13 | [200b287](https://github.com/puduhue/puduhue-terreno/tree/200b287) | Ninguna rendición queda sin llegar a los equipos: el servidor (v243.4) repara su copia si quedó a medias y la app vuelve a bajar Rendiciones completa cada 12 horas. |
 | 281 | 2026-12-13 | [42203a6](https://github.com/puduhue/puduhue-terreno/tree/42203a6) | Todos los Excel consolidados (Actas, Check list y Rendiciones) se mantienen al día; permisos, maestros y listas de Ordeña ya no pisan cambios hechos en otro equipo; el PDF de la rendición trae el N° de asiento. |
 | 280 | 2026-12-13 | [1d11c9a](https://github.com/puduhue/puduhue-terreno/tree/1d11c9a) | El Excel del mes de Rendiciones en OneDrive se mantiene al día: lo rearman los equipos de Contabilidad y del administrador al sincronizar, cuando cambió algo de ese mes. |
 | 279 | 2026-12-11 | [fcaae68](https://github.com/puduhue/puduhue-terreno/tree/fcaae68) | En el computador, Actas y Check list muestran debajo de sus tarjetas lo que está por terminar o en curso y lo último cerrado. |
