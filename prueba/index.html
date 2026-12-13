@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gP3lcyQfOs6M2AXLbDkQXgcFKXhNRE4GyN55Ho8sK+k=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cmsMFPI+ghZwCxYEQSR9I3yJd2lXZ6DHRUogzEzvBd0=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -3318,18 +3318,20 @@ async function reintentarExcel(){
    Excel». Cada Excel consolidado tiene una firma con lo que muestra. Después de cada sincronización completa (sin errores, con la
    carpeta leída, nada del equipo por subir y la bajada de hace menos de 2 minutos), el equipo que puede escribirlo lo rearma con esos
    datos si la firma cambió desde la última vez que lo escribió: también cuando el cambio lo hizo otra persona o cuando la escritura
-   anterior falló en otro teléfono. Como mucho 3 por vez y cada uno como mucho cada 3 minutos. La primera vez en un equipo:
-   Contabilidad rearma los de Rendiciones (v280) y el administrador, todos; los demás toman lo que hay como punto de partida. */
+   anterior falló en otro teléfono. Lo hacen solo los equipos del administrador y de Contabilidad (con «agregar» en el módulo): por
+   defecto todos tienen «agregar», y así no rearman el mismo Excel decenas de teléfonos; quien hace algo en su teléfono lo sigue
+   escribiendo como antes. Como mucho 3 por vez y cada uno como mucho cada 3 minutos. La primera vez en un equipo: Contabilidad
+   rearma los de Rendiciones (v280) y el administrador, todos; los demás toman lo que hay como punto de partida. */
 const xlsCol=c=>/^rend:/.test(c)?"rendiciones":/^(actas$|ax:)/.test(c)?"actas":/^(visitas|bodega|camionetas|huespedes):/.test(c)?"visitas":"";
 function xlsFirma(F){const t=F.map(x=>x.join("|")).sort().join("\n");let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return F.length+":"+(h>>>0).toString(36)}
 const xlsFila=r=>[r.id,r.estado||"",r.anulada?1:0,(r.estado==="cerrada"||r.anulada)?(r.actualizado||""):""]; /* de un borrador solo cuenta que exista */
 function xlsLista(){const L=[];
   try{if(typeof actasXlsxUpload==="function"){const A=()=>Object.values(ACTAS).filter(a=>a&&a._col!=="visitas"&&!esAx(a));
-    if(A().length)L.push({clave:"actas",col:"actas",puede:()=>esAdmin()||permAgrega("ax"),firma:()=>xlsFirma(A().map(xlsFila)),subir:()=>actasXlsxUpload()})}}catch(e){}
+    if(A().length)L.push({clave:"actas",col:"actas",puede:()=>esAdmin()||(esContab()&&permAgrega("ax")),firma:()=>xlsFirma(A().map(xlsFila)),subir:()=>actasXlsxUpload()})}}catch(e){}
   try{if(typeof axXlsxUpload==="function"&&typeof AX==="object")Object.keys(AX).forEach(t=>{const A=()=>Object.values(ACTAS).filter(a=>a&&a.tipo===t);
-    if(A().length)L.push({clave:"ax:"+t,col:"actas",puede:()=>esAdmin()||permAgrega("ax"),firma:()=>xlsFirma(A().map(xlsFila)),subir:()=>axXlsxUpload(t)})})}catch(e){}
+    if(A().length)L.push({clave:"ax:"+t,col:"actas",puede:()=>esAdmin()||(esContab()&&permAgrega("ax")),firma:()=>xlsFirma(A().map(xlsFila)),subir:()=>axXlsxUpload(t)})})}catch(e){}
   try{if(typeof clXlsxUpload==="function"){const P={};Object.values(VIS).forEach(v=>{if(!v||!v.predio||!(v.estado==="cerrada"||v.anulada))return;const t=tipoDe(v);if(CLK[t])P[t+":"+v.predio]=[t,v.predio]});
-    Object.entries(P).forEach(([k,[t,p]])=>L.push({clave:k,col:"visitas",puede:()=>esAdmin()||permAgregaT(t),firma:()=>xlsFirma(visitasDe(p,t).filter(v=>v.estado==="cerrada"||v.anulada).map(xlsFila)),subir:()=>clXlsxUpload(p,t)}))}}catch(e){}
+    Object.entries(P).forEach(([k,[t,p]])=>L.push({clave:k,col:"visitas",puede:()=>esAdmin()||(esContab()&&permAgregaT(t)),firma:()=>xlsFirma(visitasDe(p,t).filter(v=>v.estado==="cerrada"||v.anulada).map(xlsFila)),subir:()=>clXlsxUpload(p,t)}))}}catch(e){}
   try{if(typeof rdXlsxUpload==="function")[...new Set(Object.values(REND).filter(r=>r&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort().forEach(p=>
     L.push({clave:"rend:"+p,col:"rendiciones",puede:()=>esContab(),firma:()=>rdFirmaMes(p),subir:()=>rdXlsxUpload(p),primera:true,legado:"pdh-rdxls-firma:"+p}))}catch(e){}
   return L}
