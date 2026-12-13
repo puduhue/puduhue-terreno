@@ -3442,16 +3442,21 @@ function rdFirmaMes(p){const L=Object.values(REND).filter(r=>r&&r.periodo===p).m
   const t=L.join("\n");let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return L.length+":"+(h>>>0).toString(36)}
 async function rdXlsxUpload(periodo){if(!esContab())return;const f=rdFirmaMes(periodo);await rdSubir([periodo],`Rendiciones_${periodo}.xlsx`,new Blob([rdXlsxBuild(periodo)]),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   try{localStorage.setItem(RDX_K(periodo),f)}catch(e){}}
-/* v280: después de cada sincronización sin errores, en los equipos de Contabilidad y del administrador: si la firma de un mes cambió
-   desde el último Excel que escribió este equipo, se rearma (subirExcel trae antes los datos al día y, si no puede, no escribe) */
+/* v280: justo después de cada sincronización completa (sin errores, con Rendiciones leída y nada de este equipo por subir), en los
+   equipos de Contabilidad y del administrador: si la firma de un mes cambió desde el último Excel que escribió este equipo, se rearma
+   con esos datos recién bajados. No vuelve a sincronizar ni sube lo pendiente (eso lo hace la sincronización); si algo no calza, se
+   espera a la próxima. */
 let RDX_CORRE=false;
+const rdxListo=()=>esContab()&&DB&&navigator.onLine!==false&&!syncing&&!pulling&&!SYNC_INFO.error&&!SIN_ACCESO.rendiciones&&window.XLSX&&!!SYNC_INFO.ultima
+  &&Date.now()-Date.parse(SYNC_INFO.ultima)<120e3&&!pend();
 async function rdExcelAlDia(){
-  if(RDX_CORRE||!esContab()||!DB||navigator.onLine===false||syncing||pulling||SYNC_INFO.error||SIN_ACCESO.rendiciones||!window.XLSX)return;
+  if(RDX_CORRE||!rdxListo())return;
   RDX_CORRE=true;
   try{const P=[...new Set(Object.values(REND).filter(r=>r&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort();
     for(const p of P){let g="";try{g=localStorage.getItem(RDX_K(p))||""}catch(e){}
       if(g===rdFirmaMes(p)||XPEND["rend:"+p])continue; /* al día, o ya lo reintenta reintentarExcel */
-      if(!(await subirExcel("rend:"+p,false,()=>rdXlsxUpload(p))))break}} /* si no se pudo, se sigue en la próxima sincronización */
+      if(!rdxListo())break;
+      try{await rdXlsxUpload(p)}catch(e){console.warn("excel al día",p,e);break}}} /* si no se pudo (por ejemplo, abierto por otra persona), en la próxima */
   catch(e){console.warn("excel al día",e)}finally{RDX_CORRE=false}}
 async function rdArchivos(r){
   try{if(Object.values(r.docs||{}).some(d=>(d.foto&&QF[d.foto])||(d.pdf&&QF[d.pdf]))){setTimeout(()=>rdArchivos(r),20000);return}
