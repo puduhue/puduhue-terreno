@@ -139,7 +139,12 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
 - `bodega.js`: 6 `MÓDULO: Stock` · 122 `MÓDULO: Control de bodega` · 171 pantallas · 269 acciones · 345 OneDrive, Excel e informe.
 - `rendiciones.js`: 7 fondo por rendir (v94) · 192 botón «Rendir» y tarjeta (v96) · 270 lectura de boletas (v98) · 496 `MÓDULO:
   Rendiciones` (tipos de gasto, maestros, roles) · 665 avisos por correo (v78) y agenda (v84) · 823 link ?rd=, motor contable, lectura
-  con IA · 1052 pantallas (v92) · 1580 acciones y PDF (v81) · 1780 OneDrive y Excel mensual. Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
+  con IA · 1052 pantallas (v92) · 1580 acciones y PDF (v81) · 1780 OneDrive y Excel mensual. Desde la v280, el Excel del mes
+  (`Rendiciones_AAAA-MM.xlsx`) se rearma en los equipos de Contabilidad y del administrador justo después de cada sincronización
+  completa (sin errores, con Rendiciones leída y nada del equipo por subir), si cambió algo de ese mes (`rdExcelAlDia`, `rdFirmaMes`,
+  firma guardada en `pdh-rdxls-firma:<mes>` al escribir con `rdXlsxUpload`); antes solo cuando Contabilidad hacía algo en su equipo.
+  `subirExcel` (index.html) no escribe el de Rendiciones si la sincronización no pudo leer esa carpeta (`SIN_ACCESO.rendiciones`).
+  Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
   (vista rdcol, rdColClick; escribe celda por celda en el Excel de _maestros con la API de Excel). Desde la v183, antes de
   `disConfHTML`: datos por corregir (`rdcItems` junta lo que falta, lo pedido al revisar y las reglas contables; `rdcResumenHTML` es el
   resumen arriba de la foto; `rdcMarca` marca la fila del dato; `RD_ELIGE` es el documento en que quien revisa elige el dato de
