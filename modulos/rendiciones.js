@@ -105,10 +105,20 @@ const fdP=v=>{v=num(v)||0;return v<-0.5?"−"+fmtP(-v):fmtP(v)}; /* montos del f
 const fdDeuda=k=>{const favor=Math.max(0,-k.porRendir),pagar=Math.min(favor,Math.max(0,-k.saldo));return{favor,pagar,rev:Math.max(0,favor-pagar)}};
 const fdFavorCorto=k=>{const d=fdDeuda(k);return d.pagar>0.5&&d.rev<=0.5?"por pagar":"a favor"};
 const fdFavorTu=k=>{const d=fdDeuda(k);return d.pagar>0.5&&d.rev<=0.5?"te deben":"a tu favor"}; /* Inicio: corto, para que no se corte */
-function fdFavorTxt(k){const d=fdDeuda(k);
-  if(d.pagar>0.5&&d.rev<=0.5)return"te deben: falta el pago del reembolso";
-  if(d.pagar<=0.5)return"a tu favor: se paga cuando tu rendición esté contabilizada";
-  return `a tu favor: ${fmtP(d.pagar)} por pagar y ${fmtP(d.rev)} en revisión`}
+/* v283: la línea que explica el saldo a favor, bajo el número de la tarjeta (antes, «a tu favor: …» en letra chica) */
+function fdFavorTxt(k){const d=fdDeuda(k),tu=k.tram&&k.tram.length>1?"tus rendiciones":"tu rendición";
+  if(d.pagar>0.5&&d.rev<=0.5)return"Lo que rendiste ya está contabilizado. Falta el pago del reembolso.";
+  if(d.pagar<=0.5)return `Gastaste más de lo que te entregaron. Se te paga cuando Contabilidad contabilice ${tu}.`;
+  return `Falta el pago de ${fmtP(d.pagar)}, que ya está contabilizado. Los otros ${fmtP(d.rev)} se pagan cuando Contabilidad contabilice ${tu}.`}
+/* v283: con algo en revisión, la tarjeta muestra la cuenta. Benja (15-12-2026), con la tarjeta de una persona: «No entendieron esto».
+   Con fondo: lo que tiene sin rendir menos lo enviado. Con saldo a favor en Finnegans (contabilizado, falta el pago): se suma. */
+function fdCuentaHTML(k){
+  if(k.enTram<=0.5)return"";
+  const env=k.tram.length>1?"Rendiciones enviadas, en revisión":"Rendición enviada, en revisión";
+  const fila=(t,v,c)=>`<div${c?` class="${c}"`:""}><dt>${t}</dt><dd>${v}</dd></div>`;
+  const res=k.porRendir>0.5?fila("Te queda por rendir",fmtP(k.porRendir),"fdlt"):k.porRendir<-0.5?fila("A tu favor",fmtP(-k.porRendir),"fdlt"):fila("Quedas al día",fmtP(0),"fdlt");
+  if(k.saldo<-0.5)return `<dl class="fdl">${fila("Ya contabilizado, falta el pago",fmtP(-k.saldo))}${fila(env,fmtP(k.enTram))}${res}</dl>`;
+  return `<dl class="fdl">${fila("Fondo que tienes sin rendir",fmtP(Math.max(0,k.saldo)))}${fila(env,"−"+fmtP(k.enTram))}${res}</dl>`}
 function fdPersonaDe(rut){const n=normRut(rut);if(!n)return null;
   const de=D=>D&&Array.isArray(D.personas)?D.personas.find(x=>normRut(x.rut)===n)||null:null;
   const mio=colabsDeCuenta().some(c=>normRut(c.rut)===n);
@@ -155,13 +165,14 @@ function fdTarjeta(){
   if(cs.length>1)return `<section class="fdc" aria-label="Fondos por rendir"><div class="fdh"><b>Fondos por rendir</b></div>
     <div class="fdvar">${cs.map(c=>{const k=fdCalc(per(c)||{rut:c.rut,nombre:c.nombre,movs:[]}),n=fdNivel(k);return `<button class="fdvr" data-a="fdMov" data-k="${esc(normRut(c.rut))}"><span>${esc(c.nombre)}${k.dias>=FD_DIAS_A&&k.porRendir>0?`<small class="${esc(n)}">${k.dias} días sin rendir</small>`:""}</span><b class="${k.porRendir<-0.5?"fav":""}">${k.porRendir<-0.5?(fdFavorCorto(k)==="por pagar"?"Por pagar ":"A favor ")+fmtP(-k.porRendir):fmtP(Math.max(0,k.porRendir))}</b>${ICO.arrow}</button>`}).join("")}</div><div class="fdpie">${pie}</div></section>`;
   const c=cs.find(per)||cs[0],p=per(c),k=fdCalc(p),n=fdNivel(k);
-  const big=k.porRendir>0.5?`<div class="fdm"><b>${fmtP(k.porRendir)}</b><span>por rendir</span></div>`
-    :k.porRendir<-0.5?`<div class="fdm fav"><b>${fmtP(-k.porRendir)}</b><span>${fdFavorTxt(k)}</span></div>`
+  /* v283: arriba del número, qué es; debajo, por qué */
+  const big=k.porRendir>0.5?`<div class="fdm"><span class="fdme">Te queda por rendir</span><b>${fmtP(k.porRendir)}</b></div>`
+    :k.porRendir<-0.5?`<div class="fdm fav"><span class="fdme">${fdFavorTu(k)==="te deben"?"Te deben":"A tu favor"}</span><b>${fmtP(-k.porRendir)}</b><span class="fdmx">${fdFavorTxt(k)}</span></div>`
     :`<div class="fdm ok"><b>Estás al día</b><span>no tienes fondos por rendir</span></div>`;
   const tit=fdTituloFondo(k); /* v170; v172: misma regla en el Inicio */
   return `<section class="fdc" aria-label="${tit}"><div class="fdh"><b>${tit}</b></div>
     ${big}
-    ${k.enTram>0.5?`<dl class="fdl"><div><dt>Saldo en Contabilidad</dt><dd>${fdP(k.saldo)}</dd></div><div><dt>Enviado, en revisión</dt><dd>−${fmtP(k.enTram)}</dd></div></dl>`:""}
+    ${fdCuentaHTML(k)}
     ${k.porRendir>0.5&&(k.ultRend||k.viejo)?`<p class="fdal ${n}">${n?`<b>${k.dias} días sin rendir:</b> `:""}${k.ultRend?`${n?"tu":"Tu"} última rendición fue el ${fdF(k.ultRend,1)}${n?".":` (${haceDias(k.ultRend)}).`}`:`${n?"recibiste":"Recibiste"} el fondo el ${fdF(k.viejo,1)} y todavía no hay rendiciones.`}</p>`:""}
     ${k.enBorr>0.5&&k.porRendir>0.5?`<p class="fdn">En tu rendición sin enviar hay ${fmtP(k.enBorr)}${k.porRendir-k.enBorr>0.5?`; al enviarla te quedarían ${fmtP(k.porRendir-k.enBorr)} por rendir`:k.porRendir-k.enBorr<-0.5?`, ${fmtP(k.enBorr-k.porRendir)} más que tu saldo`:"; con eso quedas al día"}.</p>`:""}
     <div class="fdpie"><span>${k.ent?`Último fondo: <b>${fmtP(num(k.ent.m))}</b> el ${fdF(k.ent.f)}`:"Sin fondos entregados en el período"}${pie}</span><button class="btn" data-a="fdMov" data-k="${esc(normRut(c.rut))}">Movimientos</button></div></section>`;
@@ -3713,4 +3724,4 @@ function renderJefR(){
   </main>`}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="282"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="283"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TyU9akXM/CW1MkyYb+e1cPWA2+CYsW31I7KwmPDyKtY=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FUAA1eTRLYw2acsnFAs7Brn80C55Oe8EP/iIDtkTunE=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=282">
+<link rel="stylesheet" href="estilos.css?v=283">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="282";
+const APP_VER="283";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -3344,13 +3344,21 @@ const xlsListo=col=>!!(DB&&navigator.onLine!==false&&!syncing&&!pulling&&!SYNC_I
 let XLS_CORRE=false;
 async function excelesAlDia(){
   if(XLS_CORRE||!DB)return 0;XLS_CORRE=true;let hechos=0;
-  try{for(const d of xlsLista()){
-      if(hechos>=XLS_MAX)break;
-      let ok=false;try{ok=!!d.puede()}catch(e){}if(!ok||XPEND[d.clave]||!xlsListo(d.col))continue;
+  try{const C=[];
+    xlsLista().forEach((d,i)=>{
+      let ok=false;try{ok=!!d.puede()}catch(e){}if(!ok||XPEND[d.clave]||!xlsListo(d.col))return;
       const f=d.firma();let g="",t=0;try{g=localStorage.getItem(XLS_K(d.clave))||(d.legado&&localStorage.getItem(d.legado))||"";t=+localStorage.getItem(XLS_T(d.clave))||0}catch(e){}
-      if(g===f)continue;
-      if(!g&&!d.primera&&!esAdmin()){xlsMarcar(d.clave,f);try{localStorage.removeItem(XLS_T(d.clave))}catch(e){}continue} /* primera vez aquí: punto de partida */
-      if(Date.now()-t<XLS_CADA)continue; /* este Excel se escribió hace poco: en la próxima */
+      if(g===f)return;
+      if(!g&&!d.primera&&!esAdmin()){xlsMarcar(d.clave,f);try{localStorage.removeItem(XLS_T(d.clave))}catch(e){}return} /* primera vez aquí: punto de partida */
+      if(Date.now()-t<XLS_CADA)return; /* este Excel se escribió hace poco: en la próxima */
+      C.push({d,f,i,n:(g?0:2)+(d.col==="rendiciones"?0:1)})});
+    /* v283: primero los que cambiaron desde la última vez que se escribieron y después los que se rearman por primera vez en este
+       equipo; en cada grupo, Rendiciones primero, del mes más reciente al más antiguo. Antes iban en el orden de la lista y
+       Rendiciones quedaba detrás de todos los demás. */
+    C.sort((a,b)=>a.n-b.n||(a.d.col==="rendiciones"&&b.d.col==="rendiciones"?b.d.clave.localeCompare(a.d.clave):a.i-b.i));
+    for(const {d,f} of C){
+      if(hechos>=XLS_MAX)break;
+      if(!xlsListo(d.col))continue; /* empezó otra sincronización o hay algo por subir: en la próxima */
       try{await d.subir();hechos++;xlsMarcar(d.clave,f)}catch(e){console.warn("excel al día",d.clave,e);break}}} /* p. ej., abierto por otra persona: en la próxima */
   catch(e){console.warn("excel al día",e)}finally{XLS_CORRE=false}
   return hechos}
@@ -4153,12 +4161,12 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=282"></script>
-<script src="modulos/bodega.js?v=282"></script>
-<script src="modulos/rendiciones.js?v=282"></script>
-<script src="modulos/actas-entrega.js?v=282"></script>
-<script src="modulos/ordena.js?v=282"></script>
-<script src="modulos/diseno.js?v=282"></script>
+<script src="modulos/checklist.js?v=283"></script>
+<script src="modulos/bodega.js?v=283"></script>
+<script src="modulos/rendiciones.js?v=283"></script>
+<script src="modulos/actas-entrega.js?v=283"></script>
+<script src="modulos/ordena.js?v=283"></script>
+<script src="modulos/diseno.js?v=283"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */

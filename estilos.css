@@ -3829,3 +3829,8 @@ h3{font-size:var(--ds-f-fila)}
 @media (min-width:1360px){
   body.conlat[data-pant="axhub"] .wrap>.start{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 }
+/* ---------- v283: tarjeta del fondo como una cuenta ---------- */
+#app .fdc .fdm .fdme{font-size:var(--ds-f-texto);font-weight:var(--ds-w-semi);color:var(--ds-tinta);margin:0 0 var(--ds-e1)}
+#app .fdc .fdm .fdmx{font-size:var(--ds-f-nota);color:var(--ds-sec);margin-top:var(--ds-e1);max-width:460px}
+#app .fdc .fdl .fdlt{border-top:1px solid var(--ds-linea);padding-top:var(--ds-e2);margin-top:var(--ds-e1)}
+#app .fdc .fdl .fdlt dt{color:var(--ds-tinta);font-weight:var(--ds-w-semi)}
