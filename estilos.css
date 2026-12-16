@@ -3834,3 +3834,9 @@ h3{font-size:var(--ds-f-fila)}
 #app .fdc .fdm .fdmx{font-size:var(--ds-f-nota);color:var(--ds-sec);margin-top:var(--ds-e1);max-width:460px}
 #app .fdc .fdl .fdlt{border-top:1px solid var(--ds-linea);padding-top:var(--ds-e2);margin-top:var(--ds-e1)}
 #app .fdc .fdl .fdlt dt{color:var(--ds-tinta);font-weight:var(--ds-w-semi)}
+/* ---------- v284 ---------- */
+/* Ordeña: un solo campo de medida (horas del horómetro del generador) */
+.ods-med.ods-medh{grid-template-columns:minmax(0,15rem)}
+@media (max-width:380px){.ods-med.ods-medh{grid-template-columns:minmax(0,1fr)}}
+/* «Falta la observación» se esconde al escribir (display:inline-block le ganaba a hidden) */
+.ods-req[hidden]{display:none}
