@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 289 | 2026-12-16 | [c9ebe79](https://github.com/puduhue/puduhue-terreno/tree/c9ebe79) | Ordeña: el informe PDF con el formato del informe del Check list de cumplimiento. |
 | 288 | 2026-12-16 | [71e7a1b](https://github.com/puduhue/puduhue-terreno/tree/71e7a1b) | Ordeña: el check list de la sala, paso a paso (pantalla 1 con turno, parte y nombres; una pregunta por pantalla; revisión final y «Enviar»). |
 | 287 | 2026-12-16 | [9c71c5e](https://github.com/puduhue/puduhue-terreno/tree/9c71c5e) | Ordeña: prueba del generador de 4 horas los viernes (inicio en la mañana, cierre en la tarde), «Informe del día (PDF)» en cada sala y B9 (pre-enfriador) al tacto, sin temperaturas (servidor v243.6; Lechería v18). |
 | 286 | 2026-12-16 | [d27721d](https://github.com/puduhue/puduhue-terreno/tree/d27721d) | Ordeña: en el punto del generador, la foto es opcional si es «No cumple» (con «Cumple» siguen obligatorias la foto y las horas). |
