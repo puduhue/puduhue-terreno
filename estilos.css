@@ -3840,3 +3840,10 @@ h3{font-size:var(--ds-f-fila)}
 @media (max-width:380px){.ods-med.ods-medh{grid-template-columns:minmax(0,1fr)}}
 /* «Falta la observación» se esconde al escribir (display:inline-block le ganaba a hidden) */
 .ods-req[hidden]{display:none}
+/* ---------- v287 ---------- */
+/* Ordeña: cierre de la prueba del generador (B10), con las horas en el día al lado del campo */
+.ods-med.ods-medh.ods-medh2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ods-dif b.ods-genok{color:var(--ds-exito)}
+.ods-dif b.ods-genmal{color:var(--ds-peligro)}
+/* Ordeña: «Informe del día (PDF)» en cada sala de «Hoy» y en la hoja del día */
+.odn-sinf{margin-top:var(--ds-e3);display:flex;justify-content:flex-end}

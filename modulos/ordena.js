@@ -25,7 +25,7 @@ const ORD_SECC=[
     "Verificar en el manovacuómetro el nivel de vacío.",
     "Revisar las unidades de ordeña: pezoneras y tubos cortos sin roturas.",
     "Verificar las válvulas drenadoras (4 válvulas: una foto de cada una).",
-    "Ordeñar con el generador (prueba semanal): pasar la sala al generador antes de empezar y hacer toda esta ordeña con él. Verificar que funcionen el vacío, el frío y el agua caliente."]}, /* v269: A13 y A14; v272: A15; v284: A16 */
+    "Generador (prueba semanal), inicio: anotar las horas del horómetro y tomar una foto del panel. Pasar la sala al generador; debe funcionar al menos 4 horas durante el día."]}, /* v269: A13 y A14; v272: A15; v284: A16; v287: A16 es el inicio de la prueba */
   {k:"B",t:"B. Control posterior a la ordeña",items:[
     "Verificar correcto suministro eléctrico.",
     "Verificar correcto suministro de agua en instalación y potreros (estanques y bombas funcionando).",
@@ -35,19 +35,20 @@ const ORD_SECC=[
     "Tomar la muestra de antibiótico respectiva.",
     "Dejar instalaciones ordenadas.",
     "Aseo general de sala y patio de espera.",
-    "Chequear el funcionamiento del pre-enfriador de leche: tomar la temperatura de la leche a la entrada y a la salida de la placa y verificar la diferencia."]} /* v269: B9 */
+    "Chequear el funcionamiento del pre-enfriador de leche: verificar al tacto que el tubo de salida de la placa esté más frío que el de entrada.",
+    "Generador (prueba semanal), cierre: anotar las horas del horómetro y tomar una foto del panel. Debe haber funcionado al menos 4 horas en el día."]} /* v269: B9; v287: B9 al tacto (sin temperaturas) y B10 */
 ];
 const ORD_KEYS=ORD_SECC.flatMap(s=>s.items.map((_,i)=>s.k+(i+1)));
 const ordSec=S=>ORD_KEYS.filter(k=>k[0]===S);
 /* v269: puntos nuevos al final de cada parte (los anteriores conservan su número). Un registro de antes de ORD_NUEVOS_DESDE cuenta sobre
    los puntos de su día, salvo que ya traiga alguno de los nuevos; así no baja el cumplimiento de los días anteriores. */
-const ORD_NUEVOS=["A13","A14","B9","A15","A16"],ORD_NUEVOS_DESDE="2026-12-10",ORD_N269=["A13","A14","B9"];
+const ORD_NUEVOS=["A13","A14","B9","A15","A16","B10"],ORD_NUEVOS_DESDE="2026-12-10",ORD_N269=["A13","A14","B9"];
 /* v272: «Después de ordeñar» sin B1, B3 y B8 (en Casa Anita se marcaban N/A); A14 solo los lunes en el turno AM. Desde ORD_QUITADOS_DESDE;
    un registro que ya trae el punto lo conserva. */
 const ORD_QUITADOS=["B1","B3","B8"],ORD_QUITADOS_DESDE="2026-12-09";
-const ORD_SOLO={A14:{dias:[1],turnos:["AM"],txt:"Solo los lunes, turno AM"},A16:{dias:[5],turnos:["AM"],txt:"Solo los viernes, turno AM"}};
+const ORD_SOLO={A14:{dias:[1],turnos:["AM"],txt:"Solo los lunes, turno AM"},A16:{dias:[5],turnos:["AM"],txt:"Solo los viernes, turno AM"},B10:{dias:[5],turnos:["PM"],txt:"Solo los viernes, turno PM"}};
 /* v284: prueba semanal del generador (A16), desde ORD_DESDE: los días anteriores no la cuentan */
-const ORD_DESDE={A16:"2026-12-18"};
+const ORD_DESDE={A16:"2026-12-18",B10:"2026-12-18"};
 /* v285: puntos quitados desde una fecha propia (Benja, 16-12-2026: «Elimina la A4»; el generador se prueba en A16) */
 const ORD_QUITADOS_K={A4:"2026-12-16"};
 const ordAplica=(k,f,t)=>{const fs=String(f||"");if(ORD_DESDE[k]&&fs<ORD_DESDE[k])return false;if(ORD_QUITADOS_K[k]&&fs>=ORD_QUITADOS_K[k])return false;if(fs<ORD_QUITADOS_DESDE)return true;if(ORD_QUITADOS.includes(k))return false;
@@ -58,10 +59,11 @@ const ordNro=(k,L)=>{const i=L.indexOf(k);return i<0?+k.slice(1):i+1}; /* númer
 /* v272: fotos por punto. A5 dos estanques (la segunda si hay), A15 cuatro válvulas; A4 y A6 con foto opcional */
 const ORD_FOTOS={A5:{n:2,min:1,et:["Estanque 1","Estanque 2 (si hay)"]},A15:{n:4,min:4,et:["Válvula 1","Válvula 2","Válvula 3","Válvula 4"]}};
 const ORD_FOTO_OPC=["A4","A6"];
-const ORD_FOTO_OPC_NC=["A16"]; /* v286: foto opcional si es «No cumple» (Benja: «Déjala opcional con No cumple») */
+const ORD_FOTO_OPC_NC=["A16","B10"]; /* v286: foto opcional si es «No cumple» (Benja: «Déjala opcional con No cumple») */
 const ordFotosN=k=>ORD_FOTOS[k]?ORD_FOTOS[k].n:1,ordFotosMin=(k,it)=>ORD_FOTO_OPC.includes(k)||(ORD_FOTO_OPC_NC.includes(k)&&!!it&&it.estado==="NC")?0:ORD_FOTOS[k]?ORD_FOTOS[k].min:1;
 const ordFotosDe=it=>!it?[]:Array.isArray(it.fotos)&&it.fotos.some(Boolean)?it.fotos.filter(Boolean):it.foto?[it.foto]:[];
-const ORD_AYUDA={A16:"Pasa la sala al generador antes de empezar. Anota las horas del horómetro y toma una foto del panel. Al terminar, vuelve a la red.",A15:"Toma una foto de cada una de las 4 válvulas drenadoras.",A5:"Una foto de cada estanque de leche fresca.",B9:"Durante la ordeña, toma la temperatura de la leche a la entrada y a la salida de la placa del pre-enfriador y anótalas aquí. La app calcula la diferencia."};
+const ORD_AYUDA={A16:"Antes de encenderlo, anota las horas del horómetro y toma una foto del panel. Después pasa la sala al generador. En la tarde se anotan las horas de cierre.",
+  B10:"Anota las horas del horómetro y toma una foto del panel; después vuelve la sala a la red. La app calcula cuánto funcionó desde la mañana: con menos de 4 horas, marca «No cumple» y cuenta por qué.",A15:"Toma una foto de cada una de las 4 válvulas drenadoras.",A5:"Una foto de cada estanque de leche fresca."}; /* v287: B9 sin temperaturas (se verifica al tacto) */
 const ORD_MEDIDA="B9";
 const ordNum=x=>{if(x===null||x===undefined||x==="")return null;const n=typeof x==="number"?x:parseFloat(String(x).replace(",","."));return isFinite(n)&&n>-10&&n<100?Math.round(n*10)/10:null};
 const ordGrados=n=>n===null||n===undefined?"–":n.toLocaleString("es-CL",{maximumFractionDigits:1})+" °C";
@@ -69,18 +71,20 @@ const ordMedOk=m=>!!m&&ordNum(m.entrada)!==null&&ordNum(m.salida)!==null;
 const ordDif=m=>ordMedOk(m)?Math.round((ordNum(m.entrada)-ordNum(m.salida))*10)/10:null;
 const ordMedTxtT=m=>m?`Entrada ${ordGrados(ordNum(m.entrada))} · salida ${ordGrados(ordNum(m.salida))}${ordMedOk(m)?` · diferencia ${ordGrados(ordDif(m))}`:""}`:"";
 /* v284: puntos con medida: B9 temperaturas { entrada, salida }; A16 horas del horómetro del generador { horas } */
-const ORD_MED={B9:"temp",A16:"horas"};
+const ORD_MED={A16:"horas",B10:"horas"}; /* v287: B9 sin temperaturas (los registros anteriores las conservan) */
+const ORD_GEN_MIN=4; /* v287: horas mínimas del generador en el día (B10 menos A16) */
 const ordHoras=x=>{if(x===null||x===undefined||x==="")return null;if(typeof x==="number")return isFinite(x)&&x>=0&&x<1e6?Math.round(x*10)/10:null;
   let s=String(x).replace(/\s/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
   if(!/^\d+(\.\d*)?$/.test(s))return null;const n=parseFloat(s);return isFinite(n)&&n<1e6?Math.round(n*10)/10:null};
 const ordHorasTxt=n=>n===null||n===undefined?"–":n.toLocaleString("es-CL",{maximumFractionDigits:1})+" h";
 const ordEsHoras=m=>!!m&&typeof m==="object"&&"horas" in m;
-const ordMedTxt=m=>!m?"":ordEsHoras(m)?`Horómetro ${ordHorasTxt(ordHoras(m.horas))}`:ordMedTxtT(m);
+const ordGenDia=m=>{const h=ordHoras(m&&m.horas),i=ordHoras(m&&m.inicio);return h!==null&&i!==null?Math.round((h-i)*10)/10:null}; /* v287: horas en el día */
+const ordMedTxt=m=>!m?"":ordEsHoras(m)?`Horómetro ${ordHorasTxt(ordHoras(m.horas))}${ordGenDia(m)!==null?` · ${ordHorasTxt(ordGenDia(m))} en el día (desde ${ordHorasTxt(ordHoras(m.inicio))})`:""}`:ordMedTxtT(m);
 const ordMedOkK=(k,m)=>ORD_MED[k]==="horas"?!!m&&ordHoras(m.horas)!==null:ordMedOk(m);
 const ordMedPide=(k,it)=>!!ORD_MED[k]&&(ORD_MED[k]!=="horas"||it.estado==="C"); /* las horas, obligatorias con «Cumple» */
-const ordMedCorto=m=>!m?"":ordEsHoras(m)?(ordHoras(m.horas)!==null?ordHorasTxt(ordHoras(m.horas)):""):ordMedOk(m)?ordGrados(ordDif(m)):"";
-const ordMedParen=m=>!ordMedCorto(m)?"":ordEsHoras(m)?` (horómetro ${ordMedCorto(m)})`:` (dif. ${ordMedCorto(m)})`;
-const ordMedEnvio=(k,m)=>ORD_MED[k]==="horas"?{horas:ordHoras(m.horas)}:{entrada:ordNum(m.entrada),salida:ordNum(m.salida)};
+const ordMedCorto=m=>!m?"":ordEsHoras(m)?(ordGenDia(m)!==null?ordHorasTxt(ordGenDia(m))+" en el día":ordHoras(m.horas)!==null?ordHorasTxt(ordHoras(m.horas)):""):ordMedOk(m)?ordGrados(ordDif(m)):"";
+const ordMedParen=m=>!ordMedCorto(m)?"":ordEsHoras(m)?` (horómetro ${ordHorasTxt(ordHoras(m.horas))}${ordGenDia(m)!==null?`; ${ordHorasTxt(ordGenDia(m))} en el día`:""})`:` (dif. ${ordMedCorto(m)})`;
+const ordMedEnvio=(k,m)=>ORD_MED[k]==="horas"?Object.assign({horas:ordHoras(m.horas)},ordHoras(m.inicio)!==null?{inicio:ordHoras(m.inicio)}:{}):{entrada:ordNum(m.entrada),salida:ordNum(m.salida)};
 const ordTxt=k=>ORD_SECC.find(s=>s.k===k[0]).items[+k.slice(1)-1];
 const ORD_PARTE={A:"Antes de ordeñar",B:"Después de ordeñar"},ORD_PC={A:"Antes",B:"Después"};
 const ORD_ROL={admin:"Administrador",sup:"Supervisor",enc:"Encargado de campo"};
@@ -164,16 +168,30 @@ function osMezclar(r){const d=OS.d;
     const pm=r.partes&&r.partes[S];if(pm)d.partes[S]={completadoPor:pm.completadoPor||"",horaRegistro:pm.horaRegistro||""};
     d.est[S]="enviado"}
   if(!d.mod.A&&!d.mod.B&&r.administrador)d.administrador=r.administrador}
+/* v287: prueba del generador. Horas de la mañana (A16 del control AM: el del servidor o, si no llegó, el borrador AM de este teléfono);
+   se guardan en B10 como «inicio» para que el panel y los informes digan cuánto funcionó en el día. */
+function osHorasIni(){const d=OS.d;if(!d||d.turno!=="PM")return null;const r=OS.remotos&&OS.remotos.AM,a=r&&r.items&&r.items.A16,l=OS.amLocal&&OS.amLocal.items&&OS.amLocal.items.A16;
+  const v=a&&a.medida?ordHoras(a.medida.horas):null;return v!==null?v:(l&&l.medida?ordHoras(l.medida.horas):null)}
+function osGenIni(){const it=OS.d&&OS.d.items&&OS.d.items.B10;if(!it||osRO())return;const i=osHorasIni();if(i!==null)it.medida=Object.assign({},it.medida||{},{inicio:i})}
+const osGenMal=it=>{const d=ordGenDia(it&&it.medida);return d!==null&&(d<0||(it.estado==="C"&&d<ORD_GEN_MIN))};
+function osGenDifTxt(it){const m=it.medida||{},i=ordHoras(m.inicio),h=ordHoras(m.horas),d=ordGenDia(m);
+  if(i===null)return `<span>En el día</span><b class="falta">Sin las horas de la mañana</b>`;
+  if(h===null)return `<span>En el día (desde ${esc(ordHorasTxt(i))})</span><b class="falta">Anota las horas</b>`;
+  return `<span>En el día (mínimo ${ORD_GEN_MIN} h)</span><b class="${d<ORD_GEN_MIN?"ods-genmal":"ods-genok"}">${d<0?"Revisa las horas":esc(ordHorasTxt(d))}</b>`}
+function osGenAviso(it){const m=it.medida||{},d=ordGenDia(m);if(d===null)return"";
+  if(d<0)return `<span class="ods-req">Las horas de la tarde no pueden ser menores que las de la mañana (${esc(ordHorasTxt(ordHoras(m.inicio)))}): revísalas.</span>`;
+  return it.estado==="C"&&d<ORD_GEN_MIN?`<span class="ods-req">Funcionó ${esc(ordHorasTxt(d))}, menos de ${ORD_GEN_MIN} horas: marca «No cumple» y cuenta por qué.</span>`:""}
 async function osCargar(fecha,turno,parte){
   OS.d=(await ordIdb.get("drafts",osSlot(fecha,turno)))||osVacio(fecha,turno);const d=OS.d;
   d.mod=d.mod||{A:false,B:false};d.est=d.est||{A:null,B:null};d.partes=d.partes||{A:{completadoPor:"",horaRegistro:""},B:{completadoPor:"",horaRegistro:""}};
   for(const S of ["A","B"])if(await ordIdb.get("outbox",`${osSlot(fecha,turno)}_${S}`))d.est[S]="pendiente";
   if(!String(d.administrador||"").trim()&&OS.sala&&OS.sala.administrador)d.administrador=OS.sala.administrador; /* v272 */
-  d.parte=parte||osSugerir();OS.remotos={AM:null,PM:null};OS.remoto=null;render();
+  OS.amLocal=turno==="PM"?((await ordIdb.get("drafts",osSlot(fecha,"AM")))||null):null; /* v287: horas del generador de la mañana, si el control AM se hizo en este teléfono */
+  d.parte=parte||osSugerir();OS.remotos={AM:null,PM:null};OS.remoto=null;osGenIni();render();
   if(navigator.onLine!==false){
     try{const [am,pm]=await Promise.all(["AM","PM"].map(t=>osApi("/api/registro",{fecha,turno:t,dispositivo:OS.dev})));
       if(OS.d.fecha!==fecha||OS.d.turno!==turno)return;
-      OS.remotos={AM:am.registro,PM:pm.registro};OS.remoto=OS.remotos[turno];
+      OS.remotos={AM:am.registro,PM:pm.registro};OS.remoto=OS.remotos[turno];osGenIni(); /* v287 */
       if(OS.remoto){osMezclar(OS.remoto);if(!parte&&!OS.d.mod.A&&!OS.d.mod.B)OS.d.parte=osSugerir();await osGuardarBorrador()}
       render()}catch(e){}}
 }
@@ -239,7 +257,7 @@ function osFotosHTML(k,it){const n=ordFotosN(k),min=ordFotosMin(k,it),hay=osNFot
   return `<div class="ods-fotos">${[...Array(n)].map((_,i)=>{const s=osFotoSlot(it,i);return `<div class="ods-fslot${s.foto||s.fotoLocal?" ok":""}"><span class="ods-fet">${esc(cfg.et[i]||"Foto "+(i+1))}</span>${osThumb(s)}${boton(i,s)}</div>`}).join("")}</div>${req}`}
 /* v269: temperaturas del pre-enfriador (entrada y salida de la placa, °C) */
 function osMedHTML(k,it){const m=it.medida||{};
-  if(ORD_MED[k]==="horas"){const v=m.horas;return `<div class="ods-med ods-medh"><label class="ods-medf"><span>Horas del horómetro${it.estado==="NC"?" (si se pueden leer)":""}</span><span class="ods-medi"><input type="text" inputmode="decimal" autocomplete="off" data-osmed="horas" data-k="${k}" value="${typeof v!=="number"?"":esc(v.toLocaleString("es-CL",{maximumFractionDigits:1}))}" placeholder="0,0" aria-label="Horas del horómetro del generador"><i>h</i></span></label></div>`} /* v284 */
+  if(ORD_MED[k]==="horas"){const v=m.horas,gen=k==="B10";if(gen)osGenIni();return `<div class="ods-med ods-medh${gen?" ods-medh2":""}"><label class="ods-medf"><span>Horas del horómetro${it.estado==="NC"?" (si se pueden leer)":""}</span><span class="ods-medi"><input type="text" inputmode="decimal" autocomplete="off" data-osmed="horas" data-k="${k}" value="${typeof v!=="number"?"":esc(v.toLocaleString("es-CL",{maximumFractionDigits:1}))}" placeholder="0,0" aria-label="Horas del horómetro del generador"><i>h</i></span></label>${gen?`<div class="ods-dif" id="odsDif-${k}">${osGenDifTxt(it)}</div>`:""}</div>${gen?`<div id="odsGw-${k}">${osGenAviso(it)}</div>`:""}`} /* v284; v287: B10 con las horas del día */
   const inp=(f,t)=>`<label class="ods-medf"><span>${t}</span><span class="ods-medi"><input type="text" inputmode="decimal" autocomplete="off" data-osmed="${f}" data-k="${k}" value="${m[f]===null||m[f]===undefined?"":esc(String(m[f]).replace(".",","))}" placeholder="0,0" aria-label="Temperatura de ${t.toLowerCase()} en grados"><i>°C</i></span></label>`;
   return `<div class="ods-med">${inp("entrada","Entrada")}${inp("salida","Salida")}<div class="ods-dif" id="odsDif-${k}">${osDifTxt(m)}</div></div>`}
 const osDifTxt=m=>ordMedOk(m)?`<span>Diferencia</span><b>${ordGrados(ordDif(m))}</b>`:`<span>Diferencia</span><b class="falta">Anota las dos</b>`;
@@ -262,7 +280,7 @@ function osAvisoHTML(){const d=OS.d,S=d.parte,est=d.est[S],bl=osBloqueo(S),P=ORD
     :est==="pendiente"?`«${P}» está guardada en este teléfono y se enviará cuando haya señal.`
     :est==="enviado"?`«${P}» ya fue enviada. Si cambias algo y guardas, reemplaza lo anterior.`:"";
   return t?`<div class="info">${esc(t)}</div>`:""}
-function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return osNFotos(it,k)<ordFotosMin(k,it)||(it.estado==="NC"&&!String(it.obs||"").trim())||(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))})}
+function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return osNFotos(it,k)<ordFotosMin(k,it)||(it.estado==="NC"&&!String(it.obs||"").trim())||(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))||(k==="B10"&&osGenMal(it))})}
 function osPieHTML(){const d=OS.d,S=d.parte,n=osKeys(S).filter(k=>d.items[k]&&d.items[k].estado).length,T=osKeys(S).length,p=osProblemas();
   if(osRO())return accBar("odsPie",accRes(`🔒 Solo lectura`,`${ORD_PARTE[S]}: ${n} de ${T}`),"");
   const sub=p.length?`<span class="ods-req">Falta completar: ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}</span>`:`${n} de ${T} ítems${d.mod[S]?" · cambios sin guardar":""}`;
@@ -306,8 +324,8 @@ function osItem(k){const el=document.getElementById("ods-"+k);if(!el)return;el.o
   osHidratar(document.getElementById("ods-"+k));osPintar()}
 function osSucio(){OS.d.mod[OS.d.parte]=true;osGuardarBorrador();osPintar()}
 async function osGuardar(){
-  const d=OS.d;if(OS.saving||osRO())return;const S=d.parte,P=d.partes[S],p=osProblemas();
-  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.includes("B9")?" y las temperaturas":""}${p.includes("A16")?" y las horas del horómetro":""}.`,5000);const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"});return}
+  const d=OS.d;if(OS.saving||osRO())return;osGenIni();const S=d.parte,P=d.partes[S],p=osProblemas(); /* v287: osGenIni, las horas de la mañana van con B10 */
+  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.some(k=>ORD_MED[k]==="horas")?" y las horas del horómetro":""}${p.includes("B10")&&osGenMal(d.items.B10)?`; con menos de ${ORD_GEN_MIN} horas de generador, «No cumple»`:""}.`,5000);const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"});return}
   if(!String(P.completadoPor||"").trim()){toast("Escribe el nombre del responsable (quien completa).");const i=document.getElementById("odsQuien");if(i)i.focus();return}
   if(!String(d.administrador||"").trim()){toast("Escribe el nombre del administrador.");const i=document.getElementById("odsAdmin");if(i)i.focus();return}
   if(!osKeys(S).some(k=>d.items[k]&&d.items[k].estado)){toast("Responde al menos un ítem antes de guardar.");return}
@@ -352,7 +370,7 @@ async function osContar(){try{OS.nPend=(await ordIdb.all("outbox")).length}catch
 /* escritura en los campos (sin volver a dibujar la pantalla) */
 document.addEventListener("input",e=>{if(!ORD_SALA||!OS.d)return;const t=e.target;
   if(t.dataset&&t.dataset.osmed){if(osRO())return;const k=t.dataset.k,it=OS.d.items[k];if(!it)return;it.medida=Object.assign({},it.medida||{},{[t.dataset.osmed]:(ORD_MED[k]==="horas"?ordHoras:ordNum)(t.value)});
-    const dd=document.getElementById("odsDif-"+k);if(dd)dd.innerHTML=osDifTxt(it.medida);osSucio();return} /* v269 */
+    const dd=document.getElementById("odsDif-"+k);if(k==="B10"){osGenIni();if(dd)dd.innerHTML=osGenDifTxt(it);const gw=document.getElementById("odsGw-"+k);if(gw)gw.innerHTML=osGenAviso(it)}else if(dd)dd.innerHTML=osDifTxt(it.medida);osSucio();return} /* v269; v287: B10 */
   if(t.dataset&&t.dataset.osobs){if(osRO())return;const k=t.dataset.osobs;OS.d.items[k].obs=t.value;osSucio();const rq=document.querySelector(`[data-osreq="${k}"]`);if(rq)rq.hidden=!!t.value.trim();return}
   if(t.id==="odsQuien"&&!osRO()){OS.d.partes[OS.d.parte].completadoPor=t.value;osSucio()}
   if(t.id==="odsAdmin"&&!osRO()){OS.d.administrador=t.value;osSucio()}});
@@ -480,7 +498,7 @@ function ordHoyHTML(){
       if(R[t])ordSec(S).forEach(k=>{if(R[t].items[k])items[t+k]=R[t].items[k]});
       return `<button class="odn-slot ${i.cls}" data-a="odnVer" data-s="${esc(s.id)}" data-f="${f}" data-t="${t}" data-p="${S}" ${i.cls==="na"||i.cls==="bad"?"disabled":""}><span class="t">${t} · ${ORD_PC[S]}</span><b>${esc(i.txt)}</b><span class="d">${esc(i.det)}</span>${i.nc?`<em class="odn-shz">${i.nc} hallazgo${i.nc>1?"s":""}</em>`:""}</button>`}).join("");
     if(!prob)sinProb++;
-    return `<section class="odn-sala"><div class="odn-sh"><h3>${esc(s.nombre)}</h3><span>Cumplimiento <b>${ordPct(ordCumpl(items))}</b></span></div><div class="odn-slots">${sl}</div></section>`}).join("");
+    return `<section class="odn-sala"><div class="odn-sh"><h3>${esc(s.nombre)}</h3><span>Cumplimiento <b>${ordPct(ordCumpl(items))}</b></span></div><div class="odn-slots">${sl}</div><div class="odn-sinf"><button class="btn" data-a="odnInfDia" data-s="${esc(s.id)}" data-f="${f}">Informe del día (PDF)</button></div></section>`}).join(""); /* v287: informe del día de la sala */
   const nAb=ordHallazgos().filter(h=>!h.seg).length;
   const tile=(et,val,sub,cls,a)=>`<div class="jr-k${cls?" "+cls:""}"${a?` role="button" tabindex="0" data-a="${a}"`:""}><span class="jr-ke">${et}</span><b class="jr-kv">${val}</b><span class="jr-ks">${sub}</span></div>`;
   return `<div class="odn-dia"><button class="btn odn-flecha" data-a="odnDia" data-d="-1" aria-label="Día anterior">‹</button>
@@ -593,7 +611,7 @@ function ordHistHTML(){
       :`<div class="empty">No hay check list con estos filtros.</div>`}`}
 function ordVerDia(sid,f){const s=ordSalaDe(sid),d=ordDiaSala(sid,f);
   const fila=t=>{const r=ordReg(sid,f,t);return `<div class="odn-dt"><div><b>Turno ${t}</b><div class="odn-chs">${["A","B"].map(S=>{const i=ordSlot(r,S,f);return `<span class="odn-chip ${i.cls}">${ORD_PC[S]}: ${esc(i.txt)}</span>`}).join("")}</div></div>${r?`<button class="btn" data-a="odnVerReg" data-id="${esc(r.id)}">Ver check list</button>`:""}</div>`};
-  ordHoja(`Sala ${s?s.nombre:""} · ${ordNomDia(f)}`,`<div class="odn-kv"><div><span>Cumplimiento del día</span><b>${ordPct(d.pct)}</b></div><div><span>Controles enviados</span><b>${d.hechos} de ${d.hoy?d.partes+" (hasta ahora)":4}</b></div><div><span>Hallazgos</span><b>${d.nc}</b></div></div>${fila("AM")}${fila("PM")}`)}
+  ordHoja(`Sala ${s?s.nombre:""} · ${ordNomDia(f)}`,`<div class="odn-kv"><div><span>Cumplimiento del día</span><b>${ordPct(d.pct)}</b></div><div><span>Controles enviados</span><b>${d.hechos} de ${d.hoy?d.partes+" (hasta ahora)":4}</b></div><div><span>Hallazgos</span><b>${d.nc}</b></div></div>${fila("AM")}${fila("PM")}<div class="odn-sinf"><button class="btn pri" data-a="odnInfDia" data-s="${esc(sid)}" data-f="${f}">Informe del día (PDF)</button></div>`)} /* v287: informe del día */
 /* Informes */
 function ordInfSalas(){const id=ORD.iCampo;return id?ordVisibles().filter(s=>s.id===id):ordVisibles()}
 function ordDatosDia(f){return ordInfSalas().map(s=>{const R={AM:ordReg(s.id,f,"AM"),PM:ordReg(s.id,f,"PM")};const sl=ORD_SLOTS.map(([t,S])=>ordSlot(R[t],S,f));const items={},hall=[];
@@ -801,6 +819,7 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnCerrarH"){const h=(ORD._hall||[])[+d.i];if(h)await ordCerrarH(h);return true}
   if(A==="odnDesb"){const r=ORD.regs[d.id];if(r){ordCerrarHoja();await ordDesbloquear(r,d.p)}return true}
   if(A==="odnZoom"){ordZoom(b.src,d.cap);return true}
+  if(A==="odnInfDia"){ORD.iFecha=d.f;ORD.iCampo=d.s;try{await ordPdf()}catch(e){console.error(e);toast("No se pudo armar el PDF.")}return true} /* v287: informe del día de una sala (Hoy y la hoja del día) */
   if(A==="odnPdf"){try{await ordPdf()}catch(e){console.error(e);toast("No se pudo armar el PDF.")}return true}
   if(A==="odnXlsDia"){const f=ORD.iFecha||today(),uno=ORD.iCampo?ordSalaDe(ORD.iCampo):null;
     await ordXlsx(`Informe_Ordena_${uno?ordNomArch(uno.nombre):"Consolidado"}_${f}.xlsx`,["AM","PM"].flatMap(t=>ordInfSalas().map(s=>ordReg(s.id,f,t)).filter(Boolean)),ordDatosDia(f));return true}
@@ -813,5 +832,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="286";
+window.MODV=window.MODV||{};window.MODV["ordena"]="287";
 window.MOD_ORDENA=true;
