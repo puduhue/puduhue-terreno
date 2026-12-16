@@ -61,7 +61,7 @@ function fdAuto(){
    ya está en el saldo de Finnegans: no se descuenta otra vez como «en revisión» */
 const fdYaEnFinnegans=(r,movs)=>{if(!r||r.estado!=="aprobada")return false;if(r.exportada)return true;
   const ds=normTxt((r.asiento&&r.asiento.desc)||rdDescAsiento(r));return !!ds&&(movs||[]).some(x=>num(x.m)<0&&normTxt(x.d)===ds)};
-const fdRendDe=rut=>{const n=normRut(rut);return n?Object.values(REND).filter(r=>!r.anulada&&normRut(r.persona&&r.persona.rut)===n):[]};
+const fdRendDe=rut=>{const n=normRut(rut);return n?rendVals().filter(r=>!r.anulada&&normRut(r.persona&&r.persona.rut)===n):[]};
 /* v187: reembolsos. Un pago (movimiento positivo de tipo «entrega») es un reembolso cuando, en su cuenta, la persona tenía saldo a
    favor y el pago no lo supera: no le entrega fondos, le paga lo que rindió. Se mira cuenta por cuenta, en orden de fecha (en una
    misma fecha, primero lo que descuenta, como en fdPago). Devuelve el conjunto de esos movimientos. */
@@ -765,7 +765,7 @@ function fotoPregunta(q){
 /* ---- tipo de gasto según lo que ya se usó con el mismo comercio ---- */
 function gastoHistorial(rut,excluirK){
   const n=normRut(rut);if(!n)return null;const cnt={};
-  Object.values(REND).forEach(r=>{if(!r||r.anulada)return;Object.values(r.docs||{}).forEach(x=>{
+  rendVals().forEach(r=>{if(!r||r.anulada)return;Object.values(r.docs||{}).forEach(x=>{
     if(!x||x.k===excluirK||!x.gasto||normRut(x.rut)!==n)return;
     const confirmado=(!x.gastoIA&&!x.gastoHist)||["revcont","aprobada","contabilizada"].includes(r.estado);
     if(confirmado)cnt[x.gasto]=(cnt[x.gasto]||0)+1})});
@@ -791,7 +791,7 @@ function lecDistinto(k,a,b){
 }
 function lecMedir(){
   const R={n:0,tim:0,rev:0,c:{}};LEC_CAMPOS.forEach(([k])=>R.c[k]=0);
-  Object.values(REND).forEach(r=>{if(!r||r.anulada||r.estado==="borrador")return;Object.values(r.docs||{}).forEach(d=>{
+  rendVals().forEach(r=>{if(!r||r.anulada||r.estado==="borrador")return;Object.values(r.docs||{}).forEach(d=>{
     const l=d&&d.lectura&&d.lectura.leido;if(!l)return;R.n++;if(d.lectura.timbre)R.tim++;if(d.lectura.revision)R.rev++;
     LEC_CAMPOS.forEach(([k])=>{if(lecDistinto(k,l[k],d[k]))R.c[k]++})})});
   return R;
@@ -937,6 +937,9 @@ const pareceePeaje=t=>/peaje|autopista|autov[ií]a|concesionari|barcaza|transbor
 const DOCABR={nota_credito:["NC","NC"],boleta:["BOLETA","BOLETAS"],factura:["FACT","FACTS"],boleta_honorarios:["BH","BH"],vale:["TICKET","TICKETS"],otro:["DOCUMENTO","DOCUMENTOS"],km:["KM","KM"]};
 const RD_ESTADO={borrador:"Borrador",enviada:"En revisión de jefatura",revcont:"En revisión contable",aprobada:"Aprobada, por contabilizar",contabilizada:"Contabilizada",observada:"Con observaciones"};
 let REND={},rdv=null,rdd=null,rdTab="mias",MAE=null,MAE_ETAG="";
+/* v291: la solicitud de un fondo por rendir es un registro más de Rendiciones (tipo:"fondo"); rendVals() son las rendiciones sin ellas */
+const sfEs=r=>!!r&&r.tipo==="fondo";
+const rendVals=()=>Object.values(REND).filter(r=>r&&!sfEs(r));
 const periodoActual=()=>today().slice(0,7);
 /* v116: el nombre de cada mes se arma una vez */
 const PERIODO_TXT=new Map();
@@ -994,14 +997,14 @@ const colabDe=r=>!(r&&r.persona)?null:r.persona.rut?colabPorRut(r.persona.rut):c
    revisión contable, como antes. */
 const SIN_JEF="Sin jefatura",sinJefDecidida=c=>!!(c&&normTxt(c.jefe)===normTxt(SIN_JEF));
 function rdSinJefaturaADirecto(){if(!ME||!esContab())return;
-  Object.values(REND).forEach(r=>{if(!r||r.anulada||r.estado!=="enviada"||!sinJefatura(r)||r.aprobJef)return;
+  rendVals().forEach(r=>{if(!r||r.anulada||r.estado!=="enviada"||!sinJefatura(r)||r.aprobJef)return;
     const c=colabDe(r);if(sinJefDecidida(c)){r.estado="revcont";rdHist(r,"pasa directo a Contabilidad (sin jefatura)");r.actualizado=new Date().toISOString();saveRend(r);return}
     const j=c?jefaturaDe(c):null;if(!j||!j.correo||correosDe(c).includes(String(j.correo).toLowerCase()))return;
     r.jefatura=j;rdHist(r,"jefatura asignada",j.nombre||j.correo);r.actualizado=new Date().toISOString();saveRend(r);
     rdAvisar(r,"enviada","",{asignada:true}).catch(e=>console.warn("correo",e))})}
 /* deja guardado el RUT en las rendiciones que no lo tienen (lo hace Contabilidad o la misma persona al abrir la app) */
 function rdCompletarRut(){if(!colabs().length||!ME)return;
-  Object.values(REND).forEach(r=>{if(!r||r.anulada||!r.persona||r.persona.rut)return;if(!(esContab()||esMiaR(r)))return;
+  rendVals().forEach(r=>{if(!r||r.anulada||!r.persona||r.persona.rut)return;if(!(esContab()||esMiaR(r)))return;
     const c=colabPorCorreo(r.persona.correo);if(!c||!c.rut)return;r.persona=Object.assign({},r.persona,{rut:c.rut});rdHist(r,"persona",`RUT ${c.rut} tomado de la lista de colaboradores`);r.actualizado=new Date().toISOString();saveRend(r)})}
 function contabCorreos(){const l=aprobadores().filter(a=>a.rol==="cont").map(a=>a.correo).filter(Boolean);return l.length?l:contabDef()}
 function contabNombres(){const l=aprobadores().filter(a=>a.rol==="cont").map(a=>a.nombre).filter(Boolean);return l.length?l.join(" o "):"Contabilidad"}
@@ -1038,8 +1041,8 @@ const puedeContab=r=>!!(r&&r.estado==="revcont"&&esContab()&&contPropiaOk(r)&&!a
 const puedeContabilizar=r=>!!(r&&r.estado==="aprobada"&&esContab());
 const editaPersona=r=>!!(r&&esMiaR(r)&&(r.estado==="borrador"||r.estado==="observada"));
 const rdRO=r=>!(editaPersona(r)||puedeContab(r));
-const rdParaMi=()=>Object.values(REND).filter(r=>!r.anulada&&(puedeJefatura(r)||puedeContab(r)));
-const misRend=()=>Object.values(REND).filter(r=>!r.anulada&&esMiaR(r)).sort((a,b)=>String(b.periodo).localeCompare(String(a.periodo))||String(a.persona&&a.persona.nombre).localeCompare(String(b.persona&&b.persona.nombre)));
+const rdParaMi=()=>rendVals().filter(r=>!r.anulada&&(puedeJefatura(r)||puedeContab(r)));
+const misRend=()=>rendVals().filter(r=>!r.anulada&&esMiaR(r)).sort((a,b)=>String(b.periodo).localeCompare(String(a.periodo))||String(a.persona&&a.persona.nombre).localeCompare(String(b.persona&&b.persona.nombre)));
 /* v76: varias rendiciones por persona en el mismo mes. Mientras una está en borrador (u observada) se sigue agregando a esa;
    cuando ya se envió, se puede empezar otra (N°2, N°3…) */
 const rdEditable=r=>r&&(r.estado==="borrador"||r.estado==="observada");
@@ -1048,14 +1051,14 @@ const rdTituloCorto=r=>{const [y,m]=String(r.periodo||"").split("-");const mes=F
 const rdTitulo=r=>periodoTxt(r.periodo)+((r.n||1)>1?` · N°${r.n}`:"");
 const rdMismaPersona=(r,c)=>c?normRut(r.persona&&r.persona.rut)===normRut(c.rut):!(r.persona&&r.persona.rut);
 const rdAbiertaDe=(p,c)=>misRend().find(r=>r.periodo===p&&rdMismaPersona(r,c)&&rdEditable(r))||null;
-const rdSiguienteN=(p,c)=>1+Math.max(0,...Object.values(REND).filter(r=>!r.anulada&&r.periodo===p&&(c?normRut(r.persona&&r.persona.rut)===normRut(c.rut):(r.persona&&ME&&r.persona.id===ME.id))).map(r=>r.n||1));
+const rdSiguienteN=(p,c)=>1+Math.max(0,...rendVals().filter(r=>!r.anulada&&r.periodo===p&&(c?normRut(r.persona&&r.persona.rut)===normRut(c.rut):(r.persona&&ME&&r.persona.id===ME.id))).map(r=>r.n||1));
 function nuevaRend(p,c){const per=c?{id:"rut:"+normRut(c.rut),nombre:c.nombre,correo:meCorreo(),rut:c.rut}:{id:ME.id,nombre:ME.nombre,correo:ME.correo,rut:""};
   return{id:uid(),_col:"rendiciones",persona:per,cuenta:meCorreo(),periodo:p,estado:"borrador",docs:{},hist:[],creadoPor:yo(),creado:new Date().toISOString(),actualizado:new Date().toISOString()}}
 /* v111: rendiciones propias en borrador, sin documentos y nunca enviadas (sin historial): se borran al volver a la lista.
    Antes «Nueva rendición» las guardaba vacías y no se pueden eliminar a mano. */
 const rdVacia=r=>!!r&&!r.anulada&&r.estado==="borrador"&&!Object.keys(r.docs||{}).length&&!(r.hist||[]).length&&esMiaR(r);
 async function rdPurgarVacias(){
-  for(const r of Object.values(REND)){if(!rdVacia(r)||(rdv&&rdv.id===r.id))continue;
+  for(const r of rendVals()){if(!rdVacia(r)||(rdv&&rdv.id===r.id))continue;
     clearTimeout(LT[r.id]);delete LT[r.id];delete REND[r.id];delete LOCAL[r.id];try{await localDel(r.id)}catch(e){}
     try{if(REMOTE.rendiciones&&REMOTE.rendiciones[r.id]){delete REMOTE.rendiciones[r.id];delete ETAGS[rkey("rendiciones",r.id)];if(IDB.db)IDB.del("remote",rkey("rendiciones",r.id)).catch(()=>{})}}catch(e){}
     if(DB)colaBorrar("rendiciones/"+r.id,r)}
@@ -1092,10 +1095,11 @@ function rdDestinos(r,ev){
   let L=[];
   if(ev==="enviada")L=r.estado==="revcont"||!(r.jefatura&&r.jefatura.correo)?contabCorreos():[r.jefatura.correo];
   else if(ev==="aprobJef"||ev==="reenvCont"){const aj=correoAprobJef(r);L=contabCorreos().filter(x=>String(x||"").toLowerCase()!==aj)} /* v133 (M-15) */
-  else if(ev==="devuelta"||ev==="aprobada")L=correosPersona(r);
+  else if(ev==="devuelta"||ev==="aprobada"||ev==="pagado")L=correosPersona(r); /* v291: pagado, de un fondo */
   const me=meCorreo();return [...new Set(L.map(x=>String(x||"").toLowerCase().trim()))].filter(x=>/@/.test(x)&&x!==me);
 }
 function rdCorreo(r,ev,op){
+  if(sfEs(r))return sfCorreo(r,ev); /* v291 */
   op=op||{};const para=rdDestinos(r,ev);if(!para.length)return null;
   const per=rdTitulo(r),perm=periodoTxt(r.periodo).toLowerCase()+((r.n||1)>1?` (N°${r.n})`:""),nom=(r.persona&&r.persona.nombre)||"",D=docsDe(r),tot=fmtP(totalRend(r)),act=(ME&&(ME.nombre||ME.correo))||"";
   const aPersona=ev==="devuelta"||ev==="aprobada";
@@ -1217,7 +1221,7 @@ function rdDesde(r){
 }
 function rdAgenda(){
   const aprobar=[],enviar=[];
-  Object.values(REND).forEach(r=>{
+  rendVals().forEach(r=>{
     if(!r||r.anulada)return;const per=r.persona||{},propios=correosPersona(r);
     if(r.estado==="enviada"||r.estado==="revcont"){
       const cont=r.estado==="revcont"||sinJefatura(r);
@@ -1301,7 +1305,7 @@ let COLC=null;const colCache=()=>{if(!COLC){COLC=new Map();Promise.resolve().the
 /* todas las colaciones de la persona en esa fecha, de la rendición más antigua a la más nueva; el exceso sale de las últimas */
 function colDia(r,f){
   const p=colPers(r),ck=p+"|"+f+"|"+r.id+"|"+colTope()+"|"+colDesde(),C=colCache();if(C.has(ck))return C.get(ck);
-  if(!C.idx){C.idx=new Map();Object.values(REND).forEach(x=>{if(!x||x.anulada)return;const k=colPers(x);if(!k)return;if(!C.idx.has(k))C.idx.set(k,[]);C.idx.get(k).push(x)})}
+  if(!C.idx){C.idx=new Map();rendVals().forEach(x=>{if(!x||x.anulada)return;const k=colPers(x);if(!k)return;if(!C.idx.has(k))C.idx.set(k,[]);C.idx.get(k).push(x)})}
   const RS=(C.idx.get(p)||[]).filter(x=>x.id!==r.id).concat([r])
     .sort((a,b)=>String(a.enviada||a.creado||"9").localeCompare(String(b.enviada||b.creado||"9"))||(a===r?1:b===r?-1:0));
   const L=[];RS.forEach(x=>docsDe(x).forEach(d=>{if(colRige(d)&&d.fecha===f)L.push({r:x,d})}));
@@ -1542,7 +1546,7 @@ function rdDupPar(d,y){
 function rdDupDe(r,d){
   const par=y=>rdDupPar(d,y)&&docAntes(y,d);
   let y=Object.values(r.docs||{}).find(par);if(y)return{otra:r,y};
-  for(const x of Object.values(REND)){if(!x||x.id===r.id||x.anulada)continue;y=Object.values(x.docs||{}).find(par);if(y)return{otra:x,y}}
+  for(const x of rendVals()){if(!x||x.id===r.id||x.anulada)continue;y=Object.values(x.docs||{}).find(par);if(y)return{otra:x,y}}
   return null}
 const rdDupDonde=(r,x)=>x.otra===r?"en esta rendición":`en ${esMiaR(x.otra)?"tu rendición":"la rendición de "+((x.otra.persona&&x.otra.persona.nombre)||"otra persona")} de ${periodoTxt(x.otra.periodo).toLowerCase()}`;
 /* v274: en otra rendición, quién la rindió y cuándo (primer envío o, sin enviar, cuándo se agregó el documento), como el aviso del servidor */
@@ -1621,11 +1625,11 @@ function problemasDoc2(r,d){
   if(!gastoDe(d))b.push("Falta el tipo de gasto.")} /* v230: la nota de crédito usa los del documento que rebaja */
   /* v133 (M-17): el N° se compara sin ceros a la izquierda; solo la copia más nueva queda bloqueada (la original sigue su curso) */
   if(d.rut&&d.folio){const fd=folioNorm(d.folio),mismoN=y=>y!==d&&esNC(y)===esNC(d)&&y.rut&&y.folio&&normRut(y.rut)===normRut(d.rut)&&folioNorm(y.folio)===fd,
-    igual=y=>mismoN(y)&&(num(y.total)===num(d.total)||String(y.fecha||"")===String(d.fecha||""))&&docAntes(y,d); /* v202: con otro total y otra fecha no es copia */const otra=Object.values(REND).find(x=>x.id!==r.id&&!x.anulada&&Object.values(x.docs||{}).some(igual));
+    igual=y=>mismoN(y)&&(num(y.total)===num(d.total)||String(y.fecha||"")===String(d.fecha||""))&&docAntes(y,d); /* v202: con otro total y otra fecha no es copia */const otra=rendVals().find(x=>x.id!==r.id&&!x.anulada&&Object.values(x.docs||{}).some(igual));
     if(otra){const quien_=otra.persona&&otra.persona.nombre||quien(otra.creadoPor)||"otra persona",mia=esMiaR(otra);
       b.push(`Documento duplicado: esta boleta o factura (mismo RUT y número) ya está en ${mia?"tu rendición":"la rendición de "+quien_} de ${periodoTxt(otra.periodo).toLowerCase()} (${(RD_ESTADO[otra.estado]||otra.estado||"").toLowerCase()}). Debe quedar en una sola rendición: elimínala de una de las dos.`)}
     else if(Object.values(r.docs||{}).some(igual))b.push("Documento duplicado: esta boleta o factura (mismo RUT y número) está dos veces en esta misma rendición. Elimina una.");
-    else if(Object.values(REND).some(x=>!x.anulada&&Object.values(x.docs||{}).some(y=>mismoN(y)&&num(y.total)!==num(d.total)&&String(y.fecha||"")!==String(d.fecha||""))))a.push(`Revisa el N° ${d.folio}: otra boleta de ${d.emisor||"este comercio"} tiene el mismo N° con otro total. Puede que se haya leído otro número del papel.`)}
+    else if(rendVals().some(x=>!x.anulada&&Object.values(x.docs||{}).some(y=>mismoN(y)&&num(y.total)!==num(d.total)&&String(y.fecha||"")!==String(d.fecha||""))))a.push(`Revisa el N° ${d.folio}: otra boleta de ${d.emisor||"este comercio"} tiene el mismo N° con otro total. Puede que se haya leído otro número del papel.`)}
   /* v189: posible duplicado (mismo total y fecha, o mismo total y N°, en cualquier tipo); aviso en el más nuevo */
   {const x=rdDupDe(r,d);if(x)a.push(rdDupTxt(r,d,x))}
   {const s=DUPSRV[r.id]&&DUPSRV[r.id].res&&DUPSRV[r.id].res[d.k];if(s&&!b.some(m=>/^Documento duplicado/.test(m))&&!a.some(m=>/^Posible duplicado/.test(m))){ /* v232: lo dice el servidor */
@@ -1970,7 +1974,7 @@ async function leerDoc(r,d){
 let RELEYENDO_N=false;
 async function rdReleerNumeros(){if(RELEYENDO_N||navigator.onLine===false||typeof srvFetch!=="function")return;RELEYENDO_N=true;
   try{const C=[]; /* primero la lista completa: al corregir uno, los otros del grupo dejan de verse repetidos */
-    for(const r of Object.values(REND)){if(r.anulada||!esMiaR(r)||!(r.estado==="borrador"||r.estado==="observada"))continue;
+    for(const r of rendVals()){if(r.anulada||!esMiaR(r)||!(r.estado==="borrador"||r.estado==="observada"))continue;
       for(const d of Object.values(r.docs||{})){if(!d.foto||d.relec202||LEYENDO[d.k]||QF[d.foto]||!(d.lectura&&d.lectura.estado==="ok"))continue;
         const P=problemasDoc2(r,d);if(P.a.some(esNumMsg)||P.b.some(m=>/^Documento duplicado/.test(m)))C.push([r,d,"n"]);
         else if(!d.moneda&&!d.relec203&&/USD|US\$|dólar/i.test(((d.lectura||{}).problemas||[]).join(" ")))C.push([r,d,"m"])}}
@@ -1991,9 +1995,9 @@ async function rdReleerNumero(r,d,q){
   finally{listo();delete LEYENDO[d.k];if(view==="rdv"&&rdv===r||view==="rdd"&&rdd===d)render()}}
 async function leerPendientes(){
   /* v133 (B-12): una lectura que quedó en «Leyendo…» porque la app se cerró a mitad vuelve a «pendiente» y se lee de nuevo */
-  for(const r of Object.values(REND)){if(r.anulada||!esMiaR(r))continue;for(const d of Object.values(r.docs||{}))if(d.lectura&&d.lectura.estado==="leyendo"&&!LEYENDO[d.k])d.lectura={estado:"pendiente"}}
-  if(navigator.onLine===false)return;for(const r of Object.values(REND)){if(r.anulada||!esMiaR(r))continue;for(const d of Object.values(r.docs||{})){if(d.foto&&d.lectura&&(d.lectura.estado==="pendiente")&&!QF[d.foto]&&!LEYENDO[d.k])await leerDoc(r,d)}}
-  for(const r of Object.values(REND)){if(r.anulada||!esMiaR(r)||!editaPersona(r))continue; /* v235: la foto que no se pudo leer se vuelve a leer (hasta 3 veces) */
+  for(const r of rendVals()){if(r.anulada||!esMiaR(r))continue;for(const d of Object.values(r.docs||{}))if(d.lectura&&d.lectura.estado==="leyendo"&&!LEYENDO[d.k])d.lectura={estado:"pendiente"}}
+  if(navigator.onLine===false)return;for(const r of rendVals()){if(r.anulada||!esMiaR(r))continue;for(const d of Object.values(r.docs||{})){if(d.foto&&d.lectura&&(d.lectura.estado==="pendiente")&&!QF[d.foto]&&!LEYENDO[d.k])await leerDoc(r,d)}}
+  for(const r of rendVals()){if(r.anulada||!esMiaR(r)||!editaPersona(r))continue; /* v235: la foto que no se pudo leer se vuelve a leer (hasta 3 veces) */
     for(const d of Object.values(r.docs||{}))if(/^a:/.test(String(d.foto||""))&&d.lectura&&d.lectura.estado==="error"&&(d.lecIntentos||1)<3&&!RELEIDO.has(d.k)&&!LEYENDO[d.k]&&navigator.onLine!==false){RELEIDO.add(d.k);await leerDoc(r,d)}}
   await rdReleerNumeros()} /* v202 */
 const RELEIDO=new Set();
@@ -2134,21 +2138,21 @@ function rdPagosXlsxBuild(SP){
     ["No entran","Las rendiciones que se descontaron del fondo por rendir (no necesitan pago) y las que ya tienen el pago registrado."]]);
   n["!cols"]=[{wch:24},{wch:100}];XLSX.utils.book_append_sheet(wb,n,"Notas");
   return XLSX.write(wb,{bookType:"xlsx",type:"array"})}
-async function rdPagosXlsx(){if(!esContab())return;const SP=rdSinPago(Object.values(REND).filter(r=>!r.anulada));if(!SP.listo){toast("Todavía se están revisando los pagos en Finnegans.");return}
+async function rdPagosXlsx(){if(!esContab())return;const SP=rdSinPago(rendVals().filter(r=>!r.anulada));if(!SP.listo){toast("Todavía se están revisando los pagos en Finnegans.");return}
   await compartirBlob(new Blob([rdPagosXlsxBuild(SP)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`Rendiciones_sin_pago_${fmtD(today())}.xlsx`,"Excel de pagos pendientes listo.")}
 function renderRD(){
   const head=band("Rendiciones");
-  const todas=Object.values(REND).filter(r=>!r.anulada);
-  const equipo=todas.filter(r=>soyJefeDe(r)),pj=equipo.filter(r=>puedeJefatura(r));
-  const verJef=equipo.length>0,verCont=esContab();
+  const todas=rendVals().filter(r=>!r.anulada);
+  const equipo=todas.filter(r=>soyJefeDe(r)),pj=equipo.filter(r=>puedeJefatura(r)),sfJ=sfPorAprobar(); /* v291 */
+  const verJef=equipo.length>0||sfTodos().some(f=>soyJefeDe(f)),verCont=esContab();
   if(rdTab==="jef"&&!verJef)rdTab="mias";if(rdTab==="cont"&&!verCont)rdTab="mias";
-  const nCont=verCont?todas.filter(r=>puedeContab(r)||(r.estado==="enviada"&&sinJefatura(r)&&!esPropia(r))).length:0;
-  const tabs=verJef||verCont?`<div class="filt" style="margin-top:14px"><button class="fb" data-a="rdTab" data-t="mias" aria-pressed="${rdTab==="mias"}">Mis rendiciones</button>${verJef?`<button class="fb" data-a="rdTab" data-t="jef" aria-pressed="${rdTab==="jef"}">Por aprobar${pj.length?` (${pj.length})`:""}</button>`:""}${verCont?`<button class="fb" data-a="rdTab" data-t="cont" aria-pressed="${rdTab==="cont"}">Contabilidad${nCont?` (${nCont})`:""}</button>`:""}</div>`:"";
+  const nCont=verCont?todas.filter(r=>puedeContab(r)||(r.estado==="enviada"&&sinJefatura(r)&&!esPropia(r))).length+sfTodos().filter(sfPuedePagar).length:0;
+  const tabs=verJef||verCont?`<div class="filt" style="margin-top:14px"><button class="fb" data-a="rdTab" data-t="mias" aria-pressed="${rdTab==="mias"}">Mis rendiciones</button>${verJef?`<button class="fb" data-a="rdTab" data-t="jef" aria-pressed="${rdTab==="jef"}">Por aprobar${pj.length+sfJ.length?` (${pj.length+sfJ.length})`:""}</button>`:""}${verCont?`<button class="fb" data-a="rdTab" data-t="cont" aria-pressed="${rdTab==="cont"}">Contabilidad${nCont?` (${nCont})`:""}</button>`:""}</div>`:"";
   const porEnvio=(a,b)=>String(a.enviada||"").localeCompare(String(b.enviada||""));
   let body="";
   if(rdTab==="jef"){
     const otras=equipo.filter(r=>!pj.includes(r)).sort((a,b)=>String(b.periodo).localeCompare(String(a.periodo))).slice(0,30);
-    body=`<h2>Esperando tu aprobación<span class="cnt">${pj.length}</span></h2><div class="list">${pj.sort(porEnvio).map(r=>rdCard(r,"jef")).join("")||`<div class="empty">No hay rendiciones esperando tu aprobación.</div>`}</div>${otras.length?`<h2>Tu equipo</h2><div class="list">${otras.map(r=>rdCard(r,"jef")).join("")}</div>`:""}<p class="note">Revisa que cada gasto corresponda al trabajo. Después de tu aprobación, Contabilidad revisa la imputación contable.</p>`;
+    body=`${sfJ.length?`<h2>Fondos por aprobar<span class="cnt">${sfJ.length}</span></h2><div class="list">${sfJ.map(f=>sfCard(f,"jef")).join("")}</div>`:""}<h2>Esperando tu aprobación<span class="cnt">${pj.length}</span></h2><div class="list">${pj.sort(porEnvio).map(r=>rdCard(r,"jef")).join("")||`<div class="empty">No hay rendiciones esperando tu aprobación.</div>`}</div>${otras.length?`<h2>Tu equipo</h2><div class="list">${otras.map(r=>rdCard(r,"jef")).join("")}</div>`:""}<p class="note">Revisa que cada gasto corresponda al trabajo. Después de tu aprobación, Contabilidad revisa la imputación contable.</p>`;
   }else if(rdTab==="cont"){
     rdOrgsAuto();if(todas.some(r=>r.estado==="contabilizada"))fdAutoT(); /* v185: para marcar las que siguen sin pago */
     const sinJ=todas.filter(r=>r.estado==="enviada"&&sinJefatura(r)).sort(porEnvio),rev=todas.filter(r=>r.estado==="revcont").sort(porEnvio),apr=todas.filter(r=>r.estado==="aprobada").sort(porEnvio),enJ=todas.filter(r=>r.estado==="enviada"&&!sinJefatura(r)).sort(porEnvio),obs=todas.filter(r=>r.estado==="observada"&&r.enviada).sort((a,b)=>String(rdDesde(a)).localeCompare(String(rdDesde(b))));
@@ -2163,7 +2167,7 @@ function renderRD(){
     const cel=([k,n,t])=>`<button class="rdcr${n?"":" cero"}" data-a="rdContF" data-f="${k}" aria-pressed="${F===k}"><b>${n}</b><span>${t}</span></button>`;
     const resHTML=`<section class="rdcres" aria-label="Rendiciones enviadas, por paso"><div class="rdcg"><p class="rdcgh">Esperan a otros</p><div class="rdcgl">${RES.slice(0,2).map(cel).join("")}</div></div><div class="rdcg acc"><p class="rdcgh">Contabilidad</p><div class="rdcgl">${RES.slice(2).map(cel).join("")}</div></div></section>${F?`<p class="rdcfil">Solo «${esc((RES.find(x=>x[0]===F)||[])[2]||"").toLowerCase()}» · <button class="lnk" data-a="rdContF" data-f="">Ver todas</button></p>`:""}`;
     const SP=rdSinPago(todas); /* v209 */
-    body=`${resHTML}${!MAE?`<div class="info netbox"><b>Faltan los maestros contables.</b> Cárgalos en «Maestros contables» para validar cuentas, productos y proveedores, y para que cada persona tenga su jefatura.</div>`:""}
+    body=`${resHTML}${F?"":sfContHTML()}${!MAE?`<div class="info netbox"><b>Faltan los maestros contables.</b> Cárgalos en «Maestros contables» para validar cuentas, productos y proveedores, y para que cada persona tenga su jefatura.</div>`:""}
     <nav class="rdherrs" aria-label="Herramientas de Contabilidad">${rdSinPagoCard(SP,F)}${RDCT.map(([a,ico,t])=>`<button class="rdherr" data-a="${a}"${a==="rdXlsxMes"?` data-p="${periodoActual()}"`:""}><span class="rdherri">${ico}</span><span>${t}</span></button>`).join("")}</nav>
     ${PC.length&&(ve("rev")||F==="apr")?`<h2>Por crear en Finnegans<span class="cnt">${PC.length}</span></h2><div class="info" style="border-left:5px solid var(--act)">Créalos en Finnegans con este RUT; la app los detecta sola. Mientras tanto se pueden aprobar, pero su Excel espera.<ul>${PC.map(x=>`<li><b>${esc(x.nombre)}</b> · RUT ${esc(x.rut)} · ${esc(x.tipo)} · rendición de ${esc([...x.quien].filter(Boolean).join(", "))}</li>`).join("")}</ul></div><div class="btns"><button class="btn" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}>${ORGS_TRAYENDO?"Consultando Finnegans…":"Ya los creé: revisar en Finnegans"}</button></div>`:""}
     ${F==="pago"?rdSinPagoHTML(SP):""}
@@ -2174,11 +2178,11 @@ function renderRD(){
     <div class="list">${apr.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones aprobadas pendientes.</div>`}</div>`:""}
     ${(enJ.length&&!F)||F==="jef"?`<h2>En revisión de jefatura<span class="cnt">${enJ.length}</span></h2><div class="list">${enJ.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones esperando a su jefatura.</div>`}</div>`:""}
     ${(obs.length&&!F)||F==="dev"?`<h2>Devueltas para corregir<span class="cnt">${obs.length}</span></h2><p class="note">Esperan que quien rinde corrija lo pedido y la reenvíe.</p><div class="list">${obs.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones devueltas.</div>`}</div>`:""}
-    ${F?"":`${cont.length?`<h2>Contabilizadas recientes</h2><div class="list">${cont.map(r=>rdCard(r,"cont")).join("")}</div>`:""}${(A=>A.length?`<details class="rdanu"><summary><b>Anuladas y eliminadas</b> (${A.length})</summary><p class="note">Rendiciones que alguien eliminó o que Contabilidad anuló. No cuentan en las listas, en el fondo por rendir ni en el Excel. Abre una para ver el motivo o restaurarla.</p><div class="list">${A.map(r=>rdCard(r,"cont")).join("")}</div></details>`:"")(Object.values(REND).filter(r=>r&&r.anulada&&docsDe(r).length).sort((a,b)=>String(b.anulada.fecha||"").localeCompare(String(a.anulada.fecha||""))).slice(0,30))}${rdRevisionHTML()}`}`;
+    ${F?"":`${cont.length?`<h2>Contabilizadas recientes</h2><div class="list">${cont.map(r=>rdCard(r,"cont")).join("")}</div>`:""}${(A=>A.length?`<details class="rdanu"><summary><b>Anuladas y eliminadas</b> (${A.length})</summary><p class="note">Rendiciones que alguien eliminó o que Contabilidad anuló. No cuentan en las listas, en el fondo por rendir ni en el Excel. Abre una para ver el motivo o restaurarla.</p><div class="list">${A.map(r=>rdCard(r,"cont")).join("")}</div></details>`:"")(rendVals().filter(r=>r&&r.anulada&&docsDe(r).length).sort((a,b)=>String(b.anulada.fecha||"").localeCompare(String(a.anulada.fecha||""))).slice(0,30))}${rdRevisionHTML()}`}`;
   }else{
     const p=periodoActual(),cs=colabsDeCuenta(),act=misRend().filter(r=>r.periodo===p),ant=misRend().filter(r=>r.periodo!==p);
     const falta=cs.length>1?cs.some(c=>!act.some(r=>normRut(r.persona&&r.persona.rut)===normRut(c.rut)&&rdEditable(r))):!act.some(rdEditable);
-    body=`${rdPlazoTipHTML()}${rdRecordatoriosHTML()}${fdTarjeta()}<h2>${esc(periodoTxt(p))}</h2>${act.length?`<div class="list">${act.map(r=>rdCard(r)).join("")}</div>`:""}
+    body=`${rdPlazoTipHTML()}${rdRecordatoriosHTML()}${fdTarjeta()}${sfMisHTML()}<h2>${esc(periodoTxt(p))}</h2>${act.length?`<div class="list">${act.map(r=>rdCard(r)).join("")}</div>`:""}
     ${falta?`<div class="start" style="grid-template-columns:1fr${act.length?";margin-top:10px":""}"><button class="big ent acc" data-a="rdNueva" data-p="${esc(p)}"><strong>${act.length?`Empezar otra rendición de ${esc(periodoTxt(p).toLowerCase())}`:`Empezar la rendición de ${esc(periodoTxt(p).toLowerCase())}`}</strong><span>${act.length&&cs.length<=1?"La que ya enviaste sigue su revisión; los documentos nuevos van en una rendición aparte (N°"+rdSiguienteN(p,cs[0]||null)+").":cs.length>1?"Esta cuenta la usan varias personas: la app te preguntará quién rinde.":"Foto de cada boleta o factura; la app lee los datos"}</span></button></div>`:""}
     ${ant.length?`<h2>Anteriores</h2><div class="list">${ant.map(r=>rdCard(r)).join("")}</div>`:""}
     ${colabs().length&&!cs.length?`<p class="note">Tu cuenta no está en la lista de colaboradores de Contabilidad. Puedes rendir igual: Contabilidad asignará tu RUT y revisará la rendición.</p>`:""}
@@ -2211,7 +2215,7 @@ const rdRecordatoriosHTML=()=>{const L=rdRecordatorios();if(!L.length)return"";
 function rdRevisionDatos(){
   const out=[],A=(g,n,m,id)=>out.push({g,n,m,id});
   /* rendiciones en curso */
-  Object.values(REND).filter(r=>r&&!r.anulada&&r.estado!=="contabilizada").forEach(r=>{const nom=(r.persona&&r.persona.nombre)||"Sin nombre",tit=`${nom} · ${rdTitulo(r)}`;
+  rendVals().filter(r=>r&&!r.anulada&&r.estado!=="contabilizada").forEach(r=>{const nom=(r.persona&&r.persona.nombre)||"Sin nombre",tit=`${nom} · ${rdTitulo(r)}`;
     if(!(r.persona&&r.persona.rut)&&!colabDe(r))A("Rendiciones en curso","b",`${tit}: sin RUT de quien rinde. Elige la persona en la rendición (Persona que rinde).`,r.id);
     if(r.estado==="enviada"&&!(r.jefatura&&r.jefatura.correo))A("Rendiciones en curso","r",`${tit}: enviada sin jefatura; espera hasta que se le asigne una en la lista.`,r.id)});
   /* colaboradores */
@@ -2340,6 +2344,7 @@ function rdTablaAsiento(lineas,edit){const bu=lineas.some(l=>l.bu);
     <dl>${fila("Centro",centroNombre(l.centro),l.centro)}${fila("Partida",partNombre(l.part)||l.part,l.part)}${l.prod?fila("Producto",prodNombre(l.prod)||l.prod,l.prod):""}${l.bu?fila("Bien de uso",buNombre(l.bu)||l.bu,l.bu):""}${l.ter?fila("Tercero",(orgPorRut(l.ter)||[])[1]||l.ter,"RUT "+l.ter):l.terPend?fila("Tercero","Por crear en Finnegans","RUT "+l.terPend):""}</dl>
     ${l.glosa?`<p class="ascg">${esc(l.glosa)}</p>`:""}${edit&&!l.nc?`<button class="btn" data-a="rdAjLin" data-i="${esc(i)}" style="width:100%;margin-top:8px">✎ Cambiar esta línea</button>`:""}</div>`}).join("")}</div>`}
 function renderRDV(){
+  if(sfEs(rdv))return sfVerHTML(rdv); /* v291: una solicitud de fondo */
   if(rdv&&(!DUPSRV[rdv.id]||DUPSRV[rdv.id].h!==dupHuella(rdv)))rdDupSrvLuego(rdv); /* v232 */
   const r=rdv,D=docsDe(r),edit=editaPersona(r),jef=puedeJefatura(r),con=puedeContab(r),ctz=puedeContabilizar(r);
   const inc=D.filter(d=>!docCompleto(r,d)).length,obs=D.filter(d=>d.estadoRev==="obs").length,adv=D.reduce((n,d)=>n+docAdvertencias(r,d).filter(m=>!esColMsg(m)).length,0);
@@ -2370,6 +2375,7 @@ function renderRDV(){
   <main class="wrap"><div class="pendslot">${slotHTML()}</div>
     <h1>${esc(rdTitulo(r))}</h1>
     <div class="lx-sync sks ${r.estado==="aprobada"||r.estado==="contabilizada"?"ok":r.estado==="observada"?"no":r.estado==="borrador"?"":"camb"}"><div class="lx-syncl"><span class="lx-synct">${r.estado==="enviada"&&puedeJefatura(r)?"Espera tu aprobación":RD_ESTADO[r.estado]||r.estado} · ${fmtP(totalRend(r))}</span><span class="lx-syncs">${esc(r.persona?r.persona.nombre:"")}${r.persona&&r.persona.rut?` · ${esc(r.persona.rut)}`:""} · ${D.length} ${D.length===1?"documento":"documentos"}</span></div></div>
+    ${sfRendHTML(r)}
     ${rdPasosHTML(r)}
     ${r.comentario?`<div class="info netbox"><b>Comentario de ${r.devueltaEn==="revcont"?"Contabilidad":"revisión"}:</b> ${esc(r.comentario)}</div>`:""}
     ${acciones}
@@ -2464,7 +2470,7 @@ function sugeridosPick(f){
   if(f==="centro"){const c=colabDe(r);if(c&&c.centro)add(c.centro,"Tu centro habitual")}
   else if(d.gasto&&d.gastoIA)add(d.gasto,"Sugerido por la IA según el documento");
   const misma=x=>x.persona&&r.persona&&(x.persona.id===r.persona.id||(!!x.persona.rut&&normRut(x.persona.rut)===normRut(r.persona.rut)));
-  const cnt={};Object.values(REND).filter(x=>!x.anulada&&misma(x)).forEach(x=>Object.values(x.docs||{}).forEach(y=>{if(y===d)return;const v=f==="centro"?centroDoc(x,y):(gastoDe(y)||{}).id;if(v)cnt[v]=(cnt[v]||0)+1}));
+  const cnt={};rendVals().filter(x=>!x.anulada&&misma(x)).forEach(x=>Object.values(x.docs||{}).forEach(y=>{if(y===d)return;const v=f==="centro"?centroDoc(x,y):(gastoDe(y)||{}).id;if(v)cnt[v]=(cnt[v]||0)+1}));
   Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,4).forEach(([v,n])=>add(v,`Usado antes (${n} ${n===1?"vez":"veces"})`));
   return out;
 }
@@ -2578,8 +2584,8 @@ function rdMaeParse(wb,nombre){
     if(tiene("NROSERIE")||(tiene("MARCA")&&tiene("MODELO"))){const ic=colIdx(h,"Codigo"),in_=colIdx(h,"Nombre"),ia=colIdx(h,"Activo");out.bienes={};R.forEach(r=>{const c=g(r,ic);if(c&&g(r,ia)!=="0")out.bienes[c]=g(r,in_)});continue}
     if(tiene("RAZONSOCIAL")&&(tiene("CUIT")||tiene("ESPROVEEDOR"))){const ic=colIdx(h,"Codigo"),in_=colIdx(h,"Nombre"),ia=colIdx(h,"Activo");out.orgs=out.orgs||{};R.forEach(r=>{const c=String(r[ic]==null?"":r[ic]);if(c.trim()&&g(r,ia)!=="0")orgsAgregar(out.orgs,c,g(r,in_))});continue}
     if(S==="COLABORADORES"||(tiene("RUT")&&tiene("NOMBRE")&&H.some(x=>x.startsWith("JEFATURA")))){
-      const iR=colIdx(h,"RUT"),iN=colIdx(h,"Nombre"),iC=colIdx(h,"Centro por defecto (codigo)","Centro (codigo)","Centro"),iF=colIdx(h,"Tipo de fondo"),iCu=colIdx(h,"Cuenta fondo"),iJ=colIdx(h,"Jefatura que aprueba","Jefatura"),iM=colIdx(h,"Correo Microsoft","Correo"),iO=colIdx(h,"Observaciones"),iTk=colIdx(h,"Tarifa km"),iA=colIdx(h,"Activo");
-      out.colab=R.filter(r=>g(r,iN)).map(r=>{const rut=g(r,iR);return{rut:rutValido(rut)?rut.replace(/\./g,"").toUpperCase():"",nombre:g(r,iN),centro:g(r,iC),fondo:g(r,iF),cuenta:g(r,iCu).replace(/\.0+$/,"")||"110106",jefe:g(r,iJ),correo:correosDe({correo:g(r,iM)}).join(", "),obs:g(r,iO),tarifaKm:iTk<0?0:(+g(r,iTk).replace(/[^\d]/g,"")||0),activo:iA<0||g(r,iA)===""||siNo(g(r,iA))}});continue}
+      const iR=colIdx(h,"RUT"),iN=colIdx(h,"Nombre"),iC=colIdx(h,"Centro por defecto (codigo)","Centro (codigo)","Centro"),iF=colIdx(h,"Tipo de fondo"),iCu=colIdx(h,"Cuenta fondo"),iJ=colIdx(h,"Jefatura que aprueba","Jefatura"),iM=colIdx(h,"Correo Microsoft","Correo"),iO=colIdx(h,"Observaciones"),iTk=colIdx(h,"Tarifa km"),iA=colIdx(h,"Activo"),iPf=colIdx(h,"Pide fondos");
+      out.colab=R.filter(r=>g(r,iN)).map(r=>{const rut=g(r,iR);return{rut:rutValido(rut)?rut.replace(/\./g,"").toUpperCase():"",nombre:g(r,iN),centro:g(r,iC),fondo:g(r,iF),cuenta:g(r,iCu).replace(/\.0+$/,"")||"110106",jefe:g(r,iJ),correo:correosDe({correo:g(r,iM)}).join(", "),obs:g(r,iO),tarifaKm:iTk<0?0:(+g(r,iTk).replace(/[^\d]/g,"")||0),activo:iA<0||g(r,iA)===""||siNo(g(r,iA)),...(iPf>=0&&siNo(g(r,iPf))?{pideFondo:true}:{})}});continue}
     if(S==="APROBADORES"||(tiene("NOMBRE")&&tiene("CORREO")&&tiene("ROL"))){const iN=colIdx(h,"Nombre"),iM=colIdx(h,"Correo"),iRo=colIdx(h,"Rol");out.aprob=R.filter(r=>g(r,iN)).map(r=>({nombre:g(r,iN),correo:(correosDe({correo:g(r,iM)})[0]||""),rol:/CONTAB/.test(normTxt(g(r,iRo)))?"cont":"jef"}));continue}
     if(S==="DISTRIBUCIONES"||(tiene("SERVICIO")&&tiene("DISPOSITIVOS"))){const iS=colIdx(h,"Servicio"),iC=colIdx(h,"Centro (codigo)","Centro"),iD=colIdx(h,"Dispositivos"),iCu=colIdx(h,"Cuenta"),iP=colIdx(h,"Producto"),iPa=colIdx(h,"Partida");out.dist={};
       R.forEach(r=>{const s=g(r,iS),c=g(r,iC);if(!s||!c||normTxt(c)==="TOTAL")return;(out.dist[s]=out.dist[s]||[]).push({centro:c,disp:num(g(r,iD)),cuenta:g(r,iCu).replace(/\.0+$/,""),prod:g(r,iP).toUpperCase(),part:g(r,iPa).toUpperCase()})});continue}
@@ -2646,8 +2652,8 @@ function rdOrgsAuto(){if(ORGS_AUTO||!esContab()||!DB||navigator.onLine===false)r
 const alertaOrgs=al=>al.some(a=>a.n==="p");
 function rdMaeColabXlsx(){
   const wb=XLSX.utils.book_new();
-  const c=[["RUT","Nombre","Centro por defecto (código)","Centro por defecto (nombre)","Tipo de fondo","Cuenta fondo","Jefatura que aprueba","Correo Microsoft","Observaciones","Activo","Tarifa km ($ por km)"]].concat(colabs().map(x=>[x.rut,x.nombre,x.centro,centroNombre(x.centro),x.fondo||"Fondo por rendir",x.cuenta||"110106",x.jefe||"",x.correo||"",x.obs||"",x.activo===false?"No":"Sí",x.tarifaKm||""]));
-  const w1=XLSX.utils.aoa_to_sheet(c);w1["!cols"]=[13,24,20,24,16,12,22,30,40,8,14].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,w1,"Colaboradores");
+  const c=[["RUT","Nombre","Centro por defecto (código)","Centro por defecto (nombre)","Tipo de fondo","Cuenta fondo","Jefatura que aprueba","Correo Microsoft","Observaciones","Activo","Tarifa km ($ por km)","Pide fondos"]].concat(colabs().map(x=>[x.rut,x.nombre,x.centro,centroNombre(x.centro),x.fondo||"Fondo por rendir",x.cuenta||"110106",x.jefe||"",x.correo||"",x.obs||"",x.activo===false?"No":"Sí",x.tarifaKm||"",x.pideFondo?"Sí":""]));
+  const w1=XLSX.utils.aoa_to_sheet(c);w1["!cols"]=[13,24,20,24,16,12,22,30,40,8,14,12].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,w1,"Colaboradores");
   const ap=aprobadores().length?aprobadores():contabDef().map(m=>({nombre:m,correo:m,rol:"cont"}));
   const w2=XLSX.utils.aoa_to_sheet([["Nombre","Correo","Rol"]].concat(ap.map(a=>[a.nombre,a.correo,a.rol==="cont"?"Revisión contable":"Jefatura"])));w2["!cols"]=[{wch:28},{wch:30},{wch:20}];XLSX.utils.book_append_sheet(wb,w2,"Aprobadores");
   const d=[["Servicio","Centro (código)","Centro (nombre)","Dispositivos","Cuenta","Producto","Partida"]];Object.entries((MAE&&MAE.dist)||{}).forEach(([s,rows])=>rows.forEach(x=>d.push([s,x.centro,centroNombre(x.centro),x.disp,x.cuenta,x.prod,x.part])));
@@ -2676,7 +2682,7 @@ function rdColFaltan(c){const o=[];if(!c.rut||!rutValido(c.rut))o.push("RUT");if
 /* quienes rinden con su cuenta y no están en la lista (por ejemplo, una persona nueva): se pueden agregar con un toque */
 /* v128: el nombre es el de quien tiene la cuenta. Si Contabilidad asignó la rendición a alguien de la lista («Persona que rinde»),
    r.persona trae el nombre de esa persona con el correo de la cuenta que la creó: se usa creadoPor (si creó con ese correo) */
-function rdColFuera(){const m={};Object.values(REND).forEach(r=>{if(!r||r.anulada||!r.persona)return;const co=String(r.persona.correo||"").toLowerCase();
+function rdColFuera(){const m={};rendVals().forEach(r=>{if(!r||r.anulada||!r.persona)return;const co=String(r.persona.correo||"").toLowerCase();
   if(!/@/.test(co)||colabs().some(c=>correosDe(c).includes(co)))return;
   const cre=String(r.cuenta||"").toLowerCase()===co&&r.creadoPor&&r.creadoPor.nombre,asig=r.persona.rut&&colabPorRut(r.persona.rut),nom=cre||(!asig&&r.persona.nombre)||"";
   const x=m[co]=m[co]||{correo:co,nombre:"",cre:false,n:0};x.n++;if(nom&&(!x.nombre||(cre&&!x.cre))){x.nombre=nom;x.cre=!!cre}});
@@ -2687,7 +2693,7 @@ function rdColListaHTML(){
   const q=normTxt(rdColQ),C=colabs().filter(c=>!q||normTxt([c.nombre,c.rut,c.correo,c.jefe,c.centro,centroNombre(c.centro)].join(" ")).includes(q)).slice().sort((a,b)=>(a.activo===false)-(b.activo===false)||cmpEs(a.nombre,b.nombre));
   const fila=c=>{const f=c.activo===false?[]:rdColFaltan(c);return `<button class="rdcc${c.activo===false?" inact":""}" data-a="rdColEd" data-k="${esc(normRut(c.rut)||"n:"+c.nombre)}">
     <span class="rdcc-t"><b>${esc(c.nombre||"Sin nombre")}</b><span class="tag ${c.activo===false?"none":f.length?"borrador":"cerrada"}">${c.activo===false?"Inactivo":f.length?"Incompleto":"Completo"}</span></span>
-    <span class="rdcc-l">${esc([c.rut?rutLimpio(c.rut):"",correosDe(c).join(", ")].filter(Boolean).join(" · ")||"Sin RUT ni correo")}</span>
+    <span class="rdcc-l">${esc([c.rut?rutLimpio(c.rut):"",correosDe(c).join(", ")].filter(Boolean).join(" · ")||"Sin RUT ni correo")}</span>${c.pideFondo?`<span class="rdcc-l">Puede pedir fondos en la app</span>`:""}
     <span class="rdcc-l">${esc(sinJefDecidida(c)?"Sin jefatura: aprueba Contabilidad":c.jefe?"Aprueba "+c.jefe:"Sin jefatura asignada")} · ${esc(c.centro?centroNombre(c.centro):"Sin centro")}</span>${f.length?`<span class="rdcc-f">Falta: ${esc(f.join(", "))}</span>`:""}</button>`};
   return C.map(fila).join("")||`<div class="empty">${q?"Nadie coincide con la búsqueda.":"La lista está vacía."}</div>`}
 function renderRDCol(){
@@ -2718,7 +2724,7 @@ function rdColPintar(){const L=$("#rdcoll");if(L)L.innerHTML=rdColListaHTML()}
 const rdColBuscar=k=>colabs().find(c=>(normRut(c.rut)||"n:"+c.nombre)===k)||null;
 /* formulario: se repite con los datos escritos si algo no está bien */
 async function rdColForm(c,nuevo){
-  let v={nombre:c.nombre||"",rut:c.rut?rutLimpio(c.rut):"",correo:c.correo||"",centro:c.centro||"",jefe:c.jefe||"",fondo:c.fondo||"Fondo por rendir",cuenta:c.cuenta||"110106",obs:c.obs||"",tarifaKm:c.tarifaKm?String(c.tarifaKm):"",activo:c.activo===false?"no":"si"},err="";
+  let v={nombre:c.nombre||"",rut:c.rut?rutLimpio(c.rut):"",correo:c.correo||"",centro:c.centro||"",jefe:c.jefe||"",fondo:c.fondo||"Fondo por rendir",cuenta:c.cuenta||"110106",obs:c.obs||"",tarifaKm:c.tarifaKm?String(c.tarifaKm):"",activo:c.activo===false?"no":"si",pideFondo:c.pideFondo?"si":"no"},err="";
   const J=rdColJefes(),CE=rdColCentros();
   while(true){
     const op=(L,sel)=>L.map(([val,t])=>`<option value="${esc(val)}"${val===sel?" selected":""}>${esc(t)}</option>`).join("");
@@ -2732,17 +2738,18 @@ async function rdColForm(c,nuevo){
       <div class="f"><label for="rcCu">Cuenta del fondo</label><input id="rcCu" data-v="cuenta" value="${esc(v.cuenta)}" inputmode="numeric" autocomplete="off"><span class="hint">110106 Fondos por rendir · 110105 Fondo fijo</span></div>
       <div class="f"><label for="rcO">Observaciones</label><input id="rcO" data-v="obs" value="${esc(v.obs)}" autocomplete="off"></div>
       <div class="f"><label for="rcTk">Tarifa por km (vehículo propio)</label><input id="rcTk" data-v="tarifaKm" value="${esc(v.tarifaKm)}" inputmode="numeric" autocomplete="off" placeholder="Ej.: 350"><span class="hint">Pesos por km. Solo si rinde kilometraje en su vehículo; si no, déjalo vacío.</span></div>
+      <div class="f"><label for="rcPf">Puede pedir fondos en la app</label><select id="rcPf" data-v="pideFondo">${op([["no","No"],["si","Sí: ve «Pedir fondo» en Rendiciones"]],v.pideFondo)}</select><span class="hint">Pide el fondo en la app, lo aprueba su jefatura y lo paga Contabilidad.</span></div>
       ${nuevo?"":`<div class="f"><label for="rcA">Estado</label><select id="rcA" data-v="activo">${op([["si","Activo: rinde"],["no","Inactivo: ya no rinde"]],v.activo)}</select></div>`}`;
     const o=await askVal(nuevo?"Agregar colaborador":"Editar colaborador","",nuevo?"Agregar":"Guardar",html);if(!o)return null;
     v=Object.assign(v,o);v.nombre=v.nombre.trim().replace(/\s+/g," ");v.cuenta=String(v.cuenta||"").replace(/\D/g,"");
     const rut=normRut(v.rut),cos=correosDe({correo:v.correo}),otro=rut&&colabs().find(x=>x!==c&&normRut(x.rut)===rut);
     err=!v.nombre?"Escribe el nombre.":!rut||!rutValido(v.rut)?"El RUT no es válido: revisa los números y el dígito verificador.":otro?`Ese RUT ya es de ${otro.nombre}.`:!cos.length?"Escribe el correo con el que entra a la app.":!v.centro?"Elige el centro por defecto.":!v.cuenta?"Escribe la cuenta del fondo.":(maeTiene("cuentas")&&!MAE.cuentas[v.cuenta])?`La cuenta ${v.cuenta} no está en el plan de cuentas.`:"";
     if(err)continue;
-    return{rut:rutLimpio(v.rut).replace(/\./g,""),nombre:v.nombre,centro:v.centro,fondo:v.fondo,cuenta:v.cuenta,jefe:v.jefe,correo:cos.join(", "),obs:v.obs.trim(),tarifaKm:+String(v.tarifaKm||"").replace(/[^\d]/g,"")||0,activo:v.activo!=="no"}
+    return{rut:rutLimpio(v.rut).replace(/\./g,""),nombre:v.nombre,centro:v.centro,fondo:v.fondo,cuenta:v.cuenta,jefe:v.jefe,correo:cos.join(", "),obs:v.obs.trim(),tarifaKm:+String(v.tarifaKm||"").replace(/[^\d]/g,"")||0,activo:v.activo!=="no",pideFondo:v.pideFondo==="si"||undefined}
   }
 }
-const RDCOL_ETQ={nombre:"Nombre",rut:"RUT",correo:"Correo",centro:"Centro",jefe:"Jefatura",fondo:"Tipo de fondo",cuenta:"Cuenta",obs:"Observaciones",tarifaKm:"Tarifa por km",activo:"Estado"};
-function rdColDif(a,b){return Object.keys(RDCOL_ETQ).filter(k=>String(a[k]==null?"":a[k])!==String(b[k]==null?"":b[k])).map(k=>{const f=x=>k==="activo"?(x===false?"inactivo":"activo"):k==="centro"?centroNombre(x):String(x||"—");return `${RDCOL_ETQ[k]}: ${f(a[k])} → ${f(b[k])}`}).join("; ")}
+const RDCOL_ETQ={nombre:"Nombre",rut:"RUT",correo:"Correo",centro:"Centro",jefe:"Jefatura",fondo:"Tipo de fondo",cuenta:"Cuenta",obs:"Observaciones",tarifaKm:"Tarifa por km",activo:"Estado",pideFondo:"Pide fondos"};
+function rdColDif(a,b){return Object.keys(RDCOL_ETQ).filter(k=>String(a[k]==null?"":a[k])!==String(b[k]==null?"":b[k])).map(k=>{const f=x=>k==="activo"?(x===false?"inactivo":"activo"):k==="pideFondo"?(x?"sí":"no"):k==="centro"?centroNombre(x):String(x||"—");return `${RDCOL_ETQ[k]}: ${f(a[k])} → ${f(b[k])}`}).join("; ")}
 /* Excel: celdas que cambian, por hoja, buscando la fila por RUT (colaboradores) o correo/nombre (aprobadores) */
 function colLetra(n){let s="";n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
 function colNum(L){let n=0;for(const ch of L)n=n*26+(ch.charCodeAt(0)-64);return n-1}
@@ -2753,7 +2760,7 @@ async function rdColExcelAplicar(ops){
     const hoja=RDCOL_HOJA[op.tipo];const ur=await odPedir("/od/celdas/leer",{archivo:nom,hoja}); /* v216 */
     const m=/!?\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(String(ur.address||"").split("!").pop()||"");if(!m)throw{error:"No se pudo leer la hoja "+hoja+"."};
     const c0=colNum(m[1]),r0=+m[2],V=ur.values||[];const h=(V[0]||[]).map(x=>String(x==null?"":x));let ancho=h.length;
-    const col=op.tipo==="colab"?{rut:colIdx(h,"RUT"),nombre:colIdx(h,"Nombre"),centro:colIdx(h,"Centro por defecto (codigo)","Centro (codigo)","Centro"),centroN:colIdx(h,"Centro por defecto (nombre)","Centro (nombre)"),fondo:colIdx(h,"Tipo de fondo"),cuenta:colIdx(h,"Cuenta fondo"),jefe:colIdx(h,"Jefatura que aprueba","Jefatura"),obs:colIdx(h,"Observaciones"),correo:colIdx(h,"Correo Microsoft","Correo"),activo:colIdx(h,"Activo"),tarifaKm:colIdx(h,"Tarifa km")}
+    const col=op.tipo==="colab"?{rut:colIdx(h,"RUT"),nombre:colIdx(h,"Nombre"),centro:colIdx(h,"Centro por defecto (codigo)","Centro (codigo)","Centro"),centroN:colIdx(h,"Centro por defecto (nombre)","Centro (nombre)"),fondo:colIdx(h,"Tipo de fondo"),cuenta:colIdx(h,"Cuenta fondo"),jefe:colIdx(h,"Jefatura que aprueba","Jefatura"),obs:colIdx(h,"Observaciones"),correo:colIdx(h,"Correo Microsoft","Correo"),activo:colIdx(h,"Activo"),tarifaKm:colIdx(h,"Tarifa km"),pideFondo:colIdx(h,"Pide fondos")}
       :{nombre:colIdx(h,"Nombre"),correo:colIdx(h,"Correo"),rol:colIdx(h,"Rol")};
     const g=(r,i)=>i>=0?String(r[i]==null?"":r[i]).trim():"";
     let fi=V.slice(1).findIndex(r=>op.tipo==="colab"?(op.clave.rut?normRut(g(r,col.rut))===normRut(op.clave.rut):normTxt(g(r,col.nombre))===normTxt(op.clave.nombre)):(op.clave.correo&&(correosDe({correo:g(r,col.correo)})[0]||"")===op.clave.correo)||normTxt(g(r,col.nombre))===normTxt(op.clave.nombre));
@@ -2762,6 +2769,7 @@ async function rdColExcelAplicar(ops){
     const d=Object.assign({},op.datos);
     if(op.tipo==="colab"&&d.activo!==undefined){if(col.activo<0){if(d.activo)delete d.activo;else{col.activo=ancho;ancho++;await poner(hoja,colLetra(c0+col.activo)+r0,"Activo")}}if(d.activo!==undefined)d.activo=d.activo?"Sí":"No"}
     if(op.tipo==="colab"&&d.tarifaKm!==undefined){if(!d.tarifaKm)d.tarifaKm="";if(col.tarifaKm<0){if(!d.tarifaKm)delete d.tarifaKm;else{col.tarifaKm=ancho;ancho++;await poner(hoja,colLetra(c0+col.tarifaKm)+r0,"Tarifa km ($ por km)")}}} /* v245 */
+    if(op.tipo==="colab"&&"pideFondo" in d){d.pideFondo=d.pideFondo?"Sí":"";if(col.pideFondo<0){if(!d.pideFondo)delete d.pideFondo;else{col.pideFondo=ancho;ancho++;await poner(hoja,colLetra(c0+col.pideFondo)+r0,"Pide fondos")}}} /* v291 */
     if(op.tipo==="colab"&&d.centro!==undefined&&col.centroN>=0)d.centroN=centroNombre(d.centro);
     if(op.tipo==="aprob"&&d.rol!==undefined)d.rol=d.rol==="cont"?"Revisión contable":"Jefatura";
     for(const [k,val] of Object.entries(d)){const i=col[k];if(i===undefined||i<0)continue;await poner(hoja,colLetra(c0+i)+fila,val==null?"":String(val))}
@@ -2789,7 +2797,7 @@ async function rdColClick(A,b){
   if(A==="rdCol"){if(!esContab())return true;go("rdcol");window.scrollTo(0,0);if(rdColPend().length)rdColExcel([]).then(()=>{if(view==="rdcol")render()});return true}
   if(A==="rdColReint"){const ok=await rdColExcel([]);render();toast(ok?"Excel al día.":"Todavía no se pudo actualizar el Excel.");return true}
   if(A==="rdColNuevo"){if(!esContab())return true;const c={nombre:b.dataset.n||"",correo:b.dataset.c||""};const v=await rdColForm(c,true);if(!v)return true;
-    await rdColGuardar("colab",null,v,{rut:v.rut,nombre:v.nombre,centro:v.centro,fondo:v.fondo,cuenta:v.cuenta,jefe:v.jefe,obs:v.obs,correo:v.correo,tarifaKm:v.tarifaKm||""},v.nombre,"agregado a la lista");return true}
+    await rdColGuardar("colab",null,v,{rut:v.rut,nombre:v.nombre,centro:v.centro,fondo:v.fondo,cuenta:v.cuenta,jefe:v.jefe,obs:v.obs,correo:v.correo,tarifaKm:v.tarifaKm||"",pideFondo:v.pideFondo||""},v.nombre,"agregado a la lista");return true}
   if(A==="rdColEd"){if(!esContab())return true;const c=rdColBuscar(b.dataset.k);if(!c)return true;const v=await rdColForm(c,false);if(!v)return true;
     const dif=rdColDif(c,v);if(!dif){toast("Sin cambios.");return true}
     const datos={};Object.keys(RDCOL_ETQ).forEach(k=>{if(String(c[k]==null?"":c[k])!==String(v[k]==null?"":v[k]))datos[k]=v[k]});
@@ -2817,6 +2825,7 @@ function askVal(title,msg,ok,html){return new Promise(res=>{
   m.addEventListener("click",e=>{e.stopPropagation();const a=e.target.dataset&&e.target.dataset.m;if(a==="yes"){const o={};m.querySelectorAll("[data-v]").forEach(x=>{o[x.dataset.v]=x.value});done(o)}else if(a==="no"||e.target===m)done(null)});
   const f=m.querySelector("[data-v]")||m.querySelector('[data-m="yes"]');if(f)f.focus()})}
 async function rdClick(A,b){
+  if(/^rdSf/.test(A)&&await sfClick(A,b))return true; /* v291: fondos pedidos en la app */
   if(/^rdKm/.test(A)&&await kmClick(A,b))return true; /* v245 */
   if(/^rd(Col|Apr(Nuevo|Ed)$)/.test(A)&&await rdColClick(A,b))return true; /* v117: colaboradores y aprobadores */
   if(A==="rdAutoCont"){if(!esAdmin())return true;const on=!rdAutoCont();
@@ -2831,7 +2840,7 @@ async function rdClick(A,b){
   if(A==="rdRecVer"){rdRecVer();return true}
   if(A==="rdRecProbar"){rdRecProbar();return true}
   if(A==="rdVerPdf"){if(rdd&&rdv)await rdAbrirPdf(rdv,rdd);return true}
-  if(A==="rd"){await flush();rdv=null;rdd=null;await rdPurgarVacias();if(Object.values(REND).some(r=>!r.anulada&&puedeJefatura(r)))rdTab="jef";go("rd");return true} /* v207: lo que espera su aprobación, primero */
+  if(A==="rd"){await flush();rdv=null;rdd=null;await rdPurgarVacias();if(rendVals().some(r=>!r.anulada&&puedeJefatura(r))||sfPorAprobar().length)rdTab="jef";go("rd");return true} /* v207: lo que espera su aprobación, primero */
   if(A==="rdTab"){rdTab=b.dataset.t;rdContF="";render();return true}
   if(A==="rdPagosXlsx"){await rdPagosXlsx();return true} /* v209 */
   if(A==="rdPagosReint"){FD.errT=null;FD.intentoT=1;fdTraer(true,false,true);return true}
@@ -2848,7 +2857,9 @@ async function rdClick(A,b){
     else if(cs.length===1)c=cs[0];
     await rdPurgarVacias();
     /* v111: la rendición nueva se guarda al agregar el primer documento (rdAgregarDoc); si se sale antes, no queda nada */
-    let r=rdAbiertaDe(p,c);if(!r){const n=rdSiguienteN(p,c);r=nuevaRend(p,c);if(n>1)r.n=n;if(n>1)toast(`Rendición N°${n} de ${periodoTxt(p).toLowerCase()} creada.`)}rdv=r;go("rdv");return true}
+    let r=rdAbiertaDe(p,c);if(!r){const n=rdSiguienteN(p,c);r=nuevaRend(p,c);if(n>1)r.n=n;if(n>1)toast(`Rendición N°${n} de ${periodoTxt(p).toLowerCase()} creada.`)}rdv=r;go("rdv");
+    if(r.fondoId===undefined&&rdEditable(r)&&sfAbiertos(r,r.id).length>1)setTimeout(async()=>{if(rdv!==r)return;const x=await sfHoja(r);if(x!==null&&rdv===r){r.fondoId=x;if(Object.keys(r.docs||{}).length)rdTouch();render()}},350); /* v291 */
+    return true}
   if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
   if(A==="rdAbrirDoc"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};const d=rdv.docs[b.dataset.k];RD_ELIGE=null;rdd=d||null;go(d?"rdd":"rdv");return true} /* v257: desde el resumen, directo al documento */
   if(A==="rdDoc"){const d=rdv&&rdv.docs[b.dataset.k];if(!d)return true;RD_ELIGE=null;rdd=d;go("rdd");return true}
@@ -2867,7 +2878,8 @@ async function rdClick(A,b){
   if(A==="rdDelDoc"){if(!editaPersona(rdv))return true;const d=rdv.docs[b.dataset.k];if(!d)return true;/* v148: deshacer en vez de confirmar; la foto y el PDF se borran de verdad al terminar el plazo */
     const r=rdv;delete r.docs[d.k];rdd=null;rdTouch();go("rdv");
     deshacer("Documento eliminado.",()=>{if(rdv!==r||view!=="rdv")return;r.docs[d.k]=d;rdTouch();render()},()=>{if(d.foto)borrarFotoRef(d.foto);rdQuitarPdf(d)});return true}
-  if(A==="rdEnviar"){if(!editaPersona(rdv))return true;await rdDupSrvRevisar(rdv,true); /* v232 */const D=docsDe(rdv);if(!D.length)return true;const inc=D.filter(d=>!docCompleto(rdv,d)).length;if(inc){toast(`Faltan datos en ${inc} ${inc===1?"documento":"documentos"}.`);return true}
+  if(A==="rdEnviar"){if(!editaPersona(rdv))return true;await rdDupSrvRevisar(rdv,true); /* v232 */const D=docsDe(rdv);if(!D.length)return true;
+    if(rdv.fondoId===undefined){const fa=sfAuto(rdv);if(fa)rdv.fondoId=fa.id;else if(sfAbiertos(rdv,rdv.id).length>1){const x=await sfHoja(rdv);if(x===null)return true;rdv.fondoId=x;rdTouch();render()}} /* v291 */const inc=D.filter(d=>!docCompleto(rdv,d)).length;if(inc){toast(`Faltan datos en ${inc} ${inc===1?"documento":"documentos"}.`);return true}
     /* v193: sin la lista de colaboradores (no se pudo leer _maestros) no se sabe quién aprueba: no se envía, para que la
        rendición no pase directo a Contabilidad saltándose a la jefatura */
     if(!colabs().length){if(await ask("Todavía no se puede enviar","La app no ha podido leer la lista de colaboradores, así que no sabe quién aprueba tu rendición. Con señal, toca «Sincronizar» y vuelve a enviar. Si sigue igual, pide ayuda a TI. Tus documentos quedan guardados.","Sincronizar",false,"","Cerrar"))pull(true);return true}
@@ -2976,7 +2988,7 @@ async function rdClick(A,b){
     await rdFinnAdjuntar(r,false);return true}
   if(A==="rdContabilizar"){if(!puedeContabilizar(rdv))return true;const o=await askVal("¿Marcar como contabilizada?","Hazlo cuando el asiento ya esté cargado en FinnegansGO.","Marcar contabilizada",`<div class="f"><label for="rdAsN">N° de asiento en FinnegansGO (opcional)</label><input id="rdAsN" data-v="asiento" inputmode="numeric"></div>`);if(!o)return true;
     rdv.estado="contabilizada";rdv.contab={asiento:String(o.asiento||"").trim(),fecha:today(),por:yo()};rdHist(rdv,"contabilizada",rdv.contab.asiento);rdv.actualizado=new Date().toISOString();await saveRend(rdv);rdArchivos(rdv); /* v281: PDF con el asiento */render();exito("Rendición contabilizada","");return true}
-  if(A==="rdContabTodas"){if(!esContab())return true;const L=Object.values(REND).filter(r=>!r.anulada&&r.estado==="aprobada"&&r.exportada);if(!L.length)return true;
+  if(A==="rdContabTodas"){if(!esContab())return true;const L=rendVals().filter(r=>!r.anulada&&r.estado==="aprobada"&&r.exportada);if(!L.length)return true;
     if(!(await ask("¿Marcar como contabilizadas?",`${L.length} ${L.length===1?"rendición exportada":"rendiciones exportadas"} a Excel. Hazlo cuando ya estén cargadas en FinnegansGO.`,"Marcar contabilizadas")))return true;
     for(const r of L){r.estado="contabilizada";r.contab={asiento:"",fecha:today(),por:yo()};rdHist(r,"contabilizada");r.actualizado=new Date().toISOString();await saveRend(r)}
     L.forEach((r,i)=>setTimeout(()=>rdArchivos(r),1500+i*4000)); /* v281: el PDF de cada una, como contabilizada */render();toast(`${L.length} ${L.length===1?"rendición contabilizada":"rendiciones contabilizadas"}.`);return true}
@@ -2985,12 +2997,12 @@ async function rdClick(A,b){
     if(rdv.estado==="contabilizada"&&!(await ask("¿Descargar de nuevo?",`Esta rendición ya está contabilizada en FinnegansGO${rdv.contab&&rdv.contab.asiento?` (asiento ${rdv.contab.asiento})`:""}. No la cargues otra vez.`,"Descargar de nuevo")))return true;
     if(rdv.estado==="aprobada"&&rdv.exportada&&!(await ask("¿Descargar de nuevo?",`Esta rendición ya se exportó el ${fmtD(rdv.exportada.fecha)} (${rdv.exportada.archivo||"Excel"}). Si ya está cargada en FinnegansGO, no la cargues otra vez.`,"Descargar de nuevo")))return true;
     await rdExportarListas([rdv],rdv.estado==="aprobada");return true}
-  if(A==="rdImpTodas"){if(!esContab())return true;const L=Object.values(REND).filter(r=>!r.anulada&&r.estado==="aprobada"&&!r.exportada&&!rdAsiento(r).bloq).sort((a,b)=>String(a.periodo).localeCompare(String(b.periodo))||String(a.persona&&a.persona.nombre).localeCompare(String(b.persona&&b.persona.nombre)));await rdExportarListas(L,true,true);return true}
+  if(A==="rdImpTodas"){if(!esContab())return true;const L=rendVals().filter(r=>!r.anulada&&r.estado==="aprobada"&&!r.exportada&&!rdAsiento(r).bloq).sort((a,b)=>String(a.periodo).localeCompare(String(b.periodo))||String(a.persona&&a.persona.nombre).localeCompare(String(b.persona&&b.persona.nombre)));await rdExportarListas(L,true,true);return true}
   if(A==="rdPdf"){const r=REND[b.dataset.id];if(r)await rdPdf(r);return true}
   if(A==="rdXlsx"){const r=REND[b.dataset.id];if(!r)return true;await flush();const buf=rdXlsxBuild(r.periodo,r.id);await compartirBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`Rendicion_${r.periodo}_${limpiaNombre(r.persona?r.persona.nombre:"").replace(/\s+/g,"_")}${(r.n||1)>1?"_"+r.n:""}.xlsx`,"Excel listo.",carpetaRend(r));return true}
   /* v166: Excel de todas las rendiciones de un rango de meses (Contabilidad) */
   if(A==="rdXlsxRango"){if(!esContab())return true;
-    const pers=[...new Set(Object.values(REND).filter(r=>r&&!r.anulada&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort();
+    const pers=[...new Set(rendVals().filter(r=>r&&!r.anulada&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort();
     if(!pers.length){toast("Todavía no hay rendiciones.");return true}
     const p0=pers[0],p1=pers[pers.length-1];
     const o=await askVal("Excel de rendiciones","Todas las rendiciones de esos meses, de todas las personas, con quién las aprobó y cómo se contabilizaron.","Armar Excel",
@@ -2999,7 +3011,7 @@ async function rdClick(A,b){
     let d=/^\d{4}-\d{2}$/.test(o.desde||"")?o.desde:p0,h=/^\d{4}-\d{2}$/.test(o.hasta||"")?o.hasta:p1;if(d>h)[d,h]=[h,d];
     toast("Revisando los últimos cambios en OneDrive…");const alDia=await rdTraerUltimo();{const t=$(".toast");if(t)t.remove()}
     await flush();
-    const RS=Object.values(REND).filter(r=>r&&!r.anulada&&r.periodo>=d&&r.periodo<=h);
+    const RS=rendVals().filter(r=>r&&!r.anulada&&r.periodo>=d&&r.periodo<=h);
     if(!RS.length){toast("No hay rendiciones en esos meses.");return true}
     const nom=d===h?`Rendiciones_${d}.xlsx`:`Rendiciones_${d}_a_${h}.xlsx`;
     await compartirBlob(new Blob([rdXlsxLibro(RS)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),nom,`Excel listo: ${RS.length} ${RS.length===1?"rendición":"rendiciones"} de ${d===h?periodoTxt(d):periodoTxt(d)+" a "+periodoTxt(h)}.${alDia?"":" No se pudieron traer los últimos cambios de OneDrive."}`,["Informes"]);return true}
@@ -3420,7 +3432,7 @@ const carpetaRend=r=>[r.periodo,limpiaNombre(r.persona?r.persona.nombre:"Sin nom
 async function rdSubir(segs,name,blob,type){const s=await odPedir("/od/subida",{ruta:segs,nombre:name});return subirPorSesion(s,blob)} /* v195: el servidor abre la carga (PDF de hasta 15 MB, por partes) */
 /* v195: maestros.json por el servidor */
 const rdMaeEscribir=nuevo=>odPedir("/od/maestros",{datos:nuevo});
-function rdXlsxBuild(periodo,soloId){return rdXlsxLibro(Object.values(REND).filter(r=>r.periodo===periodo&&!r.anulada&&(!soloId||r.id===soloId)))}
+function rdXlsxBuild(periodo,soloId){return rdXlsxLibro(rendVals().filter(r=>r.periodo===periodo&&!r.anulada&&(!soloId||r.id===soloId)))}
 /* v166: cómo se contabilizó (para el Excel) */
 const rdFormaContab=r=>!r||r.estado!=="contabilizada"?"":r.contab&&r.contab.finnegans?"Directo a FinnegansGO":r.exportada?"Excel para FinnegansGO":"Marcar contabilizada";
 const rdContabCols=r=>{const c=r.estado==="contabilizada"&&r.contab||null;return c?[c.asiento||"",c.fecha?fmtD(String(c.fecha).slice(0,10)):"",c.por?quien(c.por):"",rdFormaContab(r)]:["","","",""]};
@@ -3450,7 +3462,7 @@ function rdXlsxLibro(RS,comoLibro){ /* v231: comoLibro devuelve el libro (datos 
    pasar»). Antes solo se rearmaba cuando Contabilidad hacía algo con una rendición de ese mes en su equipo; lo que hacían los demás
    (enviar, aprobar como jefatura, agregar documentos) no lo actualizaba. La firma de un mes resume lo que sale en su Excel: cada
    rendición con su versión en OneDrive, su fecha de cambio, su estado y si está anulada. */
-function rdFirmaMes(p){const L=Object.values(REND).filter(r=>r&&r.periodo===p).map(r=>[r.id,ETAGS[rkey("rendiciones",r.id)]||"",r.actualizado||"",r.estado||"",r.anulada?1:0].join("|")).sort();
+function rdFirmaMes(p){const L=rendVals().filter(r=>r&&r.periodo===p).map(r=>[r.id,ETAGS[rkey("rendiciones",r.id)]||"",r.actualizado||"",r.estado||"",r.anulada?1:0].join("|")).sort();
   const t=L.join("\n");let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return L.length+":"+(h>>>0).toString(36)}
 async function rdXlsxUpload(periodo){if(!esContab())return;await rdSubir([periodo],`Rendiciones_${periodo}.xlsx`,new Blob([rdXlsxBuild(periodo)]),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
 /* v281: rearmar el Excel cuando cambia algo del mes pasó a excelesAlDia (index.html), para todos los Excel consolidados */
@@ -3499,7 +3511,7 @@ const JR_ICO=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 let JR_PER="";
 const jefResPuede=()=>!!(ME&&(esAdmin()||esContab()||aprobadores().some(a=>a.rol==="jef"&&a.correo===meCorreo()))); /* v267: también Contabilidad */
 const JR_EST=["enviada","revcont","aprobada","contabilizada"];
-function jrEquipo(){return Object.values(REND).filter(r=>r&&!r.anulada&&(soyJefeDe(r)||esAdmin()||esContab()||esPropia(r)))} /* v267: Contabilidad ve a todas las personas */ /* v255: también las propias */
+function jrEquipo(){return rendVals().filter(r=>r&&!r.anulada&&(soyJefeDe(r)||esAdmin()||esContab()||esPropia(r)))} /* v267: Contabilidad ve a todas las personas */ /* v255: también las propias */
 const jrDias=f=>{if(!f)return null;const d=Math.floor((Date.now()-new Date(String(f).slice(0,10)+"T12:00:00").getTime())/864e5);return d<0?0:d};
 const jrMes=p=>{const [y,m]=String(p).split("-");const t=(FD_MESL[(+m||1)-1]||"");return t.charAt(0).toUpperCase()+t.slice(1)+(y&&y!==today().slice(0,4)?" "+y:"")};
 const jrMesAnt=(p,i)=>{const [y,m]=String(p).split("-").map(Number);const x=new Date(y,m-1-i,1);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`};
@@ -3539,7 +3551,7 @@ function jrTrasRender(root){if(!root)return;root.querySelectorAll("table.jr-t").
     lb.querySelector("select").addEventListener("change",e=>{const [i,dir]=e.target.value.split(":");const th=ths[+i];if(!th)return;th.setAttribute("aria-sort",dir==="a"?"none":"ascending");jrOrdenar(th)});
     w.parentNode.insertBefore(lb,w)})}
 /* tarjeta del Inicio (sin el menú de la izquierda: teléfono y tablet) */
-function jrInicioHTML(){try{if(!jefResPuede()||latAncho())return"";const per=today().slice(0,7),n=Object.values(REND).filter(r=>!r.anulada&&puedeJefatura(r)).length,tot=jrDocs(per).reduce((s,x)=>s+x.v,0);
+function jrInicioHTML(){try{if(!jefResPuede()||latAncho())return"";const per=today().slice(0,7),n=rendVals().filter(r=>!r.anulada&&puedeJefatura(r)).length,tot=jrDocs(per).reduce((s,x)=>s+x.v,0);
   return `<button class="jr-ini" data-a="jefr"><span class="jr-ini-i" aria-hidden="true">${JR_ICO}</span><span class="jr-ini-t"><b>Resumen de tu equipo</b><span>${n?`<em>${n} por aprobar</em> · `:""}gasto de ${esc(jrMes(per).toLowerCase())} ${fmtP(tot)}</span></span><span class="jr-ini-c" aria-hidden="true">›</span></button>`}catch(e){console.warn("resumen inicio",e);return""}}
 function jrDetalle(k){const per=JR_PER,L=jrDocs(per),[t,...v]=String(k).split(":"),val=v.join(":");
   const D=L.filter(x=>t==="c"?x.c===val:t==="g"?x.g.id===val:x.p===val).sort((a,b)=>String(a.d.fecha||"").localeCompare(String(b.d.fecha||"")));
@@ -3569,7 +3581,7 @@ const kpiFin=m=>{const [y,mm]=String(m).split("-").map(Number);return `${m}-${St
 const kpiLim=m=>`${m}-${String(rdPlazoDia(m)).padStart(2,"0")}`;
 const kpiEnvio1=r=>{const h=(r.hist||[]).filter(x=>/^enviada/.test(String(x.a||""))&&x.fecha).map(x=>isoLocal(x.fecha)).sort();return h[0]||(r.estado!=="borrador"&&r.enviada?String(r.enviada).slice(0,10):"")};
 const kpiAprob=r=>{const h=(r.hist||[]).filter(x=>/^aprobada por Contabilidad/.test(String(x.a||""))&&x.fecha).map(x=>isoLocal(x.fecha)).sort();return h.pop()||(r.aprobCont&&r.aprobCont.fecha?isoLocal(r.aprobCont.fecha):"")};
-const kpiRends=()=>Object.values(REND).filter(r=>r&&!r.anulada);
+const kpiRends=()=>rendVals().filter(r=>r&&!r.anulada);
 function kpiPlazo(m){const lim=kpiLim(m),hoy=today(),L=[];
   kpiRends().filter(r=>r.periodo===m&&(docsDe(r).length||r.estado!=="borrador")).forEach(r=>{const f=kpiEnvio1(r);
     if(f&&f<=lim)L.push({r,ok:true,f,t:"En plazo"});else if(f)L.push({r,ok:false,f,t:"Fuera de plazo"});else if(hoy>lim)L.push({r,ok:false,f:"",t:"Sin enviar"})});
@@ -3722,6 +3734,192 @@ function renderJefR(){
     </div>`:""}
     ${verAx?`<h2 class="jr-grupo">Actas y capacitaciones</h2>${sec(`Actas y capacitaciones de ${esc(mesTxt)}`,actas)}`:""}
   </main>`}
+
+/* ---------- v291: fondos por rendir pedidos en la app ----------
+   Quien tiene «Puede pedir fondos» (Contabilidad lo marca en Colaboradores) pide el fondo: monto, para qué, predio o centro y para
+   cuándo. Lo aprueba su jefatura (la de sus rendiciones; sin jefatura, pasa directo a Contabilidad) y Contabilidad lo paga como hoy
+   (nómina y Finnegans) y lo marca «Pagado». Al rendir, la rendición se descuenta de ese fondo (fondoId; "" = sin fondo): con un
+   solo fondo abierto, sin preguntar; con varios, la app pregunta una vez. Si gasta más, la diferencia se reembolsa como hoy; si
+   sobra, sigue para la próxima rendición, o Contabilidad cierra el fondo (por ejemplo, si lo devolvió). Sin monto máximo ni plazo. */
+const SF_ICO=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>`;
+const sfTodos=()=>Object.values(REND).filter(r=>sfEs(r)&&!r.anulada);
+const sfMismaPersona=(a,b)=>{const ra=normRut(a&&a.persona&&a.persona.rut),rb=normRut(b&&b.persona&&b.persona.rut);if(ra||rb)return ra===rb;return !!(a&&b&&a.persona&&b.persona&&a.persona.id&&a.persona.id===b.persona.id)};
+const sfMonto=f=>Math.round(num(f&&f.fondo&&f.fondo.monto));
+const sfMotivo=f=>String(f&&f.fondo&&f.fondo.motivo||"").trim()||"Fondo por rendir";
+const sfPagado=f=>sfEs(f)&&!f.anulada&&f.estado==="contabilizada";
+/* lo rendido en las rendiciones que eligieron este fondo (sin contar la que se está eligiendo) */
+const sfRendExpl=(f,sin)=>rendVals().filter(r=>!r.anulada&&r.fondoId===f.id&&r.id!==sin).reduce((s,r)=>s+totalRend(r),0);
+const sfAbiertos=(r,sin)=>sfTodos().filter(f=>sfPagado(f)&&!f.cierre&&sfMismaPersona(f,r)&&sfMonto(f)-sfRendExpl(f,sin)>0.5).sort((a,b)=>String(a.pago&&a.pago.fecha||"").localeCompare(String(b.pago&&b.pago.fecha||"")));
+/* la rendición en borrador que no eligió, con un solo fondo abierto: se descuenta de ese */
+const sfAuto=r=>!r||sfEs(r)||r.fondoId!==undefined||!rdEditable(r)?null:(L=>L.length===1?L[0]:null)(sfAbiertos(r,r.id));
+const sfIdDe=r=>!r||sfEs(r)?"":r.fondoId!==undefined?String(r.fondoId||""):((sfAuto(r)||{}).id||"");
+const sfDe=r=>{const id=sfIdDe(r),f=id?REND[id]:null;return sfEs(f)&&!f.anulada?f:null};
+const sfRendiciones=f=>rendVals().filter(r=>!r.anulada&&sfIdDe(r)===f.id);
+const sfRendido=f=>sfRendiciones(f).reduce((s,r)=>s+totalRend(r),0);
+const sfQueda=f=>sfMonto(f)-sfRendido(f);
+const sfCerrado=f=>sfPagado(f)&&(!!f.cierre||sfQueda(f)<=0.5);
+const sfQuienes=()=>colabsDeCuenta().filter(c=>c.pideFondo);
+const sfPuedeJef=f=>sfEs(f)&&!f.anulada&&puedeJefatura(f);
+const sfPuedePagar=f=>sfEs(f)&&!f.anulada&&f.estado==="revcont"&&esContab()&&!esMiaR(f);
+const sfPorAprobar=()=>sfTodos().filter(sfPuedeJef);
+const sfFecha=f=>f&&(f.enviada||String(f.creado||"").slice(0,10))||"";
+function sfEstadoTxt(f){
+  if(f.anulada)return "Eliminada";
+  if(f.estado==="enviada")return soyJefeDe(f)&&!esMiaR(f)?"Espera tu aprobación":`Esperando a ${(f.jefatura&&f.jefatura.nombre)||"la jefatura"}`;
+  if(f.estado==="revcont")return "Aprobado, por pagar";
+  if(f.estado==="observada")return "Rechazado";
+  if(sfPagado(f))return f.cierre?"Cerrado":sfQueda(f)<=0.5?"Rendido completo":"Pagado";
+  return f.estado||"";
+}
+const sfEstTipo=f=>f.estado==="observada"?"mal":sfPagado(f)?(sfCerrado(f)?"":"ok"):"av";
+function sfBarra(f,esta){const m=sfMonto(f)||1,tot=sfRendido(f),e=Math.max(0,Math.min(esta||0,tot)),pa=Math.min(100,Math.max(0,tot-e)/m*100),pe=Math.min(100-pa,e/m*100);
+  return `<span class="sfbar" role="img" aria-label="Rendido ${fmtP(tot)} de ${fmtP(sfMonto(f))}"><i style="width:${pa.toFixed(1)}%"></i>${pe>0?`<i class="b" style="width:${pe.toFixed(1)}%"></i>`:""}</span>`}
+function sfCard(f,ctx){const pag=sfPagado(f),abierto=pag&&!sfCerrado(f),nom=ctx&&!esMiaR(f)?(f.persona&&f.persona.nombre)||"":"";
+  return `<button class="bod rdc sfrow" data-a="rdAbrir" data-id="${esc(f.id)}"><span class="rdc-i ${f.estado==="observada"?"bor":pag?"ok":"rev"}" aria-hidden="true">${SF_ICO}</span><span class="rdc-x"><span class="bodn">${nom?esc(nom)+" · ":""}${esc(sfMotivo(f))}</span><span class="bodm">Fondo de ${fmtP(sfMonto(f))} · pedido el ${esc(fmtD(sfFecha(f)))}</span>${abierto?sfBarra(f):""}<span class="bodc rdc-e">${dsEstado(sfEstadoTxt(f),sfEstTipo(f))}</span></span><b class="rdc-v">${fmtP(abierto?Math.max(0,sfQueda(f)):sfMonto(f))}</b>${ICO.arrow}</button>`}
+/* «Mis rendiciones»: los fondos pedidos y el botón para pedir otro */
+function sfMisHTML(){const qs=sfQuienes(),M=sfTodos().filter(esMiaR).sort((a,b)=>String(b.creado||"").localeCompare(String(a.creado||"")));
+  const act=M.filter(f=>!sfCerrado(f)),cer=M.filter(sfCerrado);
+  if(!qs.length&&!M.length)return "";
+  const q=act.filter(sfPagado).reduce((s,f)=>s+Math.max(0,sfQueda(f)),0);
+  return `<h2>Fondos pedidos${act.length?`<span class="cnt">${act.length}</span>`:""}</h2>
+    ${act.length?`${q>0.5?`<p class="note">Te queda por rendir <b>${fmtP(q)}</b> de estos fondos. Rinde tus gastos como siempre: la app los descuenta del fondo.</p>`:""}<div class="list">${act.map(f=>sfCard(f)).join("")}</div>`
+      :qs.length?`<p class="note">Si necesitas plata para un gasto del trabajo, pide un fondo: lo aprueba tu jefatura y lo paga Contabilidad.</p>`:""}
+    ${qs.length?`<div class="btns"><button class="btn pri" data-a="rdSfPedir">Pedir fondo</button></div>`:""}
+    ${cer.length?`<details class="rdanu"><summary><b>Fondos cerrados</b> (${cer.length})</summary><div class="list">${cer.slice(0,20).map(f=>sfCard(f)).join("")}</div></details>`:""}`}
+/* Contabilidad: por pagar, pagados con saldo y los que esperan a la jefatura */
+function sfContHTML(){if(!esContab())return "";const T=sfTodos(),pp=T.filter(f=>f.estado==="revcont"),ab=T.filter(f=>sfPagado(f)&&!sfCerrado(f)),ej=T.filter(f=>f.estado==="enviada");
+  if(!pp.length&&!ab.length&&!ej.length)return "";
+  const lista=L=>`<div class="list">${L.map(f=>sfCard(f,"cont")).join("")}</div>`;
+  return `${pp.length?`<h2>Fondos por pagar<span class="cnt">${pp.length}</span></h2>${lista(pp)}<p class="note">Págalos en la nómina y regístralos en Finnegans (cuenta 110106), como hoy. Después abre cada uno y toca «Marcar pagado»: a la persona le llega un aviso.</p>`:""}
+    ${ab.length?`<details class="rdanu"><summary><b>Fondos pagados, con saldo por rendir</b> (${ab.length})</summary>${lista(ab)}</details>`:""}
+    ${ej.length?`<details class="rdanu"><summary><b>Fondos esperando a la jefatura</b> (${ej.length})</summary>${lista(ej)}</details>`:""}`}
+/* seguimiento: Pedido, Jefatura, Contabilidad, Pagado */
+function sfPasosHTML(f){
+  const e=f.estado,dev=e==="observada",dj=dev&&f.devueltaEn==="enviada",dc=dev&&f.devueltaEn==="revcont",conJ=!!(f.jefatura&&f.jefatura.correo),pag=sfPagado(f);
+  const S=[{t:"Pedido",s:fmtD(sfFecha(f)).slice(0,5),st:"ok"},
+    {t:"Jefatura",s:f.aprobJef?fmtD(f.aprobJef.fecha).slice(0,5):dj?"rechazó":conJ?(f.jefatura.nombre||""):"no aplica",st:f.aprobJef?"ok":dj?"dev":e==="enviada"?"act":conJ?"pend":"na"},
+    {t:"Contabilidad",s:pag?"":dc?"rechazó":e==="revcont"?"por pagar":"",st:pag?"ok":dc?"dev":e==="revcont"?"act":"pend"},
+    {t:"Pagado",s:pag&&f.pago?fmtD(f.pago.fecha).slice(0,5):"",st:pag?"ok":"pend"}];
+  const txt={ok:"listo",act:"en curso",dev:"rechazado",na:"no aplica",pend:"pendiente"},mia=esMiaR(f);
+  const fr=dev?`Rechazado${f.comentario?": "+f.comentario:"."}`:e==="enviada"?(sfPuedeJef(f)?"Revisa el monto y para qué es. Si lo apruebas, pasa a Contabilidad para el pago.":`Espera la aprobación de ${(f.jefatura&&f.jefatura.nombre)||"la jefatura"}, que recibió un aviso.`)
+    :e==="revcont"?(sfPuedePagar(f)?"Págalo en la nómina y regístralo en Finnegans, como hoy. Después toca «Marcar pagado»: a la persona le llega un aviso.":`Aprobado. Contabilidad lo paga en la nómina y ${mia?"te":"le"} avisa cuando lo marque pagado.`)
+    :pag?(f.cierre?`Cerrado el ${fmtD(f.cierre.fecha)}${f.cierre.motivo?": "+f.cierre.motivo:"."}`:sfQueda(f)<=0.5?"Rendido completo.":mia?"Rinde tus gastos como siempre: la app los descuenta de este fondo.":"Quien lo pidió rinde sus gastos como siempre: la app los descuenta de este fondo."):"";
+  return `<div class="rdst" role="group" aria-label="Seguimiento del fondo"><ol class="rdsteps">${S.map((s,i)=>`<li class="p-${s.st}${i<S.length-1&&s.st!=="pend"&&S[i+1].st!=="pend"?" p-sig":""}" aria-label="${s.t}: ${txt[s.st]}${s.s?`, ${esc(s.s)}`:""}"><span class="rdsc">${RD_ICO[s.st]||(s.st==="act"?"<i></i>":"")}</span><b>${s.t}</b><small>${esc(s.s||"")}</small></li>`).join("")}</ol><p class="rdsf${dev?" no":""}">${esc(fr)}</p></div>`}
+/* la pantalla de un fondo (se abre como una rendición: rdv) */
+function sfVerHTML(f){
+  const mia=esMiaR(f),jef=sfPuedeJef(f),pagar=sfPuedePagar(f),c=esContab(),P=sfPagado(f),m=sfMonto(f),R=P?sfRendiciones(f):[],tot=P?sfRendido(f):0,q=m-tot,x=f.fondo||{};
+  const dl=[["Para qué",sfMotivo(f)],["Para cuándo",fmtD(x.para)],["Predio o centro",x.centro?centroNombre(x.centro):""]].concat(mia?[]:[["Persona",(f.persona&&f.persona.nombre)||""]]).filter(z=>z[1]);
+  let acc="";
+  if(c&&P&&!f.cierre&&!mia)acc+=`<div class="btns"><button class="btn" data-a="rdSfCerrar">Cerrar fondo</button></div><p class="note">Ciérralo si ya no se va a rendir más con él; por ejemplo, si devolvió lo que sobró.</p>`;
+  if(mia&&f.estado==="observada"&&!f.anulada)acc+=`<div class="btns"><button class="btn danger" data-a="rdSfEliminar">Eliminar solicitud</button></div>`;
+  const barra=jef?accBar("rdbar",accRes(fmtP(m),esc(sfMotivo(f))),`<button class="btn" data-a="rdSfRechazar">Rechazar</button><button class="btn pri" data-a="rdSfAprobar">Aprobar</button>`)
+    :pagar?accBar("rdbar",accRes(fmtP(m),esc((f.persona&&f.persona.nombre)||"")),`<button class="btn" data-a="rdSfRechazar">Rechazar</button><button class="btn pri" data-a="rdSfPagar">Marcar pagado</button>`):"";
+  return `<div class="top"><div class="in"><div class="bar" style="padding-bottom:10px"><button class="back" data-a="rd">Rendiciones</button><div class="ttl">Fondo</div>${estadoChip()}</div></div></div>
+  <main class="wrap"><div class="pendslot">${slotHTML()}</div>
+    <h1>Fondo por rendir</h1>
+    <div class="lx-sync sks ${P?"ok":f.estado==="observada"?"no":"camb"}"><div class="lx-syncl"><span class="lx-synct">${esc(sfEstadoTxt(f))} · ${fmtP(m)}</span><span class="lx-syncs">${esc((f.persona&&f.persona.nombre)||"")}${f.persona&&f.persona.rut?` · ${esc(f.persona.rut)}`:""} · pedido el ${esc(fmtD(sfFecha(f)))}</span></div></div>
+    ${sfPasosHTML(f)}
+    <section class="fdc" aria-label="Detalle del fondo"><div class="fdm"><span class="fdme">${mia?"Pediste":"Pide"}</span><b>${fmtP(m)}</b></div><dl class="fdl sfdl">${dl.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></section>
+    ${P?`<section class="fdc" aria-label="Lo rendido de este fondo"><div class="fdm"><span class="fdme">${q<-0.5?"Se gastó más que el fondo":mia?"Te queda por rendir":"Le queda por rendir"}</span><b>${fmtP(Math.abs(q))}</b></div>${sfBarra(f)}<dl class="fdl"><div><dt>Fondo pagado${f.pago&&f.pago.fecha?` el ${esc(fmtD(f.pago.fecha))}`:""}</dt><dd>${fmtP(m)}</dd></div><div><dt>Rendido</dt><dd>${fmtP(tot)}</dd></div><div class="fdlt"><dt>${q<-0.5?"Diferencia, se reembolsa":"Queda"}</dt><dd>${fmtP(Math.abs(q))}</dd></div></dl></section>
+      <h2>Rendiciones de este fondo<span class="cnt">${R.length}</span></h2><div class="list">${R.map(r=>rdCard(r,mia?undefined:"cont")).join("")||`<div class="empty">Todavía no hay rendiciones de este fondo.</div>`}</div>`:""}
+    ${acc}
+    ${f.anulada?`<div class="info netbox"><b>Solicitud eliminada</b> el ${esc(fmtD(f.anulada.fecha))}.</div>`:""}
+  </main>${barra}`}
+/* la rendición: de qué fondo se descuenta */
+function sfRendHTML(r){if(sfEs(r)||r.anulada)return "";const ed=editaPersona(r),f=sfDe(r),A=ed?sfAbiertos(r,r.id):[];
+  if(f){const m=sfMonto(f),tot=sfRendido(f),esta=totalRend(r),q=m-tot,tu=esMiaR(r);
+    return `<section class="fdc sfr" aria-label="Fondo del que se descuenta"><div class="sfrh"><span class="fdme">Se descuenta del fondo</span>${ed?`<button class="lnk" data-a="rdSfElegir">Cambiar</button>`:""}</div><b class="sfn">${esc(sfMotivo(f))} · ${fmtP(m)}</b>${sfBarra(f,esta)}
+      <div class="sfleg"><span><i></i>Ya rendido <b>${fmtP(Math.max(0,tot-esta))}</b></span><span><i class="b"></i>Esta rendición <b>${fmtP(esta)}</b></span></div>
+      <dl class="fdl"><div class="fdlt"><dt>${q<-0.5?"Gasto mayor que el fondo":tu?"Te quedan":"Le quedan"}</dt><dd>${fmtP(Math.abs(q))}</dd></div></dl>${q<-0.5?`<p class="fdn">La diferencia se ${tu?"te ":""}reembolsa, como hoy.</p>`:""}</section>`}
+  if(!ed||!A.length)return "";
+  if(r.fondoId==="")return `<p class="note">Sin fondo: se te reembolsa, como hoy. <button class="lnk" data-a="rdSfElegir">Elegir un fondo</button></p>`;
+  return `<section class="fdc sfr" aria-label="Fondo del que se descuenta"><b class="sfn">¿De qué fondo son estos gastos?</b><p class="fdn">Tienes ${A.length} fondos abiertos.</p><div class="btns"><button class="btn pri" data-a="rdSfElegir">Elegir fondo</button></div></section>`}
+/* hoja para elegir el fondo: devuelve el id, "" (sin fondo) o null (cancelar) */
+function sfHoja(r){return new Promise(res=>{const A=sfAbiertos(r,r.id),cur=sfIdDe(r);
+  const m=document.createElement("div");m.className="modal mnsheet";
+  m.innerHTML=`<div class="sheet vmsheet" role="dialog" aria-modal="true" aria-label="¿De qué fondo son estos gastos?"><h3>¿De qué fondo son estos gastos?</h3><p class="mnsub">${A.length>1?`Tienes ${A.length} fondos abiertos. `:""}Lo puedes cambiar mientras no envíes la rendición.</p>
+    <div class="sfops">${A.map(f=>`<button type="button" class="sfop" data-x="${esc(f.id)}" aria-pressed="${cur===f.id}"><span><b>${esc(sfMotivo(f))}</b><small>Fondo de ${fmtP(sfMonto(f))}${f.pago&&f.pago.fecha?` · pagado el ${esc(fmtD(f.pago.fecha))}`:""}</small></span><span class="sfv">${fmtP(Math.max(0,sfMonto(f)-sfRendExpl(f,r.id)))}</span></button>`).join("")}<button type="button" class="sfop" data-x="" aria-pressed="${r.fondoId===""}"><span><b>Sin fondo</b><small>Te lo reembolsamos, como hoy</small></span></button></div>
+    <div class="vmops"><button class="btn cancel" data-x="no">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  m.addEventListener("click",e=>{e.stopPropagation();const t=e.target.closest&&e.target.closest("[data-x]");if(e.target===m||(t&&t.dataset.x==="no")){m.remove();res(null);return}if(t){m.remove();res(t.dataset.x)}});
+  const b=m.querySelector(".sfop");if(b)b.focus()})}
+/* aviso por correo y notificación de un fondo (rdCorreo lo llama con un registro de fondo) */
+function sfCorreo(r,ev){const para=rdDestinos(r,ev);if(!para.length)return null;
+  const nom=(r.persona&&r.persona.nombre)||"",mot=sfMotivo(r),tot=fmtP(sfMonto(r)),act=(ME&&(ME.nombre||ME.correo))||"";
+  const aPersona=ev==="devuelta"||ev==="pagado",aCont=ev==="aprobJef"||(ev==="enviada"&&!(r.jefatura&&r.jefatura.correo));
+  const nombres=aPersona?nom:ev==="enviada"&&!aCont?(r.jefatura.nombre||nombreDeCorreo(para[0])):listaNombres(para.map(nombreDeCorreo));
+  const saludo=aPersona?primerNombre(nom):para.length===1?primerNombre(nombres):"";
+  let asunto="",intro="",accion="Ver el fondo",queAccion="",pTit="";
+  if(ev==="enviada"&&!aCont){asunto=`Fondo por aprobar: ${nom} · ${tot}`;intro=`${nom} pidió un fondo por rendir de ${tot} ${para.length>1?"para aprobación":"para tu aprobación"}.`;accion="Revisar y aprobar";queAccion="La solicitud quedó enviada";pTit="Fondo por aprobar"}
+  else if(aCont){asunto=`Fondo por pagar: ${nom} · ${tot}`;intro=ev==="aprobJef"?`${act} aprobó el fondo por rendir que pidió ${nom}. Queda para el pago.`:`${nom} pidió un fondo por rendir de ${tot}. No tiene jefatura asignada: lo aprueba y lo paga Contabilidad.`;queAccion=ev==="aprobJef"?"El fondo quedó aprobado":"La solicitud quedó enviada";pTit="Fondo por pagar"}
+  else if(ev==="devuelta"){asunto="Tu solicitud de fondo fue rechazada";intro=`${act} rechazó tu solicitud de un fondo de ${tot}.`;accion="Ver la solicitud";queAccion="La solicitud quedó rechazada";pTit="Solicitud de fondo rechazada"}
+  else if(ev==="pagado"){asunto=`Te pagaron el fondo de ${tot}`;intro=`Contabilidad registró el pago del fondo por rendir de ${tot}. Rinde tus gastos como siempre: la app los descuenta de este fondo.`;queAccion="El fondo quedó pagado";pTit="Te pagaron el fondo"}
+  else return null;
+  const pTxt=ev==="devuelta"?`${act} rechazó tu solicitud de ${tot}${r.comentario?": "+r.comentario:"."}`:ev==="pagado"?`${mot} · ${tot}. Rinde tus gastos como siempre.`:`${nom} · ${mot} · ${tot}`;
+  const det=[["Persona",nom],["Monto",tot],["Para qué",mot],["Para cuándo",fmtD(r.fondo&&r.fondo.para)]].concat(ev==="devuelta"&&r.comentario?[["Motivo",r.comentario]]:[]).filter(x=>x[1]);
+  const link=linkRend(r),fila=(k,v)=>`<tr><td style="padding:6px 12px 6px 0;color:#5B6F84;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;color:#17324D;font-weight:600">${esc(v)}</td></tr>`;
+  const html=`<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#17324D;max-width:560px">
+<p style="margin:0 0 12px">${saludo?`Hola ${esc(saludo)}:`:"Hola:"}</p>
+<p style="margin:0 0 16px">${esc(intro)}</p>
+<table style="border-collapse:collapse;margin:0 0 16px">${det.map(x=>fila(x[0],x[1])).join("")}</table>
+<p style="margin:0 0 20px"><a href="${esc(link)}" style="display:inline-block;background:#1F4E79;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700">${esc(accion)}</a></p>
+<p style="margin:0;color:#5B6F84;font-size:13px">Aviso de la app Puduhue Terreno. Si respondes este correo, le llega a ${esc(act)}.</p></div>`;
+  const texto=[saludo?`Hola ${saludo}:`:"Hola:","",intro,"",...det.map(x=>`${x[0]}: ${x[1]}`),"",`${accion}: ${link}`].join("\n");
+  return{id:uid(),cuenta:meCorreo(),ev,rid:r.id,para,nombres,asunto,html,texto,queAccion,push:{titulo:pTit,texto:pTxt},creado:new Date().toISOString()};
+}
+/* pedir un fondo */
+async function sfPedir(){
+  const qs=sfQuienes();if(!qs.length){toast("Contabilidad todavía no te habilita para pedir fondos.");return}
+  const CE=rdColCentros();let v={rut:qs[0].rut,monto:"",motivo:"",centro:qs[0].centro||"",para:""},err="";
+  const op=(L,sel)=>L.map(([val,t])=>`<option value="${esc(val)}"${val===sel?" selected":""}>${esc(t)}</option>`).join("");
+  while(true){
+    const c0=qs.find(x=>normRut(x.rut)===normRut(v.rut))||qs[0];
+    const ab=sfTodos().filter(f=>esMiaR(f)&&sfMismaPersona(f,{persona:{rut:c0.rut}})&&!sfCerrado(f)&&f.estado!=="observada");
+    const html=`${err?`<div class="info" style="border-left:5px solid var(--r-ink);margin:0 0 10px">${esc(err)}</div>`:""}
+      ${ab.length?`<div class="info netbox"><b>Ya tienes ${ab.length===1?"un fondo abierto":`${ab.length} fondos abiertos`}:</b> ${esc(ab.map(f=>`${sfMotivo(f)} (${sfPagado(f)?"te quedan "+fmtP(Math.max(0,sfQueda(f))):sfEstadoTxt(f).toLowerCase()})`).join("; "))}.</div>`:""}
+      ${qs.length>1?`<div class="f"><label for="sfQ">Quién lo pide</label><select id="sfQ" data-v="rut">${op(qs.map(x=>[x.rut,x.nombre]),v.rut)}</select></div>`:""}
+      <div class="f"><label for="sfM">¿Cuánto necesitas?</label><input id="sfM" data-v="monto" value="${esc(v.monto)}" inputmode="numeric" autocomplete="off" placeholder="$"></div>
+      <div class="f"><label for="sfP">¿Para qué?</label><input id="sfP" data-v="motivo" value="${esc(v.motivo)}" autocomplete="off" maxlength="120" placeholder="Ej.: compra de repuestos para el tractor"><span class="hint">Una frase corta.</span></div>
+      <div class="f"><label for="sfC">Predio o centro de costo</label><select id="sfC" data-v="centro"><option value="">Elegir…</option>${op(CE.map(([k,n])=>[k,n]).concat(v.centro&&!CE.some(z=>z[0]===v.centro)?[[v.centro,centroNombre(v.centro)]]:[]),v.centro)}</select></div>
+      <div class="f"><label for="sfF">¿Para cuándo lo necesitas?</label><input id="sfF" data-v="para" type="date" value="${esc(v.para)}" min="${today()}"></div>`;
+    const o=await askVal("Pedir un fondo","Lo aprueba tu jefatura y lo paga Contabilidad. Te avisamos en cada paso.","Enviar solicitud",html);if(!o)return;
+    Object.assign(v,o);const m=Math.round(+String(v.monto||"").replace(/[^\d]/g,"")||0);v.monto=m?fmtP(m):"";v.motivo=String(v.motivo||"").trim().replace(/\s+/g," ");
+    err=!(m>0)?"Escribe cuánto necesitas.":v.motivo.length<3?"Escribe para qué es.":!v.centro?"Elige el predio o centro de costo.":!/^\d{4}-\d{2}-\d{2}$/.test(String(v.para||""))?"Elige para cuándo lo necesitas.":"";
+    if(err)continue;
+    const c=qs.find(x=>normRut(x.rut)===normRut(v.rut))||qs[0];
+    let j=jefaturaDe(c);if(j&&j.correo&&(j.correo===meCorreo()||correosDe(c).includes(j.correo)))j=null;const conJ=!!(j&&j.correo);
+    const f={id:uid(),_col:"rendiciones",tipo:"fondo",persona:{id:"rut:"+normRut(c.rut),nombre:c.nombre,correo:meCorreo(),rut:c.rut},cuenta:meCorreo(),periodo:today().slice(0,7),
+      estado:conJ?"enviada":"revcont",fondo:{monto:m,motivo:v.motivo,centro:v.centro,para:v.para},jefatura:conJ?j:null,docs:{},hist:[],enviada:today(),creadoPor:yo(),creado:new Date().toISOString(),actualizado:new Date().toISOString()};
+    rdHist(f,conJ?"fondo pedido":"fondo pedido (sin jefatura, pasa a Contabilidad)",`${fmtP(m)} · ${v.motivo}`);
+    await saveRend(f);rdv=f;rdd=null;go("rdv");window.scrollTo(0,0);
+    rdAvisar(f,"enviada",conJ?"Solicitud enviada a tu jefatura.":"Solicitud enviada a Contabilidad.").catch(e=>console.warn("correo",e));return}
+}
+async function sfClick(A,b){
+  if(A==="rdSfPedir"){await flush();await sfPedir();return true}
+  if(A==="rdSfElegir"){if(!rdv||sfEs(rdv)||!editaPersona(rdv))return true;const x=await sfHoja(rdv);if(x===null)return true;rdv.fondoId=x;if(Object.keys(rdv.docs||{}).length)rdTouch();render();return true}
+  const f=rdv;if(!sfEs(f))return true;
+  if(A==="rdSfAprobar"){if(!sfPuedeJef(f))return true;
+    if(!(await ask("¿Aprobar el fondo?",`${fmtP(sfMonto(f))} para ${(f.persona&&f.persona.nombre)||"quien lo pide"}: ${sfMotivo(f)}. Pasa a Contabilidad para el pago, que recibirá un aviso.`,"Aprobar")))return true;
+    f.aprobJef={por:yo(),fecha:today()};f.estado="revcont";rdHist(f,"fondo aprobado por jefatura");f.actualizado=new Date().toISOString();await saveRend(f);render();
+    rdAvisar(f,"aprobJef","Fondo aprobado; pasa a Contabilidad.").catch(e=>console.warn("correo",e));return true}
+  if(A==="rdSfRechazar"){if(!(sfPuedeJef(f)||sfPuedePagar(f)))return true;
+    const o=await askVal("¿Rechazar la solicitud?",`${(f.persona&&f.persona.nombre)||"La persona"} recibirá un aviso con el motivo.`,"Rechazar",`<div class="f"><label for="sfMot">Motivo</label><input id="sfMot" data-v="mot" autocomplete="off" placeholder="Ej.: ese gasto lo paga Contabilidad directo"></div>`);
+    if(!o)return true;const mot=String(o.mot||"").trim();if(mot.length<3){toast("Escribe el motivo: es lo que verá la persona.");return true}
+    f.devueltaEn=f.estado;f.estado="observada";f.comentario=mot;f.revisadaPor=yo();if(f.devueltaEn==="enviada")delete f.aprobJef;rdHist(f,"fondo rechazado",mot);f.actualizado=new Date().toISOString();await saveRend(f);render();
+    rdAvisar(f,"devuelta","Solicitud rechazada.").catch(e=>console.warn("correo",e));return true}
+  if(A==="rdSfPagar"){if(!sfPuedePagar(f))return true;
+    const o=await askVal("¿Marcar el fondo como pagado?",`${fmtP(sfMonto(f))} a ${(f.persona&&f.persona.nombre)||""}. Hazlo cuando ya esté en la nómina del banco. A la persona le llega un aviso.`,"Marcar pagado",`<div class="f"><label for="sfFp">Fecha del pago</label><input id="sfFp" data-v="fecha" type="date" value="${today()}"></div>`);
+    if(!o)return true;const fe=/^\d{4}-\d{2}-\d{2}$/.test(String(o.fecha||""))?o.fecha:today();
+    f.pago={fecha:fe,por:yo()};f.estado="contabilizada";rdHist(f,"fondo pagado",fmtD(fe));f.actualizado=new Date().toISOString();await saveRend(f);render();
+    rdAvisar(f,"pagado","Fondo marcado como pagado.").catch(e=>console.warn("correo",e));return true}
+  if(A==="rdSfCerrar"){if(!esContab()||!sfPagado(f)||f.cierre)return true;
+    const q=sfQueda(f),o=await askVal("¿Cerrar el fondo?",q>0.5?`Le quedan ${fmtP(q)} por rendir. Después de cerrarlo, sus rendiciones ya no se descuentan de este fondo.`:"Ya no se podrá elegir para nuevas rendiciones.","Cerrar fondo",`<div class="f"><label for="sfCm">Motivo</label><input id="sfCm" data-v="mot" autocomplete="off" placeholder="Ej.: devolvió lo que sobró"></div>`);
+    if(!o)return true;const mot=String(o.mot||"").trim();
+    f.cierre={fecha:today(),por:yo(),motivo:mot};rdHist(f,"fondo cerrado",mot);f.actualizado=new Date().toISOString();await saveRend(f);render();toast("Fondo cerrado.");return true}
+  if(A==="rdSfEliminar"){if(!esMiaR(f)||f.estado!=="observada"||f.anulada)return true;
+    if(!(await ask("¿Eliminar la solicitud?","Deja de aparecer en tus fondos. No se puede deshacer.","Eliminar",true)))return true;
+    f.anulada={por:yo(),fecha:today(),motivo:"",eliminada:true};rdHist(f,"solicitud de fondo eliminada");f.actualizado=new Date().toISOString();await saveRend(f);rdv=null;go("rd");toast("Solicitud eliminada.");return true}
+  return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="290"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="291"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

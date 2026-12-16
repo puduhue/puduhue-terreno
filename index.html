@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pLPcSTBMKueSHYqbGwhjjZBmGwkkDo9KZQFbhoNoabA=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5tqT/hAyqRzl16qHW84DUov34EfQ1+5KiZAMB9QqF/I=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=290">
+<link rel="stylesheet" href="estilos.css?v=291">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="290";
+const APP_VER="291";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -441,7 +441,7 @@ async function metaRegistro(col,id){const j=col==="rendiciones"?await odPedir("/
 async function odArchivo(id){let r;try{r=await srvFetch("/od/archivo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})})}catch(e){if(e&&e.code)throw e;throw{code:"network"}}
   if(r.ok)return r;if(r.status===404)throw{code:"not_found"};if(r.status===403)throw{code:"forbidden"};throw{code:"graph",status:r.status}}
 /* v216: ¿es una foto o un PDF de una rendición? (para pedirlo a la ruta que corresponde) */
-const esRefRend=ref=>Object.values(REND).some(r=>r&&Object.values(r.docs||{}).some(d=>d&&(d.foto===ref||d.pdf===ref)));
+const esRefRend=ref=>rendVals().some(r=>r&&Object.values(r.docs||{}).some(d=>d&&(d.foto===ref||d.pdf===ref)));
 async function leerArchivo(fid){const L=esRefRend("a:"+fid)?[odArchivo,odArchivoMod]:[odArchivoMod,odArchivo]; /* v216: por el servidor; v222: solo así */
   for(let i=0;i<L.length;i++){try{return await L[i](fid)}catch(e){if(i===L.length-1||!(e&&e.code==="forbidden"))throw e}}}
 /* v215: Actas, Check list y Control de bodega se bajan por el servidor: todos los registros con su eTag y el contenido solo de
@@ -847,7 +847,7 @@ function errSubida(e,col){if(e&&e.code==="forbidden"&&col){SIN_ACCESO[col]="escr
 function fotosSueltas(){const L=[],es=r=>typeof r==="string"&&(r.startsWith("l:")||r.startsWith("m:")&&!!FOTO[r]);
   const items=(M,col)=>Object.values(M||{}).forEach(o=>{if(!o||!o.items)return;for(const k of Object.keys(o.items)){((o.items[k]&&o.items[k].fotos)||[]).forEach(r=>{if(es(r))L.push({ref:r,meta:col?{actaId:o.id,k,col}:{actaId:o.id,k}})})}});
   items(ACTAS);items(VIS,"visitas");items(CONT,"conteos");
-  Object.values(REND||{}).forEach(o=>{if(o&&o.docs)for(const k of Object.keys(o.docs)){const d=o.docs[k];if(d&&es(d.foto))L.push({ref:d.foto,meta:{actaId:o.id,k,col:"rendiciones"}})}});
+  rendVals().forEach(o=>{if(o&&o.docs)for(const k of Object.keys(o.docs)){const d=o.docs[k];if(d&&es(d.foto))L.push({ref:d.foto,meta:{actaId:o.id,k,col:"rendiciones"}})}});
   return L}
 function contarSueltas(){try{NSUELTAS=fotosSueltas().length}catch(e){NSUELTAS=0}return NSUELTAS}
 /* foto ya subida: su referencia pasa a «a:<id de OneDrive>» en el registro; si el registro ya no la tiene, se borra de OneDrive */
@@ -975,7 +975,7 @@ function latSync(){
   const mod=latModDe(view);
   const it=(d,m,ico,t,cnt,urg)=>`<button class="lat-it${mod===m?" on":""}${m&&m!=="inicio"&&m!=="adm"?" ini-"+(m==="stock"?"cb":m):""}" data-a="latIr" data-d="${esc(d)}"${mod===m?' aria-current="page"':""}><span class="lat-i">${ico}</span><span class="lat-t">${t}</span>${cnt?`<span class="lat-n${urg?" urg":""}" aria-label="${cnt} pendiente${cnt===1?"":"s"}">${cnt>99?"99+":cnt}</span>`:""}</button>`;
   const L=[it("launch","inicio",LAT_ICO_INI,"Inicio",0)];
-  try{if(typeof jefResPuede==="function"&&jefResPuede())L.push(it("jefr","jefr",JR_ICO,"Resumen",Object.values(REND).filter(r=>!r.anulada&&puedeJefatura(r)).length,true))}catch(e){console.warn("resumen",e)} /* v254 */
+  try{if(typeof jefResPuede==="function"&&jefResPuede())L.push(it("jefr","jefr",JR_ICO,"Resumen",rendVals().filter(r=>!r.anulada&&puedeJefatura(r)).length,true))}catch(e){console.warn("resumen",e)} /* v254 */
   if(permVe("ax"))L.push(it("axHub","ax",ICO.home,"Actas",Object.values(ACTAS).filter(a=>!a.anulada&&a.estado!=="cerrada"&&tbMio(a)).length));
   L.push(it("rd","rd",ICO.receipt,"Rendiciones",tbPendRd(),true));
   if(permVe("cl"))L.push(it("clHub","cl",ICO.check,"Check list",Object.values(VIS).filter(v=>!v.anulada&&v.estado!=="cerrada"&&tbMio(v)).length));
@@ -1219,7 +1219,7 @@ function dpTexto(x){const L=[];const walk=(o,p)=>{if(o==null||o==="")return;if(A
 const dpFecha=x=>String(x.fecha||x.fechaVisita||x.cerrada||x.creado||x.periodo||x.actualizado||"").slice(0,10);
 const dpTitulo=(mod,x)=>[mod==="Actas"?({vivienda:"Acta de vivienda",vehiculo:"Acta de vehículo",activo:"Acta de activo fijo",capacitacion:"Capacitación"}[x.tipo]||"Acta de vivienda"):mod,x.predio||x.patente||x.tema||x.bodega||x.casa||"",x.n?"N° "+x.n:"",x.periodo||""].filter(Boolean).join(" · ");
 function dpLibro(P){
-  const RS=Object.values(REND||{}),AC=Object.values(ACTAS||{}),VS=Object.values(typeof VIS!=="undefined"?VIS:{}),CS=Object.values(typeof CONT!=="undefined"?CONT:{});
+  const RS=rendVals(),AC=Object.values(ACTAS||{}),VS=Object.values(typeof VIS!=="undefined"?VIS:{}),CS=Object.values(typeof CONT!=="undefined"?CONT:{});
   P=Object.assign({},P,{ids:null});P.ids=dpIds(P,RS.concat(AC,VS,CS));const m=dpCoincide(P);
   const mias=RS.filter(r=>!r.anulada&&r.persona&&(m(r.persona.rut||"","rut")||m(r.persona.correo||"","correo")||(!r.persona.rut&&m(r.cuenta||"","cuenta"))));
   const wb=mias.length?rdXlsxLibro(mias,true):XLSX.utils.book_new();
@@ -1538,7 +1538,7 @@ function disPh(L){
 /* ---- 6) buscador ---- */
 let BUS_Q="";
 const disBusIt=(attrs,ico,t,s,der)=>`<button type="button" class="bsqit" ${attrs}><span class="bsqic" aria-hidden="true">${ico}</span><span class="bsqtx"><b>${t}</b>${s?`<small>${s}</small>`:""}</span>${der?`<span class="bsqd">${der}</span>`:""}</button>`;
-function disRendVisibles(){return Object.values(REND).filter(r=>{try{return r&&!r.anulada&&(esPropia(r)||soyJefeDe(r)||esContab())}catch(e){return false}})}
+function disRendVisibles(){return rendVals().filter(r=>{try{return r&&!r.anulada&&(esPropia(r)||soyJefeDe(r)||esContab())}catch(e){return false}})}
 /* v265: filas de actas, visitas, rendiciones y conteos (buscador y «Lo último» del Inicio). ctx: con el nombre del módulo adelante */
 const disItActa=(a,ctx)=>disBusIt(`data-a="open" data-id="${esc(a.id)}"`,ICO.home,`${a.tipo==="devolucion"?"Recepción":"Entrega"} · ${esc(a.trabajador||"Sin nombre")}`,esc([ctx?"Acta de vivienda":"",[predioDe(a),a.vivienda].filter(Boolean).join(", "),fmtD(a.fecha)].filter(Boolean).join(" · ")),a.estado==="cerrada"?(ctx?`<span class="xp ok">Cerrada</span>`:""):`<span class="xp neu">Borrador</span>`);
 const disItAx=(a,ctx)=>disBusIt(`data-a="axOpen" data-id="${esc(a.id)}"`,TB_ICO_ACTA,`${esc(axTitulo(a))} · ${esc(axQuien(a))}`,esc([axDonde(a),fmtD(a.fecha)].filter(Boolean).join(" · ")),a.estado==="cerrada"?(ctx?`<span class="xp ok">Cerrada</span>`:""):`<span class="xp neu">Borrador</span>`);
@@ -2105,7 +2105,7 @@ document.addEventListener("keydown",e=>{
 });
 /* arrastrar fotos o PDF: en una rendición que se puede editar se agregan como documentos; en el resto se evita que el navegador abra el archivo y se pierda la app */
 const conArchivos=e=>!!(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files"));
-const puedeSoltar=()=>view==="rdv"&&rdv&&editaPersona(rdv);
+const puedeSoltar=()=>view==="rdv"&&rdv&&!sfEs(rdv)&&editaPersona(rdv); /* v291: no en un fondo */
 document.addEventListener("dragover",e=>{if(!conArchivos(e))return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=puedeSoltar()?"copy":"none";document.body.classList.toggle("soltando",puedeSoltar())});
 document.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("soltando")});
 document.addEventListener("drop",async e=>{if(!conArchivos(e))return;e.preventDefault();document.body.classList.remove("soltando");if(!puedeSoltar())return;
@@ -3344,7 +3344,7 @@ function xlsLista(){const L=[];
     if(A().length)L.push({clave:"ax:"+t,col:"actas",puede:()=>esAdmin()||(esContab()&&permAgrega("ax")),firma:()=>xlsFirma(A().map(xlsFila)),subir:()=>axXlsxUpload(t)})})}catch(e){}
   try{if(typeof clXlsxUpload==="function"){const P={};Object.values(VIS).forEach(v=>{if(!v||!v.predio||!(v.estado==="cerrada"||v.anulada))return;const t=tipoDe(v);if(CLK[t])P[t+":"+v.predio]=[t,v.predio]});
     Object.entries(P).forEach(([k,[t,p]])=>L.push({clave:k,col:"visitas",puede:()=>esAdmin()||(esContab()&&permAgregaT(t)),firma:()=>xlsFirma(visitasDe(p,t).filter(v=>v.estado==="cerrada"||v.anulada).map(xlsFila)),subir:()=>clXlsxUpload(p,t)}))}}catch(e){}
-  try{if(typeof rdXlsxUpload==="function")[...new Set(Object.values(REND).filter(r=>r&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort().forEach(p=>
+  try{if(typeof rdXlsxUpload==="function")[...new Set(rendVals().filter(r=>r&&/^\d{4}-\d{2}$/.test(String(r.periodo||""))).map(r=>r.periodo))].sort().forEach(p=>
     L.push({clave:"rend:"+p,col:"rendiciones",puede:()=>esContab(),firma:()=>rdFirmaMes(p),subir:()=>rdXlsxUpload(p),primera:true,legado:"pdh-rdxls-firma:"+p}))}catch(e){}
   return L}
 const XLS_K=c=>"pdh-xls-firma:"+c,XLS_T=c=>"pdh-xls-hora:"+c,XLS_CADA=180e3,XLS_MAX=3;
@@ -4172,12 +4172,12 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=290"></script>
-<script src="modulos/bodega.js?v=290"></script>
-<script src="modulos/rendiciones.js?v=290"></script>
-<script src="modulos/actas-entrega.js?v=290"></script>
-<script src="modulos/ordena.js?v=290"></script>
-<script src="modulos/diseno.js?v=290"></script>
+<script src="modulos/checklist.js?v=291"></script>
+<script src="modulos/bodega.js?v=291"></script>
+<script src="modulos/rendiciones.js?v=291"></script>
+<script src="modulos/actas-entrega.js?v=291"></script>
+<script src="modulos/ordena.js?v=291"></script>
+<script src="modulos/diseno.js?v=291"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */

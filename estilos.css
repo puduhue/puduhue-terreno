@@ -3880,3 +3880,23 @@ h3{font-size:var(--ds-f-fila)}
 .ods-rev .t small{display:block;margin-top:var(--ds-e1);color:var(--ds-sec)}
 .ods-rev .t small.ods-falta{color:var(--ds-peligro)}
 .ods-rev.falta{background:var(--ds-peligro-f)}
+
+/* ---------- v291: fondos pedidos en la app ---------- */
+.sfbar{display:flex;height:10px;border-radius:var(--ds-r-pildora);background:var(--soft);overflow:hidden;margin:10px 0 8px}
+.sfbar i{display:block;height:100%;background:var(--act)}
+.sfbar i.b{background:color-mix(in srgb,var(--act) 40%,var(--card))}
+.rdc-x .sfbar{margin:6px 0 4px;max-width:280px}
+.sfrh{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sfn{display:block;font-size:var(--ds-f-fila);font-weight:var(--ds-w-negrita);margin:4px 0 0;color:var(--ink)}
+.sfleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:var(--ds-f-nota);color:var(--muted)}
+.sfleg b{color:var(--ink)}
+.sfleg i{display:inline-block;width:10px;height:10px;border-radius:var(--ds-r-pildora);margin-right:6px;vertical-align:-1px;background:var(--act)}
+.sfleg i.b{background:color-mix(in srgb,var(--act) 40%,var(--card))}
+.sfdl dt{flex:none}
+.sfdl dd{white-space:normal;text-align:right}
+.sfops{display:grid;gap:10px;margin:12px 0}
+.sfop{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--ds-r-m);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.sfop[aria-pressed="true"]{border-color:var(--act);box-shadow:0 0 0 2px color-mix(in srgb,var(--act) 30%,transparent)}
+.sfop b{display:block;font-size:var(--ds-f-fila)}
+.sfop small{display:block;color:var(--muted);font-size:var(--ds-f-nota);margin-top:2px}
+.sfop .sfv{margin-left:auto;font-weight:var(--ds-w-negrita);font-size:var(--ds-f-fila);white-space:nowrap}
