@@ -181,6 +181,14 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   («Te queda por rendir», «A tu favor» o «Te deben»), debajo una línea lo explica (`fdFavorTxt`) y, con algo en revisión, muestra
   «Fondo que tienes sin rendir», «Rendición enviada, en revisión» y el resultado (`fdCuentaHTML`; con saldo a favor ya
   contabilizado, la cuenta suma). Antes decía «Saldo en Contabilidad» y el número parecía plata para gastar.
+  Desde la v291, fondos pedidos en la app (prefijo `sf`, al final de rendiciones.js): quien tiene «Puede pedir fondos» (`pideFondo`,
+  Colaboradores, columna «Pide fondos» del Excel; lo marca Contabilidad) pide un fondo (`sfPedir`: monto, para qué, centro, para
+  cuándo; sin monto máximo ni plazo). Es un registro más de Rendiciones con `tipo:"fondo"` (`sfEs`): mismo guardado, permisos del
+  servidor y avisos (`rdAvisar`, `sfCorreo`). Estados: enviada (jefatura) → revcont (por pagar) → contabilizada (pagado, `pago`);
+  observada = rechazado; Contabilidad puede cerrarlo (`cierre`). Se abre como una rendición (rdv; `renderRDV` → `sfVerHTML`); acciones
+  `rdSf…` en `sfClick`. `rendVals()` son las rendiciones sin las solicitudes: reemplaza a `Object.values(REND)` en todo el código.
+  La rendición guarda de qué fondo se descuenta (`fondoId`, "" = sin fondo; `sfIdDe`, `sfDe`): con un solo fondo abierto, sin
+  preguntar (`sfAuto`); con varios, `sfHoja` pregunta al empezarla o al enviarla. Si gasta más, la diferencia se reembolsa como hoy.
   Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
   (vista rdcol, rdColClick; escribe celda por celda en el Excel de _maestros con la API de Excel). Desde la v183, antes de
   `disConfHTML`: datos por corregir (`rdcItems` junta lo que falta, lo pedido al revisar y las reglas contables; `rdcResumenHTML` es el
