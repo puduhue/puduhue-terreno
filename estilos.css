@@ -3847,3 +3847,36 @@ h3{font-size:var(--ds-f-fila)}
 .ods-dif b.ods-genmal{color:var(--ds-peligro)}
 /* Ordeña: «Informe del día (PDF)» en cada sala de «Hoy» y en la hoja del día */
 .odn-sinf{margin-top:var(--ds-e3);display:flex;justify-content:flex-end}
+/* ---------- v288: check list de la sala paso a paso ---------- */
+.ods-cab.ods-cabc .ods-st{display:none}
+.ods-cab.ods-cabc .ods-h1{font-size:var(--ds-f-seccion)}
+.ods-wzc{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-e3);margin:var(--ds-e3) 0}
+.ods-wzt{font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi);color:var(--ds-sec)}
+.ods-wzp{margin:0 0 var(--ds-e3)}
+.ods-wzp>span{display:block;font-size:var(--ds-f-texto);font-weight:var(--ds-w-negrita);color:var(--ds-tinta);margin-bottom:var(--ds-e2)}
+.ods-una .ods-it{border:1px solid var(--ds-linea);border-radius:var(--ds-r-m);background:var(--ds-superficie);padding:var(--ds-e5) var(--ds-e4)}
+/* la pregunta, grande y usando el espacio (Benja: «que se vean un poco más grandes los puntos a completar») */
+#app .ods-una .ods-it .nm{margin-bottom:var(--ds-e2)}
+#app .ods-una .ods-it .nm .cod{font-size:var(--ds-f-texto)}
+#app .ods-una .ods-it .txt{font-size:var(--ds-f-seccion);line-height:1.35;margin:0 0 var(--ds-e4)}
+#app .ods-una .ods-ayuda{font-size:var(--ds-f-texto);padding:var(--ds-e3);margin:0 0 var(--ds-e4)}
+#app .ods-una .seg{grid-template-columns:1fr;gap:var(--ds-e2);margin-top:var(--ds-e2)}
+#app .ods-una .seg button{min-height:var(--ds-b-l);font-size:var(--ds-f-fila);padding:var(--ds-e3)}
+#app .ods-una .obs{min-height:calc(var(--ds-campo)*2);font-size:var(--ds-f-fila);margin-top:var(--ds-e4)}
+#app .ods-una .ods-foto{margin-top:var(--ds-e4)}
+#app .ods-una .ods-foto .ods-cam{min-height:var(--ds-b-l);font-size:var(--ds-f-fila);flex:1;justify-content:center}
+#app .ods-una .ods-med{margin-top:var(--ds-e4)}
+#app .ods-una .ods-medi input{font-size:var(--ds-f-seccion)}
+.ods-falta{color:var(--ds-peligro);font-weight:var(--ds-w-semi)}
+#app .btn.pri.ods-noav{background:var(--ds-suave);color:var(--ds-sec);border-color:var(--ds-linea)} /* «Siguiente» sin terminar la pregunta: se ve apagado, con buen contraste */
+.ods-ini{margin:var(--ds-e4) 0}
+.ods-revt{margin:var(--ds-e2) 0}
+.ods-revl{display:flex;flex-direction:column;border:1px solid var(--ds-linea);border-radius:var(--ds-r-m);overflow:hidden;background:var(--ds-superficie);margin:var(--ds-e3) 0}
+.ods-rev{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--ds-e3);align-items:center;text-align:left;width:100%;min-height:56px;padding:var(--ds-e3) var(--ds-e4);border:0;border-top:1px solid var(--ds-linea);background:none;font:inherit;color:var(--ds-tinta);cursor:pointer}
+.ods-rev:first-child{border-top:0}
+.ods-rev:disabled{cursor:default;color:var(--ds-tinta);opacity:1}
+.ods-rev .cod{font-size:var(--ds-f-nota);font-weight:var(--ds-w-negrita);color:var(--ds-sec)}
+.ods-rev .t{font-size:var(--ds-f-nota);line-height:1.35}
+.ods-rev .t small{display:block;margin-top:var(--ds-e1);color:var(--ds-sec)}
+.ods-rev .t small.ods-falta{color:var(--ds-peligro)}
+.ods-rev.falta{background:var(--ds-peligro-f)}
