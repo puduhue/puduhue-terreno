@@ -7,7 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
-| 292 | 2026-12-17 | [0c15752](https://github.com/puduhue/puduhue-terreno/tree/0c15752) | Ordeña: la foto es obligatoria solo con «No cumple» (opcional con «Cumple» y «N/A», salvo el generador); el generador pide también los kWh del medidor (servidor de Lechería v19). |
+| 292 | 2026-12-16 | [0c15752](https://github.com/puduhue/puduhue-terreno/tree/0c15752) | Ordeña: la foto es obligatoria solo con «No cumple» (opcional con «Cumple» y «N/A», salvo el generador); el generador pide también los kWh del medidor (servidor de Lechería v19). |
 | 291 | 2026-12-16 | [fd7e6a4](https://github.com/puduhue/puduhue-terreno/tree/fd7e6a4) | Rendiciones: pedir fondos por rendir en la app (lo habilita Contabilidad en Colaboradores); lo aprueba la jefatura, lo paga Contabilidad y la rendición se descuenta de ese fondo. |
 | 290 | 2026-12-16 | [dab2810](https://github.com/puduhue/puduhue-terreno/tree/dab2810) | Ordeña: la sala abre siempre en modo día. Actas: «Reabrir acta» para el administrador, con motivo (viviendas, vehículos, activos fijos y capacitaciones). |
 | 289 | 2026-12-16 | [c9ebe79](https://github.com/puduhue/puduhue-terreno/tree/c9ebe79) | Ordeña: el informe PDF con el formato del informe del Check list de cumplimiento. |
