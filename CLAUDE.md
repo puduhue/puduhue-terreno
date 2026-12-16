@@ -55,6 +55,8 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     tipo (B9 temperaturas, A16 horas; `ordHoras`, `ordMedTxt`, `ordMedCorto`, `ordMedParen`, `ordMedEnvio`); las horas se ven en el
     detalle, Hallazgos e Informes. El aviso de «No cumple» lo nombra «Ordeña con el generador» (servidor v243.5, `ITEMS` en
     servidor/ordena.js). «Falta la observación» (`.ods-req`) se esconde al escribir.
+    Desde la v285 (servidor de Lechería v17): sin A4 (equipo electrógeno) desde el 16-12-2026 (`ORD_QUITADOS_K`, fecha por punto, en
+    `ordAplica`; en el servidor `QUITADOS_K`): el generador se prueba en A16. Los registros que traen A4 lo conservan.
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
