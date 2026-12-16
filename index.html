@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-oCwKaYQPuNzxYf7ptAzAjVPS7VGRgc3Ouu/+oD0PpUs=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pLPcSTBMKueSHYqbGwhjjZBmGwkkDo9KZQFbhoNoabA=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=289">
+<link rel="stylesheet" href="estilos.css?v=290">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="289";
+const APP_VER="290";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -1107,12 +1107,14 @@ function mnHoja(titulo,sub,ops){
 function mnViv(a){if(!a)return;const c=a.estado==="cerrada",an=!!a.anulada;
   const ops=[{a:"dlInf",id:a.id,t:"Informe general (PDF)"},{a:"dlActa",id:a.id,t:"Acta (PDF)"}];
   if(!c)ops.push({a:"delId",id:a.id,t:"Eliminar borrador",d:1});
+  if(c&&esAdmin()&&!an)ops.push({a:"reabrirActa",id:a.id,t:"Reabrir acta"}); /* v290 */
   if(c&&esAdmin())ops.push(an?{a:"restaurarActa",id:a.id,t:"Restaurar acta"}:{a:"anularActa",id:a.id,t:"Anular acta",d:1});
   mnHoja(`${a.tipo==="devolucion"?"Recepción":"Entrega"} · ${a.trabajador||"Sin nombre"}`,[fmtD(a.fecha),predioDe(a),a.vivienda].filter(Boolean).join(" · "),ops)}
 function mnAx(a){if(!a)return;const c=a.estado==="cerrada",an=!!a.anulada;
   const ops=[{a:"axPdf",id:a.id,t:"Acta (PDF)"}];
   if(c&&!esDev(a)&&!an&&a.tipo!=="capacitacion")ops.push(devVig(a)?{a:"axOpen",id:a.devolucionId,t:"Ver devolución"}:{a:"axDev",id:a.id,t:"Registrar devolución"});
   if(!c)ops.push({a:"axDel",id:a.id,t:"Eliminar borrador",d:1});
+  if(c&&esAdmin()&&!an)ops.push({a:"axReabrir",id:a.id,t:"Reabrir acta"}); /* v290 */
   if(c&&esAdmin())ops.push(an?{a:"axRest",id:a.id,t:"Restaurar acta"}:{a:"axAnular",id:a.id,t:"Anular acta",d:1});
   mnHoja(`${axTitulo(a)} · ${axQuien(a)}`,[fmtD(a.fecha),axDonde(a)].filter(Boolean).join(" · "),ops)}
 function mnCb(c){if(!c)return;const cer=c.estado==="cerrado",an=!!c.anulado;
@@ -2210,6 +2212,13 @@ async function onClickAccion(ev,b,A){
   if(A==="delId"){await eliminarActa(ACTAS[b.dataset.id]);return}
   if(A==="actasXlsx"){await actasXlsx(true);return}
   if(A==="ordenarFotos"){await ordenarFotosAntiguas();return}
+  /* v290: reabrir un acta cerrada (solo el administrador, con motivo), como «Reabrir visita» del Check list */
+  if(A==="reabrirActa"){const a=ACTAS[b.dataset.id];if(!a||!esAdmin()||a.estado!=="cerrada"||a.anulada)return;
+    if(!(await ask(`¿Reabrir el acta de ${a.tipo==="entrega"?"entrega":"devolución"} de ${a.trabajador||"sin nombre"}?`,"Vuelve a quedar como borrador para corregirla. Al cerrarla de nuevo se rehacen el PDF y el Excel. Queda anotado el motivo y tu nombre.","Reabrir",false,`<div class="f"><label for="motAn">Motivo</label><input id="motAn" data-obl="3" placeholder="Ej.: corregir el tema de la capacitación"></div>`)))return;
+    const mot=((document.querySelector("#motAn")||{}).value||"").trim();
+    a.reabierta=(a.reabierta||[]).concat([{por:yo(),fecha:today(),motivo:mot,cerrada:a.cerrada||"",cerradoPor:a.cerradoPor||null}]);
+    a.estado="borrador";delete a.cerrada;delete a.cerradoPor;a.actualizado=new Date().toISOString();await saveActa(a);
+    cur=a;if(!cur.firmas)cur.firmas={};normFirmas(cur);if(!cur.obs)cur.obs=["","",""];if(!cur.items)cur.items={};step=0;go("edit");toast("Acta reabierta. Cuando termines, ciérrala de nuevo.",5000);return}
   if(A==="anularActa"){const a=ACTAS[b.dataset.id];if(!a||!esAdmin()||a.estado!=="cerrada")return;
     const ok=await ask(`¿Anular el acta de ${a.tipo==="entrega"?"entrega":"devolución"} de ${a.trabajador||"sin nombre"}?`,"Quedará tachada y fuera de los conteos, con el motivo y tu nombre. Se puede restaurar.","Anular",true,`<div class="f"><label for="motAn">Motivo</label><input id="motAn" data-obl="3" placeholder="Ej.: acta de prueba"></div>`);
     if(!ok)return;const mot=(document.querySelector("#motAn")||{}).value||"";
@@ -2667,7 +2676,7 @@ function pdfKit(d){
   let pie="";
   function setPie(t){pie=t||""}
   function footer(p,n){
-    d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});if(pie)d.text(d.splitTextToSize(pie,150)[0],15,289);d.setTextColor(0);
+    d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});if(pie){const ls=d.splitTextToSize(pie,150).slice(0,2);d.text(ls,15,ls.length>1?285.8:289)}d.setTextColor(0);
   }
   const val=s=>s||"-";
   function datos(a,y){
@@ -2881,7 +2890,9 @@ function marcaAnulada(d,a){const an=a.anulada||{};try{
   d.text("ANULADA",105-w/2*c,150+w/2*c,{angle:45});if(gs)d.restoreGraphicsState();
   d.setTextColor(200,0,0);d.setFontSize(9);d.text(d.splitTextToSize(`ACTA ANULADA el ${fmtD(an.fecha)||""}${an.por&&an.por.nombre?" por "+an.por.nombre:""}${an.motivo?". Motivo: "+an.motivo:""}`,180).slice(0,2),105,6.5,{align:"center"});
   d.setTextColor(0);d.setFont("helvetica","normal")}catch(e){console.warn("marca anulada",e)}}
-function pieAutoria(a){const t=autoriaTxt(a);const an=a.anulada?`ACTA ANULADA el ${fmtD(a.anulada.fecha)} por ${quien(a.anulada.por)}${a.anulada.motivo?" ("+a.anulada.motivo+")":""}. `:"";return an+(t?"Registro en la app: "+t.charAt(0).toLowerCase()+t.slice(1):"")}
+function pieAutoria(a){const t=autoriaTxt(a);const an=a.anulada?`ACTA ANULADA el ${fmtD(a.anulada.fecha)} por ${quien(a.anulada.por)}${a.anulada.motivo?" ("+a.anulada.motivo+")":""}. `:"";
+  const R=a.reabierta||[],r=R[R.length-1],re=r?` Reabierta ${R.length>1?R.length+" veces, la última ":""}el ${fmtD(r.fecha)} por ${quien(r.por)}${r.motivo?" ("+r.motivo+")":""}.`:""; /* v290 */
+  return an+(t?"Registro en la app: "+t.charAt(0).toLowerCase()+t.slice(1)+".":"")+re}
 function buildGeneral(a,IM){
   const {jsPDF}=window.jspdf;const d=new jsPDF({unit:"mm",format:"a4"});const K=pdfKit(d);K.setPie(pieAutoria(a));
   secChecklist(d,a,K);d.addPage();secFotos(d,a,IM,K);return finPDF(d,K,a);
@@ -4161,12 +4172,12 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=289"></script>
-<script src="modulos/bodega.js?v=289"></script>
-<script src="modulos/rendiciones.js?v=289"></script>
-<script src="modulos/actas-entrega.js?v=289"></script>
-<script src="modulos/ordena.js?v=289"></script>
-<script src="modulos/diseno.js?v=289"></script>
+<script src="modulos/checklist.js?v=290"></script>
+<script src="modulos/bodega.js?v=290"></script>
+<script src="modulos/rendiciones.js?v=290"></script>
+<script src="modulos/actas-entrega.js?v=290"></script>
+<script src="modulos/ordena.js?v=290"></script>
+<script src="modulos/diseno.js?v=290"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */
