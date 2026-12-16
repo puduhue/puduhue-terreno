@@ -49,6 +49,12 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     «Subir foto» en el computador (`ordSolFotoHTML`, `compress`); se sube a `/api/admin/foto` y queda en `seguimiento.foto`.
     Desde la v281, la lista de acceso (`ordPermGuardar`) y la de avisos (`ordAvisosGuardar`) se vuelven a leer justo antes de guardarlas
     (se guardan enteras); si no se pueden leer, no se guardan.
+    Desde la v284 (servidor de Lechería v16): A16 «Ordeñar con el generador (prueba semanal)», al final de «Antes de ordeñar», solo los
+    viernes en el turno AM (`ORD_SOLO`) y desde el 18-12-2026 (`ORD_DESDE`, en `ordAplica`); con «Cumple» pide las horas del horómetro
+    (medida `{ horas }`) y la foto del panel; con «No cumple» las horas son opcionales. `ORD_MED` dice qué punto tiene medida y de qué
+    tipo (B9 temperaturas, A16 horas; `ordHoras`, `ordMedTxt`, `ordMedCorto`, `ordMedParen`, `ordMedEnvio`); las horas se ven en el
+    detalle, Hallazgos e Informes. El aviso de «No cumple» lo nombra «Ordeña con el generador» (servidor v243.5, `ITEMS` en
+    servidor/ordena.js). «Falta la observación» (`.ods-req`) se esconde al escribir.
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),

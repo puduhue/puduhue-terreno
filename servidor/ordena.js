@@ -13,7 +13,7 @@ const ITEMS = {
   A5: "Aseo de los estanques de leche", A6: "Sistema de frío de estanques, mangueras y válvulas", A7: "Filtros de partículas",
   A8: "Válvula del pre-enfriador", A9: "Temperatura del agua caliente", A10: "Motores y bombas de vacío", A11: "Dosificación de alimento",
   A12: "Dipping suficiente", A13: "Nivel de vacío en el manovacuómetro", A14: "Unidades de ordeña (pezoneras y tubos cortos)",
-  A15: "Válvulas drenadoras", B1: "Suministro eléctrico", B2: "Suministro de agua en instalación y potreros", B3: "Temperatura del agua caliente",
+  A15: "Válvulas drenadoras", A16: "Ordeña con el generador", B1: "Suministro eléctrico", B2: "Suministro de agua en instalación y potreros", B3: "Temperatura del agua caliente",
   B4: "Químicos y detergente", B5: "Tendencia de frío (temperatura de la leche)", B6: "Muestra de antibiótico", B7: "Instalaciones ordenadas",
   B8: "Aseo de sala y patio de espera", B9: "Pre-enfriador de leche",
 };
