@@ -3900,3 +3900,7 @@ h3{font-size:var(--ds-f-fila)}
 .sfop b{display:block;font-size:var(--ds-f-fila)}
 .sfop small{display:block;color:var(--muted);font-size:var(--ds-f-nota);margin-top:2px}
 .sfop .sfv{margin-left:auto;font-weight:var(--ds-w-negrita);font-size:var(--ds-f-fila);white-space:nowrap}
+
+/* ---------- v292: generador con horas y kWh ---------- */
+.ods-med.ods-medk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:380px){.ods-med.ods-medk .ods-dif{grid-column:auto;flex-direction:column;align-items:flex-start;justify-content:center;min-height:46px}}

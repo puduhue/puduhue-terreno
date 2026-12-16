@@ -25,7 +25,7 @@ const ORD_SECC=[
     "Verificar en el manovacuómetro el nivel de vacío.",
     "Revisar las unidades de ordeña: pezoneras y tubos cortos sin roturas.",
     "Verificar las válvulas drenadoras (4 válvulas: una foto de cada una).",
-    "Generador (prueba semanal), inicio: anotar las horas del horómetro y tomar una foto del panel. Pasar la sala al generador; debe funcionar al menos 4 horas durante el día."]}, /* v269: A13 y A14; v272: A15; v284: A16; v287: A16 es el inicio de la prueba */
+    "Generador (prueba semanal), inicio: anotar las horas del horómetro y los kWh del medidor, y tomar una foto del panel. Pasar la sala al generador; debe funcionar al menos 4 horas durante el día."]}, /* v269: A13 y A14; v272: A15; v284: A16; v287: A16 es el inicio de la prueba */
   {k:"B",t:"B. Control posterior a la ordeña",items:[
     "Verificar correcto suministro eléctrico.",
     "Verificar correcto suministro de agua en instalación y potreros (estanques y bombas funcionando).",
@@ -36,7 +36,7 @@ const ORD_SECC=[
     "Dejar instalaciones ordenadas.",
     "Aseo general de sala y patio de espera.",
     "Chequear el funcionamiento del pre-enfriador de leche: verificar al tacto que el tubo de salida de la placa esté más frío que el de entrada.",
-    "Generador (prueba semanal), cierre: anotar las horas del horómetro y tomar una foto del panel. Debe haber funcionado al menos 4 horas en el día."]} /* v269: B9; v287: B9 al tacto (sin temperaturas) y B10 */
+    "Generador (prueba semanal), cierre: anotar las horas del horómetro y los kWh del medidor, y tomar una foto del panel. Debe haber funcionado al menos 4 horas en el día."]} /* v269: B9; v287: B9 al tacto (sin temperaturas) y B10 */
 ];
 const ORD_KEYS=ORD_SECC.flatMap(s=>s.items.map((_,i)=>s.k+(i+1)));
 const ordSec=S=>ORD_KEYS.filter(k=>k[0]===S);
@@ -60,10 +60,13 @@ const ordNro=(k,L)=>{const i=L.indexOf(k);return i<0?+k.slice(1):i+1}; /* númer
 const ORD_FOTOS={A5:{n:2,min:1,et:["Estanque 1","Estanque 2 (si hay)"]},A15:{n:4,min:4,et:["Válvula 1","Válvula 2","Válvula 3","Válvula 4"]}};
 const ORD_FOTO_OPC=["A4","A6"];
 const ORD_FOTO_OPC_NC=["A16","B10"]; /* v286: foto opcional si es «No cumple» (Benja: «Déjala opcional con No cumple») */
-const ordFotosN=k=>ORD_FOTOS[k]?ORD_FOTOS[k].n:1,ordFotosMin=(k,it)=>ORD_FOTO_OPC.includes(k)||(ORD_FOTO_OPC_NC.includes(k)&&!!it&&it.estado==="NC")?0:ORD_FOTOS[k]?ORD_FOTOS[k].min:1;
+/* v292: la foto es obligatoria solo con «No cumple» (Benja: «solo si no cumplen que sí sean obligatorias. Excepto la del generador»),
+   también en A6 («No cumple que pida la foto»; antes, v272, siempre opcional). El generador (A16 y B10) la pide con «Cumple» y es
+   opcional con «No cumple» (v286). ORD_FOTO_OPC ya no se usa. */
+const ordFotosN=k=>ORD_FOTOS[k]?ORD_FOTOS[k].n:1,ordFotosMin=(k,it)=>{const e=it&&it.estado;if(ORD_FOTO_OPC_NC.includes(k))return e==="C"?1:0;return e==="NC"?(ORD_FOTOS[k]?ORD_FOTOS[k].min:1):0};
 const ordFotosDe=it=>!it?[]:Array.isArray(it.fotos)&&it.fotos.some(Boolean)?it.fotos.filter(Boolean):it.foto?[it.foto]:[];
-const ORD_AYUDA={A16:"Antes de encenderlo, anota las horas del horómetro y toma una foto del panel. Después pasa la sala al generador. En la tarde se anotan las horas de cierre.",
-  B10:"Anota las horas del horómetro y toma una foto del panel; después vuelve la sala a la red. La app calcula cuánto funcionó desde la mañana: con menos de 4 horas, marca «No cumple» y cuenta por qué.",A15:"Toma una foto de cada una de las 4 válvulas drenadoras.",A5:"Una foto de cada estanque de leche fresca."}; /* v287: B9 sin temperaturas (se verifica al tacto) */
+const ORD_AYUDA={A16:"Antes de encenderlo, anota las horas del horómetro y los kWh del medidor, y toma una foto del panel. Después pasa la sala al generador. En la tarde se anotan los de cierre.",
+  B10:"Anota las horas del horómetro y los kWh del medidor, y toma una foto del panel; después vuelve la sala a la red. La app calcula cuánto funcionó desde la mañana: con menos de 4 horas, marca «No cumple» y cuenta por qué.",A15:"Toma una foto de cada una de las 4 válvulas drenadoras.",A5:"Una foto de cada estanque de leche fresca."}; /* v287: B9 sin temperaturas (se verifica al tacto) */
 const ORD_MEDIDA="B9";
 const ordNum=x=>{if(x===null||x===undefined||x==="")return null;const n=typeof x==="number"?x:parseFloat(String(x).replace(",","."));return isFinite(n)&&n>-10&&n<100?Math.round(n*10)/10:null};
 const ordGrados=n=>n===null||n===undefined?"–":n.toLocaleString("es-CL",{maximumFractionDigits:1})+" °C";
@@ -77,14 +80,20 @@ const ordHoras=x=>{if(x===null||x===undefined||x==="")return null;if(typeof x===
   let s=String(x).replace(/\s/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
   if(!/^\d+(\.\d*)?$/.test(s))return null;const n=parseFloat(s);return isFinite(n)&&n<1e6?Math.round(n*10)/10:null};
 const ordHorasTxt=n=>n===null||n===undefined?"–":n.toLocaleString("es-CL",{maximumFractionDigits:1})+" h";
+/* v292: kWh del medidor del generador (medida.kwh; en B10, kwhIni son los de la mañana) */
+const ordKwh=x=>{if(x===null||x===undefined||x==="")return null;if(typeof x==="number")return isFinite(x)&&x>=0&&x<1e8?Math.round(x*10)/10:null;
+  let s=String(x).replace(/\s/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
+  if(!/^\d+(\.\d*)?$/.test(s))return null;const n=parseFloat(s);return isFinite(n)&&n<1e8?Math.round(n*10)/10:null};
+const ordKwhTxt=n=>n===null||n===undefined?"–":n.toLocaleString("es-CL",{maximumFractionDigits:1})+" kWh";
+const ordKwhDia=m=>{const h=ordKwh(m&&m.kwh),i=ordKwh(m&&m.kwhIni);return h!==null&&i!==null?Math.round((h-i)*10)/10:null};
 const ordEsHoras=m=>!!m&&typeof m==="object"&&"horas" in m;
 const ordGenDia=m=>{const h=ordHoras(m&&m.horas),i=ordHoras(m&&m.inicio);return h!==null&&i!==null?Math.round((h-i)*10)/10:null}; /* v287: horas en el día */
-const ordMedTxt=m=>!m?"":ordEsHoras(m)?`Horómetro ${ordHorasTxt(ordHoras(m.horas))}${ordGenDia(m)!==null?` · ${ordHorasTxt(ordGenDia(m))} en el día (desde ${ordHorasTxt(ordHoras(m.inicio))})`:""}`:ordMedTxtT(m);
-const ordMedOkK=(k,m)=>ORD_MED[k]==="horas"?!!m&&ordHoras(m.horas)!==null:ordMedOk(m);
+const ordMedTxt=m=>!m?"":ordEsHoras(m)||"kwh" in m?`Horómetro ${ordHorasTxt(ordHoras(m.horas))}${ordKwh(m.kwh)!==null?` · medidor ${ordKwhTxt(ordKwh(m.kwh))}`:""}${ordGenDia(m)!==null?` · ${ordHorasTxt(ordGenDia(m))} en el día (desde ${ordHorasTxt(ordHoras(m.inicio))})`:""}${ordKwhDia(m)!==null?` · ${ordKwhTxt(ordKwhDia(m))} en el día`:""}`:ordMedTxtT(m);
+const ordMedOkK=(k,m)=>ORD_MED[k]==="horas"?!!m&&ordHoras(m.horas)!==null&&ordKwh(m.kwh)!==null:ordMedOk(m); /* v292: horas y kWh */
 const ordMedPide=(k,it)=>!!ORD_MED[k]&&(ORD_MED[k]!=="horas"||it.estado==="C"); /* las horas, obligatorias con «Cumple» */
-const ordMedCorto=m=>!m?"":ordEsHoras(m)?(ordGenDia(m)!==null?ordHorasTxt(ordGenDia(m))+" en el día":ordHoras(m.horas)!==null?ordHorasTxt(ordHoras(m.horas)):""):ordMedOk(m)?ordGrados(ordDif(m)):"";
-const ordMedParen=m=>!ordMedCorto(m)?"":ordEsHoras(m)?` (horómetro ${ordHorasTxt(ordHoras(m.horas))}${ordGenDia(m)!==null?`; ${ordHorasTxt(ordGenDia(m))} en el día`:""})`:` (dif. ${ordMedCorto(m)})`;
-const ordMedEnvio=(k,m)=>ORD_MED[k]==="horas"?Object.assign({horas:ordHoras(m.horas)},ordHoras(m.inicio)!==null?{inicio:ordHoras(m.inicio)}:{}):{entrada:ordNum(m.entrada),salida:ordNum(m.salida)};
+const ordMedCorto=m=>!m?"":ordEsHoras(m)?(ordGenDia(m)!==null?ordHorasTxt(ordGenDia(m))+" en el día"+(ordKwhDia(m)!==null?" · "+ordKwhTxt(ordKwhDia(m)):""):ordHoras(m.horas)!==null?ordHorasTxt(ordHoras(m.horas))+(ordKwh(m.kwh)!==null?" · "+ordKwhTxt(ordKwh(m.kwh)):""):""):ordMedOk(m)?ordGrados(ordDif(m)):"";
+const ordMedParen=m=>!ordMedCorto(m)?"":ordEsHoras(m)?` (horómetro ${ordHorasTxt(ordHoras(m.horas))}${ordKwh(m.kwh)!==null?`, medidor ${ordKwhTxt(ordKwh(m.kwh))}`:""}${ordGenDia(m)!==null?`; ${ordHorasTxt(ordGenDia(m))} en el día`:""}${ordKwhDia(m)!==null?`, ${ordKwhTxt(ordKwhDia(m))}`:""})`:` (dif. ${ordMedCorto(m)})`;
+const ordMedEnvio=(k,m)=>ORD_MED[k]==="horas"?Object.assign({horas:ordHoras(m.horas)},ordHoras(m.inicio)!==null?{inicio:ordHoras(m.inicio)}:{},ordKwh(m.kwh)!==null?{kwh:ordKwh(m.kwh)}:{},ordKwh(m.kwhIni)!==null?{kwhIni:ordKwh(m.kwhIni)}:{}):{entrada:ordNum(m.entrada),salida:ordNum(m.salida)};
 const ordTxt=k=>ORD_SECC.find(s=>s.k===k[0]).items[+k.slice(1)-1];
 const ORD_PARTE={A:"Antes de ordeñar",B:"Después de ordeñar"},ORD_PC={A:"Antes",B:"Después"};
 const ORD_ROL={admin:"Administrador",sup:"Supervisor",enc:"Encargado de campo"};
@@ -174,7 +183,14 @@ function osMezclar(r){const d=OS.d;
    se guardan en B10 como «inicio» para que el panel y los informes digan cuánto funcionó en el día. */
 function osHorasIni(){const d=OS.d;if(!d||d.turno!=="PM")return null;const r=OS.remotos&&OS.remotos.AM,a=r&&r.items&&r.items.A16,l=OS.amLocal&&OS.amLocal.items&&OS.amLocal.items.A16;
   const v=a&&a.medida?ordHoras(a.medida.horas):null;return v!==null?v:(l&&l.medida?ordHoras(l.medida.horas):null)}
-function osGenIni(){const it=OS.d&&OS.d.items&&OS.d.items.B10;if(!it||osRO())return;const i=osHorasIni();if(i!==null)it.medida=Object.assign({},it.medida||{},{inicio:i})}
+function osKwhIni(){const d=OS.d;if(!d||d.turno!=="PM")return null;const r=OS.remotos&&OS.remotos.AM,a=r&&r.items&&r.items.A16,l=OS.amLocal&&OS.amLocal.items&&OS.amLocal.items.A16;
+  const v=a&&a.medida?ordKwh(a.medida.kwh):null;return v!==null?v:(l&&l.medida?ordKwh(l.medida.kwh):null)} /* v292 */
+function osGenIni(){const it=OS.d&&OS.d.items&&OS.d.items.B10;if(!it||osRO())return;const i=osHorasIni(),kw=osKwhIni();if(i!==null)it.medida=Object.assign({},it.medida||{},{inicio:i});if(kw!==null)it.medida=Object.assign({},it.medida||{},{kwhIni:kw})}
+const osKwhMal=it=>{const d=ordKwhDia(it&&it.medida);return d!==null&&d<0}; /* v292 */
+function osKwhDifTxt(it){const m=it.medida||{},i=ordKwh(m.kwhIni),d=ordKwhDia(m);
+  if(i===null)return `<span>kWh en el día</span><b class="falta">Sin los kWh de la mañana</b>`;
+  if(ordKwh(m.kwh)===null)return `<span>kWh en el día (desde ${esc(ordKwhTxt(i))})</span><b class="falta">Anota los kWh</b>`;
+  return `<span>kWh en el día</span><b class="${d<0?"ods-genmal":""}">${d<0?"Revisa los kWh":esc(ordKwhTxt(d))}</b>`}
 const osGenMal=it=>{const d=ordGenDia(it&&it.medida);return d!==null&&(d<0||(it.estado==="C"&&d<ORD_GEN_MIN))};
 function osGenDifTxt(it){const m=it.medida||{},i=ordHoras(m.inicio),h=ordHoras(m.horas),d=ordGenDia(m);
   if(i===null)return `<span>En el día</span><b class="falta">Sin las horas de la mañana</b>`;
@@ -260,7 +276,9 @@ function osFotosHTML(k,it){const n=ordFotosN(k),min=ordFotosMin(k,it),hay=osNFot
   return `<div class="ods-fotos">${[...Array(n)].map((_,i)=>{const s=osFotoSlot(it,i);return `<div class="ods-fslot${s.foto||s.fotoLocal?" ok":""}"><span class="ods-fet">${esc(cfg.et[i]||"Foto "+(i+1))}</span>${osThumb(s)}${boton(i,s)}</div>`}).join("")}</div>${req}`}
 /* v269: temperaturas del pre-enfriador (entrada y salida de la placa, °C) */
 function osMedHTML(k,it){const m=it.medida||{};
-  if(ORD_MED[k]==="horas"){const v=m.horas,gen=k==="B10";if(gen)osGenIni();return `<div class="ods-med ods-medh${gen?" ods-medh2":""}"><label class="ods-medf"><span>Horas del horómetro${it.estado==="NC"?" (si se pueden leer)":""}</span><span class="ods-medi"><input type="text" inputmode="decimal" autocomplete="off" data-osmed="horas" data-k="${k}" value="${typeof v!=="number"?"":esc(v.toLocaleString("es-CL",{maximumFractionDigits:1}))}" placeholder="0,0" aria-label="Horas del horómetro del generador"><i>h</i></span></label>${gen?`<div class="ods-dif" id="odsDif-${k}">${osGenDifTxt(it)}</div>`:""}</div>${gen?`<div id="odsGw-${k}">${osGenAviso(it)}</div>`:""}`} /* v284; v287: B10 con las horas del día */
+  if(ORD_MED[k]==="horas"){const gen=k==="B10",nc=it.estado==="NC";if(gen)osGenIni(); /* v284; v287: B10 con las horas del día; v292: y los kWh */
+    const inp=(f,t,u,lab)=>{const v=m[f];return `<label class="ods-medf"><span>${t}${nc?" (si se pueden leer)":""}</span><span class="ods-medi"><input type="text" inputmode="decimal" autocomplete="off" data-osmed="${f}" data-k="${k}" value="${typeof v!=="number"?"":esc(v.toLocaleString("es-CL",{maximumFractionDigits:1}))}" placeholder="0,0" aria-label="${lab}"><i>${u}</i></span></label>`};
+    return `<div class="ods-med ods-medk">${inp("horas","Horas del horómetro","h","Horas del horómetro del generador")}${inp("kwh","kWh del medidor","kWh","Kilowatts hora del medidor del generador")}${gen?`<div class="ods-dif" id="odsDif-${k}">${osGenDifTxt(it)}</div><div class="ods-dif" id="odsDk-${k}">${osKwhDifTxt(it)}</div>`:""}</div>${gen?`<div id="odsGw-${k}">${osGenAviso(it)}${osKwhMal(it)?`<span class="ods-req">Los kWh de la tarde no pueden ser menores que los de la mañana: revísalos.</span>`:""}</div>`:""}`}
   const inp=(f,t)=>`<label class="ods-medf"><span>${t}</span><span class="ods-medi"><input type="text" inputmode="decimal" autocomplete="off" data-osmed="${f}" data-k="${k}" value="${m[f]===null||m[f]===undefined?"":esc(String(m[f]).replace(".",","))}" placeholder="0,0" aria-label="Temperatura de ${t.toLowerCase()} en grados"><i>°C</i></span></label>`;
   return `<div class="ods-med">${inp("entrada","Entrada")}${inp("salida","Salida")}<div class="ods-dif" id="odsDif-${k}">${osDifTxt(m)}</div></div>`}
 const osDifTxt=m=>ordMedOk(m)?`<span>Diferencia</span><b>${ordGrados(ordDif(m))}</b>`:`<span>Diferencia</span><b class="falta">Anota las dos</b>`;
@@ -283,7 +301,7 @@ function osAvisoHTML(){const d=OS.d,S=d.parte,est=d.est[S],bl=osBloqueo(S),P=ORD
     :est==="pendiente"?`«${P}» está guardada en este teléfono y se enviará cuando haya señal.`
     :est==="enviado"?`«${P}» ya fue enviada. Si cambias algo y guardas, reemplaza lo anterior.`:"";
   return t?`<div class="info">${esc(t)}</div>`:""}
-function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return osNFotos(it,k)<ordFotosMin(k,it)||(it.estado==="NC"&&!String(it.obs||"").trim())||(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))||(k==="B10"&&osGenMal(it))})}
+function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return osNFotos(it,k)<ordFotosMin(k,it)||(it.estado==="NC"&&!String(it.obs||"").trim())||(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))||(k==="B10"&&(osGenMal(it)||osKwhMal(it)))})}
 /* v288: paso a paso. OS.paso: null (pantalla 1: turno, parte y nombres), un número (la pregunta) o "fin" (revisar y enviar) */
 const osPasoK=()=>{const K=osKeys(OS.d.parte);return typeof OS.paso==="number"&&K.length?K[Math.min(OS.paso,K.length-1)]:null};
 function osFaltaTxt(k){const it=OS.d.items[k]||{};
@@ -291,7 +309,8 @@ function osFaltaTxt(k){const it=OS.d.items[k]||{};
   if(it.estado==="NA")return "";
   if(it.estado==="NC"&&!String(it.obs||"").trim())return "Escribe qué pasó (observación).";
   const min=ordFotosMin(k,it),hay=osNFotos(it,k);if(hay<min)return min>1?`Faltan ${min-hay} de ${min} fotos.`:"Falta la foto.";
-  if(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))return "Anota las horas del horómetro.";
+  if(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))return ORD_MED[k]==="horas"&&ordHoras((it.medida||{}).horas)!==null?"Anota los kWh del medidor.":"Anota las horas del horómetro.";
+  if(k==="B10"&&osKwhMal(it))return "Revisa los kWh: son menores que los de la mañana.";
   if(k==="B10"&&osGenMal(it))return ordGenDia(it.medida)<0?"Revisa las horas: son menores que las de la mañana.":`Funcionó menos de ${ORD_GEN_MIN} horas: marca «No cumple» y cuenta por qué.`;
   return ""}
 function osPieHTML(){const d=OS.d,S=d.parte,n=osKeys(S).filter(k=>d.items[k]&&d.items[k].estado).length,T=osKeys(S).length,p=osProblemas();
@@ -359,7 +378,7 @@ function osItem(k){const el=document.getElementById("ods-"+k);if(!el)return;el.o
 function osSucio(){OS.d.mod[OS.d.parte]=true;osGuardarBorrador();osPintar()}
 async function osGuardar(){
   const d=OS.d;if(OS.saving||osRO())return;osGenIni();const S=d.parte,P=d.partes[S],p=osProblemas(); /* v287: osGenIni, las horas de la mañana van con B10 */
-  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.some(k=>ORD_MED[k]==="horas")?" y las horas del horómetro":""}${p.includes("B10")&&osGenMal(d.items.B10)?`; con menos de ${ORD_GEN_MIN} horas de generador, «No cumple»`:""}.`,5000);if(OS.paso!==null&&OS.paso!==undefined){OS.paso=osKeys(S).indexOf(p[0]);render();window.scrollTo(0,0)}else{const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"})}return}
+  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.some(k=>ORD_MED[k]==="horas")?" y las horas y los kWh del generador":""}${p.includes("B10")&&osGenMal(d.items.B10)?`; con menos de ${ORD_GEN_MIN} horas de generador, «No cumple»`:""}.`,5000);if(OS.paso!==null&&OS.paso!==undefined){OS.paso=osKeys(S).indexOf(p[0]);render();window.scrollTo(0,0)}else{const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"})}return}
   if(!String(P.completadoPor||"").trim()){toast("Escribe el nombre del responsable (quien completa).");const i=document.getElementById("odsQuien");if(i)i.focus();return}
   if(!String(d.administrador||"").trim()){toast("Escribe el nombre del administrador.");const i=document.getElementById("odsAdmin");if(i)i.focus();return}
   if(!osKeys(S).some(k=>d.items[k]&&d.items[k].estado)){toast("Responde al menos un ítem antes de guardar.");return}
@@ -403,8 +422,8 @@ function osAvisarNC(job){try{fetch(WORKER+"/ord/aviso",{method:"POST",headers:{"
 async function osContar(){try{OS.nPend=(await ordIdb.all("outbox")).length}catch(e){}}
 /* escritura en los campos (sin volver a dibujar la pantalla) */
 document.addEventListener("input",e=>{if(!ORD_SALA||!OS.d)return;const t=e.target;
-  if(t.dataset&&t.dataset.osmed){if(osRO())return;const k=t.dataset.k,it=OS.d.items[k];if(!it)return;it.medida=Object.assign({},it.medida||{},{[t.dataset.osmed]:(ORD_MED[k]==="horas"?ordHoras:ordNum)(t.value)});
-    const dd=document.getElementById("odsDif-"+k);if(k==="B10"){osGenIni();if(dd)dd.innerHTML=osGenDifTxt(it);const gw=document.getElementById("odsGw-"+k);if(gw)gw.innerHTML=osGenAviso(it)}else if(dd)dd.innerHTML=osDifTxt(it.medida);osSucio();return} /* v269; v287: B10 */
+  if(t.dataset&&t.dataset.osmed){if(osRO())return;const k=t.dataset.k,it=OS.d.items[k];if(!it)return;it.medida=Object.assign({},it.medida||{},{[t.dataset.osmed]:(t.dataset.osmed==="kwh"?ordKwh:ORD_MED[k]==="horas"?ordHoras:ordNum)(t.value)}); /* v292: kWh */
+    const dd=document.getElementById("odsDif-"+k);if(k==="B10"){osGenIni();if(dd)dd.innerHTML=osGenDifTxt(it);const dk=document.getElementById("odsDk-"+k);if(dk)dk.innerHTML=osKwhDifTxt(it);const gw=document.getElementById("odsGw-"+k);if(gw)gw.innerHTML=osGenAviso(it)+(osKwhMal(it)?`<span class="ods-req">Los kWh de la tarde no pueden ser menores que los de la mañana: revísalos.</span>`:"")}else if(dd)dd.innerHTML=osDifTxt(it.medida);osSucio();return} /* v269; v287: B10 */
   if(t.dataset&&t.dataset.osobs){if(osRO())return;const k=t.dataset.osobs;OS.d.items[k].obs=t.value;osSucio();const rq=document.querySelector(`[data-osreq="${k}"]`);if(rq)rq.hidden=!!t.value.trim();return}
   if(t.id==="odsQuien"&&!osRO()){OS.d.partes[OS.d.parte].completadoPor=t.value;osSucio()}
   if(t.id==="odsAdmin"&&!osRO()){OS.d.administrador=t.value;osSucio()}});
@@ -930,5 +949,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="291";
+window.MODV=window.MODV||{};window.MODV["ordena"]="292";
 window.MOD_ORDENA=true;
