@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 287 | 2026-12-16 | [9c71c5e](https://github.com/puduhue/puduhue-terreno/tree/9c71c5e) | Ordeña: prueba del generador de 4 horas los viernes (inicio en la mañana, cierre en la tarde), «Informe del día (PDF)» en cada sala y B9 (pre-enfriador) al tacto, sin temperaturas (servidor v243.6; Lechería v18). |
 | 286 | 2026-12-16 | [d27721d](https://github.com/puduhue/puduhue-terreno/tree/d27721d) | Ordeña: en el punto del generador, la foto es opcional si es «No cumple» (con «Cumple» siguen obligatorias la foto y las horas). |
 | 285 | 2026-12-16 | [1621734](https://github.com/puduhue/puduhue-terreno/tree/1621734) | Ordeña: sin el punto A4 (equipo electrógeno) desde el 16-12-2026; el generador se prueba en el punto de los viernes (Lechería v17). |
 | 284 | 2026-12-16 | [8704487](https://github.com/puduhue/puduhue-terreno/tree/8704487) | Ordeña: punto nuevo «Ordeñar con el generador (prueba semanal)», los viernes en el turno AM, con las horas del horómetro y la foto del panel (servidor v243.5; Lechería v16). |
