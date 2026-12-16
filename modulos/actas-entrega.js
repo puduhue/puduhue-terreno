@@ -508,6 +508,13 @@ async function axClick(A,b){
     if(!(await ask("¿Finalizar y cerrar el acta?","Quedará cerrada, su PDF se guardará en OneDrive y ya no se podrá modificar.","Cerrar acta")))return true;
     cur.estado="cerrada";cur.cerrada=today();cur.actualizado=new Date().toISOString();if(ME)cur.cerradoPor=yo();await saveActa(cur);
     const t=cur.tipo;esperarFotos(cur.id);cur=null;axTipo=t;go("axl");exito("Acta cerrada","");if(DB&&navigator.onLine!==false)setTimeout(()=>{axXlsx(t,false);pdfsPendientes()},3000);return true}
+  /* v290: reabrir un acta cerrada (solo el administrador, con motivo), como «Reabrir visita» del Check list */
+  if(A==="axReabrir"){const a=ACTAS[b.dataset.id];if(!a||!esAdmin()||a.estado!=="cerrada"||a.anulada)return true;
+    if(!(await ask(`¿Reabrir el acta de ${axQuien(a)}?`,"Vuelve a quedar como borrador para corregirla. Al cerrarla de nuevo se rehacen el PDF y el Excel. Queda anotado el motivo y tu nombre.","Reabrir",false,`<div class="f"><label for="motAn">Motivo</label><input id="motAn" data-obl="3" placeholder="Ej.: corregir el tema de la capacitación"></div>`)))return true;
+    const mot=((document.querySelector("#motAn")||{}).value||"").trim();
+    a.reabierta=(a.reabierta||[]).concat([{por:yo(),fecha:today(),motivo:mot,cerrada:a.cerrada||"",cerradoPor:a.cerradoPor||null}]);
+    a.estado="borrador";delete a.cerrada;delete a.cerradoPor;a.actualizado=new Date().toISOString();await saveActa(a);
+    cur=prepAx(a);axTipo=a.tipo;axStep=0;go("axe");toast("Acta reabierta. Cuando termines, ciérrala de nuevo.",5000);return true}
   if(A==="axAnular"){const a=ACTAS[b.dataset.id];if(!a||!esAdmin()||a.estado!=="cerrada")return true;
     if(!(await ask(`¿Anular el acta de ${axQuien(a)}?`,"Quedará tachada, con el motivo y tu nombre. Se puede restaurar.","Anular",true,`<div class="f"><label for="motAn">Motivo</label><input id="motAn" data-obl="3" placeholder="Ej.: acta de prueba"></div>`)))return true;
     const mot=(document.querySelector("#motAn")||{}).value||"";a.anulada={por:yo(),fecha:today(),motivo:mot.trim()};a.actualizado=new Date().toISOString();await saveActa(a);render();toast("Acta anulada.");if(DB&&navigator.onLine!==false)axXlsx(a.tipo,false);return true}
@@ -707,7 +714,7 @@ function buildVeh(a,IM){
   K.y+=4;firmasPDF(d,a,K);
   K.para("Fecha: "+(fmtD(a.fecha)||"________________"),{s:9});
   anexoFotos(d,a,IM,K,VEH_FOTOS);
-  return finPDF(d,{footer:(p,n)=>{d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});const pie=pieAutoria(a);if(pie)d.text(d.splitTextToSize(pie,150)[0],15,289);d.setTextColor(0)}},a);
+  return finPDF(d,{footer:(p,n)=>{d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});const pie=pieAutoria(a);if(pie){const ls=d.splitTextToSize(pie,150).slice(0,2);d.text(ls,15,ls.length>1?285.8:289)}d.setTextColor(0)}},a);
 }
 function buildAct(a,IM){
   const {jsPDF}=window.jspdf;const d=new jsPDF({unit:"mm",format:"a4"});const K=axPDFkit(d,a);const {L,W}=K;prepAx(a);
@@ -730,10 +737,10 @@ function buildAct(a,IM){
   {const ob=String(a.obs||"").trim();d.setFontSize(9);const ls=ob?d.splitTextToSize(ob,W-4):[];const h=Math.max(14,ls.length*4.4+5);K.nb(h);d.rect(L,K.y,W,h);if(ls.length)d.text(ls,L+2,K.y+5,{lineHeightFactor:1.3});K.y+=h+6}
   firmasPDF(d,a,K);
   anexoFotos(d,a,IM,K,(a.activos||[]).map((x,i)=>["a_"+x.id,`Activo ${i+1}: ${[x.tipo,x.marca,x.ref].filter(Boolean).join(" · ")||"sin datos"}`]));
-  return finPDF(d,{footer:(p,n)=>{d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});const pie=pieAutoria(a);if(pie)d.text(d.splitTextToSize(pie,150)[0],15,289);d.setTextColor(0)}},a);
+  return finPDF(d,{footer:(p,n)=>{d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});const pie=pieAutoria(a);if(pie){const ls=d.splitTextToSize(pie,150).slice(0,2);d.text(ls,15,ls.length>1?285.8:289)}d.setTextColor(0)}},a);
 }
 const buildAx=(a,IM)=>a.tipo==="capacitacion"?buildCap(a,IM):esDev(a)?(a.tipo==="vehiculo"?buildVehDev(a,IM):buildActDev(a,IM)):a.tipo==="vehiculo"?buildVeh(a,IM):buildAct(a,IM);
-const axPie=(d,a)=>({footer:(p,n)=>{d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});const pie=pieAutoria(a);if(pie)d.text(d.splitTextToSize(pie,150)[0],15,289);d.setTextColor(0)}});
+const axPie=(d,a)=>({footer:(p,n)=>{d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${p} de ${n}`,195,289,{align:"right"});const pie=pieAutoria(a);if(pie){const ls=d.splitTextToSize(pie,150).slice(0,2);d.text(ls,15,ls.length>1?285.8:289)}d.setTextColor(0)}});
 function buildVehDev(a,IM){
   const {jsPDF}=window.jspdf;const d=new jsPDF({unit:"mm",format:"a4"});const K=axPDFkit(d,a);const {L,W}=K;prepAx(a);const ant=a.antes||{};
   K.header=()=>axHeaderVeh(d,"ACTA DE DEVOLUCIÓN DE VEHÍCULO");
@@ -847,4 +854,4 @@ function axXlsx(tipo,manual){return subirExcel("ax:"+tipo,manual,()=>axXlsxUploa
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_ACTAS_ENTREGA=true;
-window.MODV=window.MODV||{};window.MODV["actas-entrega"]="289"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["actas-entrega"]="290"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

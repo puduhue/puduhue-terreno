@@ -73,6 +73,7 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     título azul, datos del control, recuadro de cumplimiento, «Resumen» en tabla clara, «Check list (N puntos)» con una franja por parte
     y los resultados en recuadros de color, observaciones y horas bajo cada punto, «Hallazgos del día» con foto y estado, y
     «Página i de n» al pie.
+    Desde la v290, la sala abre siempre en modo día (`ordSalaArranque` pone `data-theme="light"` sin guardarlo).
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
@@ -203,6 +204,9 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   (un pago que cubre un saldo a favor sin superarlo es un «Reembolso pagado», no un «Fondo entregado»: `fdTipoMov`; `fdCalc` lo deja
   fuera de «Último fondo»). Desde la v188 los textos dicen «Pago registrado» y «Pago de reembolso», no «pagada»: la app y el servidor
   ven la orden de pago en el libro mayor de Finnegans, no la transferencia del banco.
+- Actas, desde la v290: «Reabrir acta» en el «⋯» de un acta cerrada y no anulada, solo para el administrador y con motivo (`reabrirActa`
+  en index.html para viviendas, `axReabrir` en actas-entrega.js para vehículos, activos y capacitaciones; `a.reabierta`), como «Reabrir
+  visita» del Check list (v162). El pie de los PDF (`pieAutoria`) lo dice y muestra hasta dos líneas.
 - `actas-entrega.js` (v109): 18 textos del acta · 68 capacitaciones (v109) · 97 devoluciones (v77) · 113 datos comunes · 181 pantallas · 441 eventos · 536 PDF · 779 Excel.
 
 ## Carpetas de OneDrive (desde la v118, como en la app)

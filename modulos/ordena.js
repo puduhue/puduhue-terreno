@@ -131,6 +131,8 @@ function ordSalaArranque(modo){
   try{OS.sala=JSON.parse(ordLs.get("lec.sala")||"null")}catch(e){OS.sala=null}if(OS.sala&&OS.sala.clave!==k)OS.sala=null;
   OS.dev=ordLs.get("lec.dev");if(!OS.dev){OS.dev="tel-"+ordRid();ordLs.set("lec.dev",OS.dev)}
   document.body.classList.add("ordsala");
+  /* v290: la sala, siempre en modo día (no se guarda: el resto de la app sigue con el modo de la persona) */
+  document.documentElement.dataset.theme="light";{const m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#17375E"}
   osIniciar();return true;
 }
 const osUrl=(p,params)=>{const u=new URL(ORD_API+p);u.searchParams.set("k",OS.clave);Object.entries(params||{}).forEach(([k,v])=>u.searchParams.set(k,v));return u.toString()};
@@ -928,5 +930,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="289";
+window.MODV=window.MODV||{};window.MODV["ordena"]="290";
 window.MOD_ORDENA=true;
