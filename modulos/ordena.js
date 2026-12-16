@@ -672,26 +672,79 @@ function ordPdfTabla(doc,y,anchos,head,filas,colorDe){const x0=14,lh=4,pd=1.6;
   fila(head,true);filas.forEach((f,i)=>fila(f,false,i));return y+4}
 async function ordImgJpeg(src){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
   const c=document.createElement("canvas"),sc=Math.min(1,480/Math.max(img.width,img.height));c.width=img.width*sc;c.height=img.height*sc;c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.75)}
+/* v289: el informe PDF con el formato del Check list de cumplimiento (clPdf en checklist.js) */
 async function ordPdf(){
-  const f=ORD.iFecha||today(),D=ordDatosDia(f),uno=ORD.iCampo?ordSalaDe(ORD.iCampo):null;
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
-  try{if(typeof LOGO!=="undefined"){const ip=doc.getImageProperties(LOGO),lh=11,lw=lh*ip.width/ip.height;doc.addImage(LOGO,"JPEG",196-lw,9,lw,lh,"logo")}}catch(e){}
-  doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("Informe diario · Check list de ordeña",14,18);
-  doc.setFont("helvetica","normal");doc.setFontSize(10.5);doc.text(`Puduhue · ${uno?"Campo "+uno.nombre:"Consolidado de los campos"} · ${fmtD(f)}`,14,25);
-  const nom=c=>c==="ok"?"Completo":c==="warn"?"Incompleto":c==="bad"?"No se hizo":"Pendiente",col=(j,t)=>j>=1&&j<=4?(t==="Completo"?[30,122,70]:t==="No se hizo"?[179,38,30]:t==="Incompleto"?[154,98,0]:[107,119,128]):null;
-  let y=ordPdfTabla(doc,31,[42,28,28,28,28,28],["Sala","AM antes","AM después","PM antes","PM después","Cumpl."],D.map(x=>[x.s.nombre,...x.slots.map(s=>nom(s.cls)),ordPct(x.pct)]),col);
-  if(uno&&D[0]){const R=D[0].regs,res=it=>it?ORD_EST[it.estado]+ordMedParen(it.medida):"–",RR={items:Object.assign({},(R.AM||{}).items,(R.PM||{}).items)};
-    doc.setFont("helvetica","bold");doc.setFontSize(12);if(y>260){doc.addPage();y=16}doc.text("Detalle del check list",14,y+2);y+=6;
-    for(const g of ORD_SECC){y=ordPdfTabla(doc,y,[9,121,26,26],["N°",g.t,"AM","PM"],ordSecF(g.k,f,RR).map((k,i)=>[i+1,ordTxt(k),res(R.AM&&R.AM.items[k]),res(R.PM&&R.PM.items[k])]),(j,t)=>j>=2?(/^Cumple/.test(t)?[30,122,70]:/^No cumple/.test(t)?[179,38,30]:[107,119,128]):null)}}
-  const hall=D.flatMap(x=>x.hall);if(y>(hall.length?225:265)){doc.addPage();y=16} /* el título no queda solo al final de la página */
-  doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(`Hallazgos del día (${hall.length})`,14,y+2);y+=8;doc.setFont("helvetica","normal");doc.setFontSize(10);
-  if(!hall.length)doc.text("Sin hallazgos en esta fecha.",14,y);
-  for(const h of hall){if(y>248){doc.addPage();y=16}
-    try{if(h.it.foto)doc.addImage(await ordImgJpeg(await ordFotoUrl(h.it.foto)),"JPEG",14,y,40,30)}catch(e){}
-    doc.setFont("helvetica","bold");doc.text(doc.splitTextToSize(ordTxt(h.k),135),58,y+4);doc.setFont("helvetica","normal");
-    doc.text(`Sala ${h.r.sala} · ${h.r.turno} · ${ORD_PARTE[h.k[0]]} · ${(h.r.partes[h.k[0]]||{}).completadoPor||""}`,58,y+15);
-    doc.setTextColor(179,38,30);doc.text(doc.splitTextToSize(h.it.obs||"",135),58,y+21);doc.setTextColor(0,0,0);y+=36}
-  await compartirBlob(doc.output("blob"),`Informe_Ordena_${uno?ordNomArch(uno.nombre):"Consolidado"}_${f}.pdf`,"Informe PDF listo.")}
+  const f=ORD.iFecha||today(),Dd=ordDatosDia(f),uno=ORD.iCampo?ordSalaDe(ORD.iCampo):null;
+  const {jsPDF}=window.jspdf,d=new jsPDF({unit:"mm",format:"a4"}),L=15,W=180;let y=10;
+  const nueva=()=>{d.addPage();y=15},chk=h=>{if(y+h>282)nueva()};
+  const AZ=[44,76,164],COL={C:[30,110,50],P:[150,110,20],N:[170,40,40],NA:[110,110,110]},FILL={C:[226,240,224],P:[244,236,206],N:[246,222,222],NA:[236,238,240]};
+  const titulo=t=>{chk(14);d.setFont("helvetica","bold");d.setFontSize(12);d.setTextColor(...AZ);d.text(t,L,y);d.setTextColor(0);y+=6.5};
+  const chip=(t,k,x,w,yy)=>{d.setFillColor(...(FILL[k]||[245,245,245]));d.roundedRect(x+1,yy-3.6,w-2,5,1.2,1.2,"F");d.setFont("helvetica","bold");d.setFontSize(7.8);d.setTextColor(...(COL[k]||[130,130,130]));d.text(t,x+w/2,yy,{align:"center"});d.setTextColor(0);d.setFont("helvetica","normal")};
+  const est=c=>c==="ok"?["Completo","C"]:c==="warn"?["Incompleto","P"]:c==="bad"?["No se hizo","N"]:["Pendiente","NA"];
+  const res=it=>!it?["–",""]:it.estado==="C"?["Cumple","C"]:it.estado==="NC"?["No cumple","N"]:["N/A","NA"];
+  /* encabezado */
+  try{d.addImage(MARCA,"PNG",L,y,22.5,20.3)}catch(e){}
+  d.setFont("helvetica","bold");d.setFontSize(15);d.setTextColor(...AZ);d.text("Check list de ordeña · Informe diario",L+28,y+9);
+  d.setFont("helvetica","normal");d.setFontSize(10);d.setTextColor(90);d.text(`${uno?"Sala "+uno.nombre:"Consolidado de las salas"} · ${osDiaTxt(f)} de ${f.slice(0,4)}`,L+28,y+15);d.setTextColor(0);y+=27;
+  d.setFontSize(9.5);
+  if(uno&&Dd[0]){const R=Dd[0].regs,adm=(R.AM&&R.AM.administrador)||(R.PM&&R.PM.administrador)||uno.administrador||"-";
+    d.text(`Administrador del campo: ${adm}`,L,y);y+=5;
+    const quien=(t,S)=>{const p=R[t]&&R[t].partes&&R[t].partes[S];return p?`${p.completadoPor||"-"}${p.horaRegistro?" ("+p.horaRegistro+")":""}`:"no se hizo"};
+    d.setFontSize(8.8);d.setTextColor(70);
+    d.text(`AM antes: ${quien("AM","A")} · AM después: ${quien("AM","B")}`,L,y);y+=4.5;d.text(`PM antes: ${quien("PM","A")} · PM después: ${quien("PM","B")}`,L,y);y+=7;d.setTextColor(0)}
+  else{d.text(`${Dd.length} ${Dd.length===1?"sala":"salas"}`,L,y);y+=7}
+  /* recuadro de cumplimiento */
+  const hall=Dd.flatMap(x=>x.hall),okN=Dd.reduce((a,x)=>a+x.slots.filter(s=>s.cls==="ok").length,0),its={};Dd.forEach(x=>["AM","PM"].forEach(t=>x.regs[t]&&Object.entries(x.regs[t].items).forEach(([k,v])=>{its[x.s.id+t+k]=v})));
+  const pct=ordCumpl(its),abiertos=hall.filter(h=>!(h.r.seguimiento&&h.r.seguimiento[h.k])).length;
+  chk(30);d.setFillColor(242,245,248);d.roundedRect(L,y-2,W,25,2,2,"F");
+  d.setFontSize(8.5);d.setTextColor(90);d.text("Cumplimiento del día",L+4,y+3);d.setFont("helvetica","bold");d.setFontSize(22);d.setTextColor(...AZ);d.text(ordPct(pct),L+4,y+13);d.setFont("helvetica","normal");
+  [["Controles completos",`${okN} de ${Dd.length*4}`,[44,76,164]],["Hallazgos",String(hall.length),hall.length?COL.N:[90,90,90]],["Abiertos",String(abiertos),abiertos?COL.P:[90,90,90]]].forEach(([t,n,c],i)=>{const x=L+62+i*39;
+    d.setFillColor(255);d.roundedRect(x,y,37,19,1.5,1.5,"F");d.setFont("helvetica","bold");d.setFontSize(15);d.setTextColor(...c);d.text(n,x+18.5,y+9,{align:"center"});d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(70);d.text(t,x+18.5,y+15,{align:"center"})});
+  d.setTextColor(0);y+=30;
+  /* 1. resumen */
+  titulo("Resumen");const cR=[44,27,27,27,27,28];
+  const fila=(cells,bold,fill)=>{chk(7);let x=L;if(fill){d.setFillColor(...fill);d.rect(L,y-4.2,W,6.5,"F")}d.setFontSize(8.5);d.setFont("helvetica",bold?"bold":"normal");
+    cells.forEach((c,i)=>{if(c&&typeof c==="object")chip(c[0],c[1],x,cR[i],y);else{d.setFont("helvetica",bold||i===0?"bold":"normal");d.text(String(c),i===0?x+1.5:x+cR[i]/2,y,i===0?{}:{align:"center"})}x+=cR[i]});
+    d.setDrawColor(225);d.line(L,y+2.3,L+W,y+2.3);d.setDrawColor(0);y+=6.5};
+  fila(["Sala","AM antes","AM después","PM antes","PM después","Cumplimiento"],true,[228,234,248]);
+  Dd.forEach(x=>fila([x.s.nombre,...x.slots.map(s=>est(s.cls)),ordPct(x.pct)],false,null));
+  y+=5;
+  /* 2. check list completo (una sala) */
+  if(uno&&Dd[0]){const R=Dd[0].regs,RR={items:Object.assign({},(R.AM||{}).items,(R.PM||{}).items)};
+    const LS=ORD_SECC.map(g=>({g,K:ordSecF(g.k,f,RR)})),nP=LS.reduce((a,x)=>a+x.K.length,0);
+    titulo(`Check list (${nP} puntos)`);
+    const cols=[{t:"N°",w:11},{t:"Punto revisado",w:113},{t:"AM",w:28,c:1},{t:"PM",w:28,c:1}];
+    const thead=()=>{chk(8);d.setFillColor(228,234,248);d.rect(L,y-4.5,W,6.5,"F");d.setFont("helvetica","bold");d.setFontSize(8.5);let x=L;cols.forEach(c=>{if(c.c)d.text(c.t,x+c.w/2,y,{align:"center"});else d.text(c.t,x+1.5,y);x+=c.w});d.setFont("helvetica","normal");y+=4};
+    for(const {g,K} of LS){if(!K.length)continue;
+      chk(28);d.setFont("helvetica","bold");d.setFontSize(10);d.setFillColor(242,245,248); /* la franja no queda sola al pie */d.rect(L,y,W,6.5,"F");d.text(ORD_PARTE[g.k]+" · "+g.t.replace(/^[AB]\.\s*/,""),L+2,y+4.6);y+=10.5;thead();
+      K.forEach((k,i)=>{const a=R.AM&&R.AM.items[k],b=R.PM&&R.PM.items[k];
+        d.setFontSize(8.3);const tl=d.splitTextToSize(ordTxt(k),cols[1].w-3);
+        const extra=[];[["AM",a],["PM",b]].forEach(([t,it])=>{if(!it)return;const m=ordMedCorto(it.medida)?ordMedTxt(it.medida):"";if(it.obs)extra.push(`${t}: ${it.obs}`);if(m)extra.push(`${t}: ${m}`)});
+        const ol=extra.length?d.splitTextToSize(extra.join(" · "),cols[1].w-3):[];
+        const h=Math.max(6,tl.length*3.6+ol.length*3.3+2.4);if(y+h>282){nueva();thead()}
+        d.setDrawColor(225);d.line(L,y+h,L+W,y+h);d.setDrawColor(0);
+        let x=L;d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(31,78,121);d.text(k[0]+(i+1),x+1.5,y+3.8);d.setTextColor(0);x+=cols[0].w;
+        d.setFontSize(8.3);d.text(tl,x+1.5,y+3.8,{lineHeightFactor:1.25});
+        if(ol.length){d.setFont("helvetica","italic");d.setFontSize(7.6);d.setTextColor(100);d.text(ol,x+1.5,y+3.8+tl.length*3.6,{lineHeightFactor:1.2});d.setTextColor(0);d.setFont("helvetica","normal")}
+        x+=cols[1].w;[a,b].forEach(it=>{const [t,c]=res(it);if(c)chip(t,c,x,cols[2].w,y+3.8);else{d.setTextColor(150);d.text("–",x+cols[2].w/2,y+3.8,{align:"center"});d.setTextColor(0)}x+=cols[2].w});
+        y+=h+1.2});
+      y+=4}}
+  /* 3. hallazgos */
+  titulo(`Hallazgos del día (${hall.length})`);d.setFontSize(9.5);
+  if(!hall.length){d.setTextColor(90);d.text("Sin hallazgos en esta fecha.",L,y);d.setTextColor(0);y+=6}
+  for(const h of hall){chk(36);const seg=h.r.seguimiento&&h.r.seguimiento[h.k];
+    d.setDrawColor(225);d.roundedRect(L,y-1,W,33,1.5,1.5,"S");d.setDrawColor(0);
+    try{if(h.it.foto)d.addImage(await ordImgJpeg(await ordFotoUrl(h.it.foto)),"JPEG",L+2,y+1,38,28.5)}catch(e){}
+    const x=L+44,w=W-46-30;d.setFont("helvetica","bold");d.setFontSize(9);const tl=d.splitTextToSize(ordTxt(h.k),w);d.text(tl.slice(0,3),x,y+4);
+    d.setFont("helvetica","normal");d.setFontSize(8.3);d.setTextColor(90);d.text(`Sala ${h.r.sala} · ${h.r.turno} · ${ORD_PARTE[h.k[0]]} · ${(h.r.partes[h.k[0]]||{}).completadoPor||""}`,x,y+4+Math.min(3,tl.length)*3.8+1);
+    d.setTextColor(...COL.N);d.text(d.splitTextToSize(h.it.obs||"",w).slice(0,3),x,y+4+Math.min(3,tl.length)*3.8+5.5);d.setTextColor(0);
+    chip(seg?"Cerrado":"Abierto",seg?"C":"N",L+W-30,29,y+4.5);
+    if(seg&&seg.nota){d.setFont("helvetica","italic");d.setFontSize(7.5);d.setTextColor(90);d.text(d.splitTextToSize("Solución: "+seg.nota,28),L+W-29,y+10);d.setTextColor(0);d.setFont("helvetica","normal")}
+    y+=36}
+  /* pie */
+  const n=d.getNumberOfPages(),yo=(ORD.yo&&ORD.yo.nombre)||(typeof ME!=="undefined"&&ME&&ME.nombre)||"";
+  for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});d.text(`Generado en Puduhue Terreno${yo?" por "+yo:""} · ${fmtD(today())} ${ordHora()}`,L,289);d.setTextColor(0)}
+  await compartirBlob(d.output("blob"),`Informe_Ordena_${uno?ordNomArch(uno.nombre):"Consolidado"}_${f}.pdf`,"Informe PDF listo.")}
 async function ordXlsx(nombre,regs,conso){
   const wb=XLSX.utils.book_new(),add=(aoa,n,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
   if(conso)add([["Sala","AM antes","AM después","PM antes","PM después","% Cumplimiento"],...conso.map(x=>[x.s.nombre,...x.slots.map(s=>s.txt),x.pct===null?"":x.pct/100])],conso.length===1?"Campo":"Consolidado",[16,16,16,16,16,14]);
@@ -875,5 +928,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="288";
+window.MODV=window.MODV||{};window.MODV["ordena"]="289";
 window.MOD_ORDENA=true;
