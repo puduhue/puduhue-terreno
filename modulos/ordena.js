@@ -48,7 +48,9 @@ const ORD_QUITADOS=["B1","B3","B8"],ORD_QUITADOS_DESDE="2026-12-09";
 const ORD_SOLO={A14:{dias:[1],turnos:["AM"],txt:"Solo los lunes, turno AM"},A16:{dias:[5],turnos:["AM"],txt:"Solo los viernes, turno AM"}};
 /* v284: prueba semanal del generador (A16), desde ORD_DESDE: los días anteriores no la cuentan */
 const ORD_DESDE={A16:"2026-12-18"};
-const ordAplica=(k,f,t)=>{const fs=String(f||"");if(ORD_DESDE[k]&&fs<ORD_DESDE[k])return false;if(fs<ORD_QUITADOS_DESDE)return true;if(ORD_QUITADOS.includes(k))return false;
+/* v285: puntos quitados desde una fecha propia (Benja, 16-12-2026: «Elimina la A4»; el generador se prueba en A16) */
+const ORD_QUITADOS_K={A4:"2026-12-16"};
+const ordAplica=(k,f,t)=>{const fs=String(f||"");if(ORD_DESDE[k]&&fs<ORD_DESDE[k])return false;if(ORD_QUITADOS_K[k]&&fs>=ORD_QUITADOS_K[k])return false;if(fs<ORD_QUITADOS_DESDE)return true;if(ORD_QUITADOS.includes(k))return false;
   const so=ORD_SOLO[k];return !so||(so.dias.includes(ordPF(fs).getDay())&&(!t||so.turnos.includes(t)))};
 const ordSecF=(S,f,x,t)=>{const its=(x&&x.items)||{},fs=String(f||""),tt=t||(x&&x.turno),c269=fs>=ORD_NUEVOS_DESDE||ORD_N269.some(k=>its[k]);
   return ordSec(S).filter(k=>its[k]||((!ORD_NUEVOS.includes(k)||(ORD_N269.includes(k)?c269:fs>=ORD_NUEVOS_DESDE))&&ordAplica(k,fs,tt)))};
@@ -810,5 +812,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="284";
+window.MODV=window.MODV||{};window.MODV["ordena"]="285";
 window.MOD_ORDENA=true;
