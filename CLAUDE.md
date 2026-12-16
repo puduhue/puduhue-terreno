@@ -64,6 +64,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     o el borrador AM del teléfono, `OS.amLocal`; `osGenIni` las guarda como `medida.inicio`) y con menos de `ORD_GEN_MIN` (4) horas
     no deja «Cumple» (`osGenMal`, `osGenDifTxt`, `osGenAviso`); `ordGenDia` da las horas en el día para el panel e informes.
     «Informe del día (PDF)» en cada sala de Hoy y en la hoja del día (`ordVerDia`): acción `odnInfDia`, el mismo `ordPdf`.
+    Desde la v288, el check list de la sala va paso a paso (`OS.paso`: null es la pantalla 1 con día, turno, parte y nombres; un
+    número es una pregunta; "fin" es «Revisa y envía»). «Comenzar»/«Continuar» (`odnSComenzar`) pide los dos nombres; «Siguiente»
+    (`odnSSig`) no avanza hasta completar la pregunta (`osFaltaTxt` dice qué falta); «Anterior» (`odnSAnt`); `odnSIr` va a una
+    pregunta, a la pantalla 1 o al final. `osPieHTML` arma la barra de abajo de cada paso y `osGuardar` (Enviar) vuelve a la pantalla 1.
+    La pregunta se ve grande (`.ods-una`: texto de 20 px y «Cumple», «No cumple» y «N/A» uno debajo del otro, de 52 px).
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),

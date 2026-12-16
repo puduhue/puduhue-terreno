@@ -182,6 +182,7 @@ function osGenAviso(it){const m=it.medida||{},d=ordGenDia(m);if(d===null)return"
   if(d<0)return `<span class="ods-req">Las horas de la tarde no pueden ser menores que las de la mañana (${esc(ordHorasTxt(ordHoras(m.inicio)))}): revísalas.</span>`;
   return it.estado==="C"&&d<ORD_GEN_MIN?`<span class="ods-req">Funcionó ${esc(ordHorasTxt(d))}, menos de ${ORD_GEN_MIN} horas: marca «No cumple» y cuenta por qué.</span>`:""}
 async function osCargar(fecha,turno,parte){
+  OS.paso=null; /* v288: vuelve a la pantalla 1 */
   OS.d=(await ordIdb.get("drafts",osSlot(fecha,turno)))||osVacio(fecha,turno);const d=OS.d;
   d.mod=d.mod||{A:false,B:false};d.est=d.est||{A:null,B:null};d.partes=d.partes||{A:{completadoPor:"",horaRegistro:""},B:{completadoPor:"",horaRegistro:""}};
   for(const S of ["A","B"])if(await ordIdb.get("outbox",`${osSlot(fecha,turno)}_${S}`))d.est[S]="pendiente";
@@ -281,7 +282,25 @@ function osAvisoHTML(){const d=OS.d,S=d.parte,est=d.est[S],bl=osBloqueo(S),P=ORD
     :est==="enviado"?`«${P}» ya fue enviada. Si cambias algo y guardas, reemplaza lo anterior.`:"";
   return t?`<div class="info">${esc(t)}</div>`:""}
 function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return osNFotos(it,k)<ordFotosMin(k,it)||(it.estado==="NC"&&!String(it.obs||"").trim())||(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))||(k==="B10"&&osGenMal(it))})}
+/* v288: paso a paso. OS.paso: null (pantalla 1: turno, parte y nombres), un número (la pregunta) o "fin" (revisar y enviar) */
+const osPasoK=()=>{const K=osKeys(OS.d.parte);return typeof OS.paso==="number"&&K.length?K[Math.min(OS.paso,K.length-1)]:null};
+function osFaltaTxt(k){const it=OS.d.items[k]||{};
+  if(!it.estado)return "Marca «Cumple», «No cumple» o «N/A».";
+  if(it.estado==="NA")return "";
+  if(it.estado==="NC"&&!String(it.obs||"").trim())return "Escribe qué pasó (observación).";
+  const min=ordFotosMin(k,it),hay=osNFotos(it,k);if(hay<min)return min>1?`Faltan ${min-hay} de ${min} fotos.`:"Falta la foto.";
+  if(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))return "Anota las horas del horómetro.";
+  if(k==="B10"&&osGenMal(it))return ordGenDia(it.medida)<0?"Revisa las horas: son menores que las de la mañana.":`Funcionó menos de ${ORD_GEN_MIN} horas: marca «No cumple» y cuenta por qué.`;
+  return ""}
 function osPieHTML(){const d=OS.d,S=d.parte,n=osKeys(S).filter(k=>d.items[k]&&d.items[k].estado).length,T=osKeys(S).length,p=osProblemas();
+  if(OS.paso===null||OS.paso===undefined){ /* v288: pantalla 1 */
+    if(osRO())return accBar("odsPie",accRes(`🔒 Solo lectura`,`${ORD_PARTE[S]}: ${n} de ${T}`),`<button class="btn pri" data-a="odnSComenzar">Ver respuestas</button>`);
+    return accBar("odsPie",accRes(ORD_PARTE[S],n?`${n} de ${T} preguntas respondidas`:`${T} preguntas`),`<button class="btn pri" data-a="odnSComenzar">${n?"Continuar":"Comenzar"}</button>`)}
+  if(OS.paso==="fin"){
+    if(osRO())return accBar("odsPie",accRes(`🔒 Solo lectura`,`${ORD_PARTE[S]}: ${n} de ${T}`),`<button class="btn" data-a="odnSIr" data-i="ini">Volver</button>`);
+    return accBar("odsPie",accRes("Revisa y envía",p.length||n<T?`<span class="ods-req">Faltan preguntas por completar</span>`:`${n} de ${T} respondidas`),`<button class="btn" data-a="odnSAnt">Anterior</button><button class="btn pri" data-a="odnSGuardar" ${OS.saving?"disabled":""}>${OS.saving?"Enviando…":"Enviar"}</button>`)}
+  {const K=osKeys(S),i=Math.min(OS.paso,K.length-1),f=osFaltaTxt(K[i]),ult=i>=K.length-1;
+    return accBar("odsPie",accRes(`Pregunta ${i+1} de ${K.length}`,f?`<span class="ods-falta">${esc(f)}</span>`:"Lista"),`<button class="btn" data-a="odnSAnt">Anterior</button><button class="btn pri${f?" ods-noav":""}" data-a="odnSSig" aria-disabled="${!!f}">${ult?"Revisar":"Siguiente"}</button>`)}
   if(osRO())return accBar("odsPie",accRes(`🔒 Solo lectura`,`${ORD_PARTE[S]}: ${n} de ${T}`),"");
   const sub=p.length?`<span class="ods-req">Falta completar: ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}</span>`:`${n} de ${T} ítems${d.mod[S]?" · cambios sin guardar":""}`;
   return accBar("odsPie",accRes(ORD_PARTE[S],sub),`<button class="btn pri" data-a="odnSGuardar" ${OS.saving?"disabled":""}>${OS.saving?"Guardando…":"Guardar"}</button>`)}
@@ -294,6 +313,8 @@ function ordSalaHTML(){
     <button class="lx-sig ods-sync ${sc}" data-a="odnSSync" title="Enviar ahora">${esc(st)}</button></div>
     <p class="ods-st">Check list de ordeña</p><h1 class="ods-h1">${s?`Sala ${esc(s.nombre)}`:"Sala de ordeña"}</h1></header>`;
   if(!s||!d)return cab+`<main class="wrap ods">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:`<div class="info">Cargando la sala…</div>`}${osPieCuenta()}</main>`;
+  if(typeof OS.paso==="number")return cab.replace("ods-cab","ods-cab ods-cabc")+osPasoHTML(); /* v288 */
+  if(OS.paso==="fin")return cab.replace("ods-cab","ods-cab ods-cabc")+osFinHTML();
   const sec=ORD_SECC.find(x=>x.k===d.parte),K=osKeys(d.parte),done=K.filter(k=>d.items[k]&&d.items[k].estado).length,ro=osRO(),P=d.partes[d.parte];
   return cab+`<main class="wrap ods">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:""}
     <section class="card ods-dat">
@@ -303,14 +324,25 @@ function ordSalaHTML(){
       <div><span class="ods-lbl">Parte del control</span><div class="ods-seg ods-pasos" id="odsPartes" role="group" aria-label="Parte del control">${osPartesHTML()}</div></div>
       <div class="grid2"><div class="f"><label for="odsQuien">Responsable de «${ORD_PARTE[d.parte]}» (quien completa)</label><input id="odsQuien" value="${esc(P.completadoPor||"")}" placeholder="Nombre y apellido" autocomplete="name" ${ro?"disabled":""}></div>
         <div class="f"><label for="odsAdmin">Administrador del campo</label><input id="odsAdmin" value="${esc(d.administrador||"")}" placeholder="Nombre del administrador" ${ro?"disabled":""}></div></div>
-      <p class="note ods-hr">Hora de llenado: <b>${P.horaRegistro&&d.est[d.parte]?esc(P.horaRegistro):"se registra sola al guardar"}</b></p>
+      <p class="note ods-hr">Hora de llenado: <b>${P.horaRegistro&&d.est[d.parte]?esc(P.horaRegistro):"se registra sola al enviar"}</b></p>
       ${osAvisoHTML()}
     </section>
-    <section class="sec ods-secc"><h3><span>${esc(sec.t)}</span><span class="cnt" id="odsCnt">${done} de ${K.length}</span></h3>
-      <div class="ods-prog" role="progressbar" aria-label="Avance del check list" aria-valuemin="0" aria-valuemax="${K.length}" aria-valuenow="${done}"><i id="odsProg" style="width:${done*100/K.length}%"></i></div>
-      ${K.map(osItemHTML).join("")}</section>
+    <p class="note ods-ini">${ro?"Toca «Ver respuestas» para ver lo que se envió.":`Elige el turno y la parte, escribe los nombres y toca «${done?"Continuar":"Comenzar"}». Las preguntas aparecen de a una.`}</p>
     ${osPieCuenta()}</main>${osPieHTML()}`;
 }
+/* v288: una pregunta por pantalla, y al final «Revisa y envía» */
+function osCabPaso(){const d=OS.d;return `<div class="ods-wzc"><button class="btn ods-wzv" data-a="odnSIr" data-i="ini">‹ Turno y parte</button><span class="ods-wzt">${esc(d.turno)} · ${esc(ORD_PARTE[d.parte])}</span></div>`}
+function osPasoHTML(){const d=OS.d,K=osKeys(d.parte),i=Math.min(OS.paso,K.length-1),k=K[i];
+  return `<main class="wrap ods ods-wz">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:""}${osCabPaso()}
+    <div class="ods-wzp"><span>Pregunta ${i+1} de ${K.length}</span><div class="ods-prog" role="progressbar" aria-label="Avance del check list" aria-valuemin="0" aria-valuemax="${K.length}" aria-valuenow="${i+1}"><i style="width:${(i+1)*100/K.length}%"></i></div></div>
+    <section class="sec ods-secc ods-una" aria-label="${esc(ORD_SECC.find(x=>x.k===d.parte).t)}">${osItemHTML(k)}</section></main>${osPieHTML()}`}
+function osFinHTML(){const d=OS.d,K=osKeys(d.parte),ro=osRO();
+  const fila=(k,i)=>{const it=d.items[k]||{},st=it.estado,f=osFaltaTxt(k),med=it.medida&&ordMedCorto(it.medida);
+    return `<button class="ods-rev${f?" falta":""}" data-a="odnSIr" data-i="${i}" ${ro?"disabled":""}><span class="cod">${k[0]}${ordNro(k,K)}</span><span class="t">${esc(ordTxt(k))}${st==="NC"&&it.obs?`<small>${esc(it.obs)}</small>`:""}${med?`<small>${esc(med)}</small>`:""}${f&&!ro?`<small class="ods-falta">${esc(f)}</small>`:""}</span><span class="chip ${st==="C"?"B":st==="NC"?"M":"none"}">${st?ORD_EST[st]:"Sin respuesta"}</span></button>`};
+  return `<main class="wrap ods ods-wz">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:""}${osCabPaso()}
+    <h2 class="ds-f-seccion ods-revt">${ro?"Respuestas":"Revisa y envía"}</h2>${osAvisoHTML()}
+    ${ro?"":`<p class="note">Toca una pregunta para cambiarla. Al enviar, queda registrada con tu nombre (${esc(d.partes[d.parte].completadoPor||"")}).</p>`}
+    <div class="ods-revl">${K.map(fila).join("")}</div>${osPieCuenta()}</main>${osPieHTML()}`}
 const osPieCuenta=()=>`<p class="note ods-ver">Puduhue Terreno · versión ${APP_VER} · <button class="lnk" data-a="odnSCuenta">¿Tienes cuenta de Puduhue? Entrar</button></p>`;
 function ordSalaTras(){const a=document.getElementById("app");if(a)osHidratar(a)}
 /* repinta solo lo que cambia, sin perder la posición ni el foco */
@@ -325,7 +357,7 @@ function osItem(k){const el=document.getElementById("ods-"+k);if(!el)return;el.o
 function osSucio(){OS.d.mod[OS.d.parte]=true;osGuardarBorrador();osPintar()}
 async function osGuardar(){
   const d=OS.d;if(OS.saving||osRO())return;osGenIni();const S=d.parte,P=d.partes[S],p=osProblemas(); /* v287: osGenIni, las horas de la mañana van con B10 */
-  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.some(k=>ORD_MED[k]==="horas")?" y las horas del horómetro":""}${p.includes("B10")&&osGenMal(d.items.B10)?`; con menos de ${ORD_GEN_MIN} horas de generador, «No cumple»`:""}.`,5000);const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"});return}
+  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.some(k=>ORD_MED[k]==="horas")?" y las horas del horómetro":""}${p.includes("B10")&&osGenMal(d.items.B10)?`; con menos de ${ORD_GEN_MIN} horas de generador, «No cumple»`:""}.`,5000);if(OS.paso!==null&&OS.paso!==undefined){OS.paso=osKeys(S).indexOf(p[0]);render();window.scrollTo(0,0)}else{const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"})}return}
   if(!String(P.completadoPor||"").trim()){toast("Escribe el nombre del responsable (quien completa).");const i=document.getElementById("odsQuien");if(i)i.focus();return}
   if(!String(d.administrador||"").trim()){toast("Escribe el nombre del administrador.");const i=document.getElementById("odsAdmin");if(i)i.focus();return}
   if(!osKeys(S).some(k=>d.items[k]&&d.items[k].estado)){toast("Responde al menos un ítem antes de guardar.");return}
@@ -333,7 +365,7 @@ async function osGuardar(){
   if(!P.horaRegistro||!d.est[S])P.horaRegistro=ordHora(); /* la hora de llenado se pone al guardar por primera vez y después no cambia */
   try{const items={};osKeys(S).forEach(k=>{if(d.items[k]&&d.items[k].estado)items[k]=JSON.parse(JSON.stringify(d.items[k]))});
     const job={fecha:d.fecha,turno:d.turno,parte:S,area:"Sala de ordeña",administrador:d.administrador.trim(),responsable:P.completadoPor.trim(),completadoPor:P.completadoPor.trim(),horaRegistro:P.horaRegistro,items,creado:Date.now()};
-    await ordIdb.put("outbox",`${osSlot(d.fecha,d.turno)}_${S}`,job);d.mod[S]=false;d.est[S]="pendiente";await osGuardarBorrador();
+    await ordIdb.put("outbox",`${osSlot(d.fecha,d.turno)}_${S}`,job);d.mod[S]=false;d.est[S]="pendiente";await osGuardarBorrador();OS.paso=null; /* v288 */
     ordLs.set("lec.quien",job.completadoPor);ordLs.set("lec.admin",job.administrador);
     const ok=await osSync(),completa=osKeys(S).every(k=>d.items[k]&&d.items[k].estado);
     if(!ok)toast("Guardado en este teléfono. Se enviará solo cuando vuelva la señal.",4500);
@@ -801,6 +833,17 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnSTurno"){if(!OS.d||d.t===OS.d.turno)return true;await osGuardarBorrador();await osCargar(OS.d.fecha,d.t);return true}
   if(A==="odnSParte"){if(!OS.d||d.p===OS.d.parte)return true;OS.d.parte=d.p;await osGuardarBorrador();render();const p=document.getElementById("odsPartes");if(p)p.scrollIntoView({block:"start"});return true}
   if(A==="odnSGuardar"){await osGuardar();return true}
+  /* v288: paso a paso */
+  if(A==="odnSComenzar"){if(!OS.d)return true;if(osRO()){OS.paso="fin";render();window.scrollTo(0,0);return true}
+    const P=OS.d.partes[OS.d.parte];
+    if(!String(P.completadoPor||"").trim()){toast("Escribe tu nombre para comenzar.");const i=document.getElementById("odsQuien");if(i)i.focus();return true}
+    if(!String(OS.d.administrador||"").trim()){toast("Escribe el nombre del administrador del campo.");const i=document.getElementById("odsAdmin");if(i)i.focus();return true}
+    const K=osKeys(OS.d.parte),j=K.findIndex(k=>osFaltaTxt(k));OS.paso=j<0?"fin":j;render();window.scrollTo(0,0);return true}
+  if(A==="odnSSig"){if(!OS.d||typeof OS.paso!=="number")return true;const K=osKeys(OS.d.parte),f=osFaltaTxt(osPasoK());
+    if(f){toast(f);return true}
+    OS.paso=OS.paso+1>=K.length?"fin":OS.paso+1;render();window.scrollTo(0,0);return true}
+  if(A==="odnSAnt"){if(!OS.d)return true;const K=osKeys(OS.d.parte);OS.paso=OS.paso==="fin"?K.length-1:OS.paso>0?OS.paso-1:null;render();window.scrollTo(0,0);return true}
+  if(A==="odnSIr"){if(!OS.d)return true;OS.paso=d.i==="fin"?"fin":d.i==="ini"?null:Math.max(0,+d.i||0);render();window.scrollTo(0,0);return true}
   if(A==="odnSSync"){osSync();return true}
   if(A==="odnSCuenta"){try{sessionStorage.setItem("odn-cuenta","1")}catch(e){}location.reload();return true}
   /* panel */
@@ -832,5 +875,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="287";
+window.MODV=window.MODV||{};window.MODV["ordena"]="288";
 window.MOD_ORDENA=true;
