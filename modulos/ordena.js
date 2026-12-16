@@ -58,7 +58,8 @@ const ordNro=(k,L)=>{const i=L.indexOf(k);return i<0?+k.slice(1):i+1}; /* númer
 /* v272: fotos por punto. A5 dos estanques (la segunda si hay), A15 cuatro válvulas; A4 y A6 con foto opcional */
 const ORD_FOTOS={A5:{n:2,min:1,et:["Estanque 1","Estanque 2 (si hay)"]},A15:{n:4,min:4,et:["Válvula 1","Válvula 2","Válvula 3","Válvula 4"]}};
 const ORD_FOTO_OPC=["A4","A6"];
-const ordFotosN=k=>ORD_FOTOS[k]?ORD_FOTOS[k].n:1,ordFotosMin=k=>ORD_FOTO_OPC.includes(k)?0:ORD_FOTOS[k]?ORD_FOTOS[k].min:1;
+const ORD_FOTO_OPC_NC=["A16"]; /* v286: foto opcional si es «No cumple» (Benja: «Déjala opcional con No cumple») */
+const ordFotosN=k=>ORD_FOTOS[k]?ORD_FOTOS[k].n:1,ordFotosMin=(k,it)=>ORD_FOTO_OPC.includes(k)||(ORD_FOTO_OPC_NC.includes(k)&&!!it&&it.estado==="NC")?0:ORD_FOTOS[k]?ORD_FOTOS[k].min:1;
 const ordFotosDe=it=>!it?[]:Array.isArray(it.fotos)&&it.fotos.some(Boolean)?it.fotos.filter(Boolean):it.foto?[it.foto]:[];
 const ORD_AYUDA={A16:"Pasa la sala al generador antes de empezar. Anota las horas del horómetro y toma una foto del panel. Al terminar, vuelve a la red.",A15:"Toma una foto de cada una de las 4 válvulas drenadoras.",A5:"Una foto de cada estanque de leche fresca.",B9:"Durante la ordeña, toma la temperatura de la leche a la entrada y a la salida de la placa del pre-enfriador y anótalas aquí. La app calcula la diferencia."};
 const ORD_MEDIDA="B9";
@@ -231,7 +232,7 @@ function osItemHTML(k){const d=OS.d,it=d.items[k]||{},st=it.estado||"",nc=st==="
       ${conFoto?osFotosHTML(k,it):""}`:""}
   </div>`}
 /* v272: una o varias fotos por punto (con su nombre: «Válvula 1»…); A4 y A6 opcional */
-function osFotosHTML(k,it){const n=ordFotosN(k),min=ordFotosMin(k),hay=osNFotos(it,k),cfg=ORD_FOTOS[k];
+function osFotosHTML(k,it){const n=ordFotosN(k),min=ordFotosMin(k,it),hay=osNFotos(it,k),cfg=ORD_FOTOS[k];
   const boton=(i,s)=>`<label class="btn ods-cam"><span>${s.foto||s.fotoLocal?"Repetir foto":"Tomar foto"}</span><input type="file" accept="image/*" capture="environment" data-osfoto="${k}" data-i="${i}" hidden></label>`;
   const req=hay<min?`<span class="ods-req">${min>1?`Faltan ${min-hay} de ${min} fotos`:"Foto obligatoria"}</span>`:min===0&&!hay?`<span class="note ods-opc">Foto opcional</span>`:"";
   if(n===1)return `<div class="ods-foto">${osThumb(osFotoSlot(it,0))}${boton(0,osFotoSlot(it,0))}${req}</div>`;
@@ -261,7 +262,7 @@ function osAvisoHTML(){const d=OS.d,S=d.parte,est=d.est[S],bl=osBloqueo(S),P=ORD
     :est==="pendiente"?`«${P}» está guardada en este teléfono y se enviará cuando haya señal.`
     :est==="enviado"?`«${P}» ya fue enviada. Si cambias algo y guardas, reemplaza lo anterior.`:"";
   return t?`<div class="info">${esc(t)}</div>`:""}
-function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return osNFotos(it,k)<ordFotosMin(k)||(it.estado==="NC"&&!String(it.obs||"").trim())||(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))})}
+function osProblemas(){const d=OS.d;return osKeys(d.parte).filter(k=>{const it=d.items[k];if(!it||!it.estado||it.estado==="NA")return false;return osNFotos(it,k)<ordFotosMin(k,it)||(it.estado==="NC"&&!String(it.obs||"").trim())||(ordMedPide(k,it)&&!ordMedOkK(k,it.medida))})}
 function osPieHTML(){const d=OS.d,S=d.parte,n=osKeys(S).filter(k=>d.items[k]&&d.items[k].estado).length,T=osKeys(S).length,p=osProblemas();
   if(osRO())return accBar("odsPie",accRes(`🔒 Solo lectura`,`${ORD_PARTE[S]}: ${n} de ${T}`),"");
   const sub=p.length?`<span class="ods-req">Falta completar: ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}</span>`:`${n} de ${T} ítems${d.mod[S]?" · cambios sin guardar":""}`;
@@ -812,5 +813,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="285";
+window.MODV=window.MODV||{};window.MODV["ordena"]="286";
 window.MOD_ORDENA=true;
