@@ -59,6 +59,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     `ordAplica`; en el servidor `QUITADOS_K`): el generador se prueba en A16. Los registros que traen A4 lo conservan.
     Desde la v286, A16 con «No cumple» tiene la foto opcional (`ORD_FOTO_OPC_NC`; `ordFotosMin(k,it)` mira el estado); con «Cumple»
     siguen obligatorias la foto y las horas.
+    Desde la v287 (servidor de Lechería v18, Terreno v243.6): prueba del generador de 4 horas. A16 (viernes AM, antes) es el inicio y
+    B10 (viernes PM, después, desde el 18-12-2026) el cierre: B10 trae las horas de la mañana (`osHorasIni`: control AM del servidor
+    o el borrador AM del teléfono, `OS.amLocal`; `osGenIni` las guarda como `medida.inicio`) y con menos de `ORD_GEN_MIN` (4) horas
+    no deja «Cumple» (`osGenMal`, `osGenDifTxt`, `osGenAviso`); `ordGenDia` da las horas en el día para el panel e informes.
+    «Informe del día (PDF)» en cada sala de Hoy y en la hoja del día (`ordVerDia`): acción `odnInfDia`, el mismo `ordPdf`.
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
