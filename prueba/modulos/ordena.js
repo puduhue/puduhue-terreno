@@ -35,8 +35,8 @@ const ORD_SECC=[
     "Tomar la muestra de antibiótico respectiva.",
     "Dejar instalaciones ordenadas.",
     "Aseo general de sala y patio de espera.",
-    "Chequear el funcionamiento del pre-enfriador de leche: tomar la temperatura de la leche a la entrada y a la salida de la placa y verificar la diferencia.",
-    "Generador (prueba semanal), cierre: anotar las horas del horómetro y tomar una foto del panel. Debe haber funcionado al menos 4 horas en el día."]} /* v269: B9; v287: B10 */
+    "Chequear el funcionamiento del pre-enfriador de leche: verificar al tacto que el tubo de salida de la placa esté más frío que el de entrada.",
+    "Generador (prueba semanal), cierre: anotar las horas del horómetro y tomar una foto del panel. Debe haber funcionado al menos 4 horas en el día."]} /* v269: B9; v287: B9 al tacto (sin temperaturas) y B10 */
 ];
 const ORD_KEYS=ORD_SECC.flatMap(s=>s.items.map((_,i)=>s.k+(i+1)));
 const ordSec=S=>ORD_KEYS.filter(k=>k[0]===S);
@@ -63,7 +63,7 @@ const ORD_FOTO_OPC_NC=["A16","B10"]; /* v286: foto opcional si es «No cumple» 
 const ordFotosN=k=>ORD_FOTOS[k]?ORD_FOTOS[k].n:1,ordFotosMin=(k,it)=>ORD_FOTO_OPC.includes(k)||(ORD_FOTO_OPC_NC.includes(k)&&!!it&&it.estado==="NC")?0:ORD_FOTOS[k]?ORD_FOTOS[k].min:1;
 const ordFotosDe=it=>!it?[]:Array.isArray(it.fotos)&&it.fotos.some(Boolean)?it.fotos.filter(Boolean):it.foto?[it.foto]:[];
 const ORD_AYUDA={A16:"Antes de encenderlo, anota las horas del horómetro y toma una foto del panel. Después pasa la sala al generador. En la tarde se anotan las horas de cierre.",
-  B10:"Anota las horas del horómetro y toma una foto del panel; después vuelve la sala a la red. La app calcula cuánto funcionó desde la mañana: con menos de 4 horas, marca «No cumple» y cuenta por qué.",A15:"Toma una foto de cada una de las 4 válvulas drenadoras.",A5:"Una foto de cada estanque de leche fresca.",B9:"Durante la ordeña, toma la temperatura de la leche a la entrada y a la salida de la placa del pre-enfriador y anótalas aquí. La app calcula la diferencia."};
+  B10:"Anota las horas del horómetro y toma una foto del panel; después vuelve la sala a la red. La app calcula cuánto funcionó desde la mañana: con menos de 4 horas, marca «No cumple» y cuenta por qué.",A15:"Toma una foto de cada una de las 4 válvulas drenadoras.",A5:"Una foto de cada estanque de leche fresca."}; /* v287: B9 sin temperaturas (se verifica al tacto) */
 const ORD_MEDIDA="B9";
 const ordNum=x=>{if(x===null||x===undefined||x==="")return null;const n=typeof x==="number"?x:parseFloat(String(x).replace(",","."));return isFinite(n)&&n>-10&&n<100?Math.round(n*10)/10:null};
 const ordGrados=n=>n===null||n===undefined?"–":n.toLocaleString("es-CL",{maximumFractionDigits:1})+" °C";
@@ -71,7 +71,7 @@ const ordMedOk=m=>!!m&&ordNum(m.entrada)!==null&&ordNum(m.salida)!==null;
 const ordDif=m=>ordMedOk(m)?Math.round((ordNum(m.entrada)-ordNum(m.salida))*10)/10:null;
 const ordMedTxtT=m=>m?`Entrada ${ordGrados(ordNum(m.entrada))} · salida ${ordGrados(ordNum(m.salida))}${ordMedOk(m)?` · diferencia ${ordGrados(ordDif(m))}`:""}`:"";
 /* v284: puntos con medida: B9 temperaturas { entrada, salida }; A16 horas del horómetro del generador { horas } */
-const ORD_MED={B9:"temp",A16:"horas",B10:"horas"};
+const ORD_MED={A16:"horas",B10:"horas"}; /* v287: B9 sin temperaturas (los registros anteriores las conservan) */
 const ORD_GEN_MIN=4; /* v287: horas mínimas del generador en el día (B10 menos A16) */
 const ordHoras=x=>{if(x===null||x===undefined||x==="")return null;if(typeof x==="number")return isFinite(x)&&x>=0&&x<1e6?Math.round(x*10)/10:null;
   let s=String(x).replace(/\s/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
@@ -325,7 +325,7 @@ function osItem(k){const el=document.getElementById("ods-"+k);if(!el)return;el.o
 function osSucio(){OS.d.mod[OS.d.parte]=true;osGuardarBorrador();osPintar()}
 async function osGuardar(){
   const d=OS.d;if(OS.saving||osRO())return;osGenIni();const S=d.parte,P=d.partes[S],p=osProblemas(); /* v287: osGenIni, las horas de la mañana van con B10 */
-  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.includes("B9")?" y las temperaturas":""}${p.some(k=>ORD_MED[k]==="horas")?" y las horas del horómetro":""}${p.includes("B10")&&osGenMal(d.items.B10)?`; con menos de ${ORD_GEN_MIN} horas de generador, «No cumple»`:""}.`,5000);const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"});return}
+  if(p.length){toast(`Falta completar ${p.map(k=>k[0]+ordNro(k,osKeys(k[0]))).join(", ")}: las fotos, la observación si es «No cumple»${p.some(k=>ORD_MED[k]==="horas")?" y las horas del horómetro":""}${p.includes("B10")&&osGenMal(d.items.B10)?`; con menos de ${ORD_GEN_MIN} horas de generador, «No cumple»`:""}.`,5000);const el=document.getElementById("ods-"+p[0]);if(el)el.scrollIntoView({block:"center",behavior:"smooth"});return}
   if(!String(P.completadoPor||"").trim()){toast("Escribe el nombre del responsable (quien completa).");const i=document.getElementById("odsQuien");if(i)i.focus();return}
   if(!String(d.administrador||"").trim()){toast("Escribe el nombre del administrador.");const i=document.getElementById("odsAdmin");if(i)i.focus();return}
   if(!osKeys(S).some(k=>d.items[k]&&d.items[k].estado)){toast("Responde al menos un ítem antes de guardar.");return}
