@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 285 | 2026-12-16 | [1621734](https://github.com/puduhue/puduhue-terreno/tree/1621734) | Ordeña: sin el punto A4 (equipo electrógeno) desde el 16-12-2026; el generador se prueba en el punto de los viernes (Lechería v17). |
 | 284 | 2026-12-16 | [8704487](https://github.com/puduhue/puduhue-terreno/tree/8704487) | Ordeña: punto nuevo «Ordeñar con el generador (prueba semanal)», los viernes en el turno AM, con las horas del horómetro y la foto del panel (servidor v243.5; Lechería v16). |
 | 283 | 2026-12-15 | [30d7a57](https://github.com/puduhue/puduhue-terreno/tree/30d7a57) | La tarjeta del fondo en «Mis rendiciones» se lee como una cuenta (qué es el número, por qué, y fondo sin rendir menos lo enviado); los Excel con cambios se rearman primero, Rendiciones antes. |
 | 282 | 2026-12-13 | [200b287](https://github.com/puduhue/puduhue-terreno/tree/200b287) | Ninguna rendición queda sin llegar a los equipos: el servidor (v243.4) repara su copia si quedó a medias y la app vuelve a bajar Rendiciones completa cada 12 horas. |
