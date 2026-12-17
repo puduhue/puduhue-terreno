@@ -152,6 +152,21 @@ async function mayorFondo(env, ctx, reporte, forzar) {
   if (cache) ctx.waitUntil(cache.put(clave, new Response(JSON.stringify(x), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=300" } })));
   return forzar ? { ...x, crudo: rs.flatMap(r => r.crudo.slice(0, 3)) } : x;
 }
+/* v243.7: libro mayor de la cuenta por pagar de los fondos pedidos en la app (210205): la nómina la paga con una orden de pago
+   (debe 210205, haber banco). Se guarda 5 minutos, como el del fondo. */
+export const cuentaPorPagar = env => { const c = String(env.FONDO_CXP || "210205").trim(); return /^\d{3,12}$/.test(c) ? c : "210205"; };
+async function mayorPorPagar(env, ctx, reporte, forzar) {
+  const c = cuentaPorPagar(env), desde = (env.FONDO_DESDE || "2023-01-01").trim(), hoy = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  const clave = new Request(`https://cache.puduhue-terreno/fondo-cxp?c=${c}&d=${desde}&h=${hoy}`);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  if (cache && !forzar) { const r = await cache.match(clave); if (r) return await r.json(); }
+  const p = new URLSearchParams(env.FINN_PARAMS_FONDO || "");
+  p.set("PARAMWEBREPORT_FechaDesde", desde); p.set("PARAMWEBREPORT_FechaHasta", hoy); p.set("PARAMWEBREPORT_cuenta", c);
+  const r = movimientos(await reporte(env, "libroMayor", p), c); r.movs.forEach(m => { m.c = c; });
+  const x = { hora: new Date().toISOString(), cuenta: c, movs: r.movs };
+  if (cache) ctx.waitUntil(cache.put(clave, new Response(JSON.stringify(x), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=300" } })));
+  return x;
+}
 /* ---------- v186: aviso cuando llega el pago del reembolso ----------
    Modelo con reembolso: la rendición contabilizada deja el saldo de la persona a su favor y Contabilidad lo paga con una orden de
    pago. El servidor mira el libro mayor cada hora (días hábiles, de 8 a 20 h) y avisa los pagos nuevos. */
@@ -225,6 +240,11 @@ export async function rutasFondo(req, env, ctx, url, correo, json, admin, obj, r
     const rec = pagosRecientes(g.personas.filter(p => con.has(normRut(p.rut))), santiago().fecha);
     return json({ ok: true, activo: padron.mostrar === true, mostrar: padron.mostrar == null ? null : padron.mostrar, estado: obj && obj.estadoPagos ? await obj.estadoPagos() : null, dias: PAGOS_DIAS,
       recientes: rec.map(e => ({ nombre: nom[e.rut] || "", f: e.f, ref: e.ref, cuenta: e.c, m: e.m, queda: e.queda })) });
+  }
+  if (url.pathname === "/fondo/porpagar") { /* v243.7: pagos de los fondos pedidos en la app (Contabilidad o el administrador) */
+    if (!esContab) return json({ error: "Solo Contabilidad ve los pagos de los fondos." }, 403);
+    const M = await mayorPorPagar(env, ctx, reporte, url.searchParams.get("forzar") === "1"), g = agrupar(M.movs, padron, null);
+    return json({ ok: true, hora: M.hora, cuenta: M.cuenta, personas: g.personas.map(p => ({ rut: p.rut, nombre: p.nombre, pagos: p.movs.filter(m => m.m > 0).map(m => ({ f: m.f, m: m.m, ref: m.ref || "", d: m.d || "" })) })).filter(p => p.pagos.length) });
   }
   if (url.pathname !== "/fondo") return json({ error: "Ruta no encontrada." }, 404);
   const todos = url.searchParams.get("todos") === "1", diag = url.searchParams.get("diag") === "1";
