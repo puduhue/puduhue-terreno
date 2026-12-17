@@ -69,12 +69,18 @@ function fdReemb(movs){
   const out=new Set(),run={};
   (movs||[]).filter(x=>x&&x.f).slice().sort((a,b)=>String(a.f).localeCompare(String(b.f))||(num(a.m)<0?0:1)-(num(b.m)<0?0:1)).forEach(x=>{
     const c=x.c||"",m=num(x.m)||0,antes=run[c]||0;run[c]=antes+m;
-    if(m>0&&x.t==="entrega"&&antes<-0.5&&m<=-antes+0.5)out.add(x)});
+    if(m>0&&x.t==="entrega"&&!fdEsAsFondo(x)&&antes<-0.5&&m<=-antes+0.5)out.add(x)}); /* v296 */
   return out;
 }
-const fdTipoMov=(x,re)=>re?"Pago de reembolso": /* v188: es la orden de pago registrada en Finnegans, no la transferencia */(FD_TIPO[x.t]||FD_TIPO.otro);
+const fdTipoMov=(x,re)=>fdEsAsFondo(x)?"Fondo contabilizado":re?"Pago de reembolso": /* v188: es la orden de pago registrada en Finnegans, no la transferencia */(FD_TIPO[x.t]||FD_TIPO.otro);
+/* v296: el asiento de un fondo pedido en la app (debe 110106, «FONDO POR RENDIR», asiento genérico): mientras el fondo no se paga no es
+   plata entregada (no cuenta en la tarjeta), y nunca es el pago de un reembolso */
+const fdN=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const fdEsAsFondo=x=>!!x&&num(x.m)>0&&/^FONDOPORRENDIR/.test(fdN((x.x&&x.x.ds)||x.d||""))&&!/PAGO/.test(fdN([(x.x&&x.x.td)||"",(x.x&&x.x.doc)||"",x.ref||""].join(" ")));
+function fdFondoPend(rut,movs){const P=(typeof sfTodos==="function"?sfTodos():[]).filter(f=>sfPorPagar(f)&&normRut(f.persona&&f.persona.rut)===normRut(rut)).map(sfMonto),out=new Set();
+  for(const x of movs||[]){if(!P.length)break;if(!fdEsAsFondo(x))continue;const i=P.findIndex(m=>Math.abs(m-num(x.m))<1);if(i>=0){P.splice(i,1);out.add(x)}}return out}
 function fdCalc(p){
-  const movs=(p.movs||[]).filter(x=>x&&x.f).slice().sort((a,b)=>String(a.f).localeCompare(String(b.f)));
+  const m0=(p.movs||[]).filter(x=>x&&x.f),fp=fdFondoPend(p.rut,m0),movs=m0.filter(x=>!fp.has(x)).slice().sort((a,b)=>String(a.f).localeCompare(String(b.f))); /* v296 */
   const saldo=Math.round(movs.reduce((s,x)=>s+(num(x.m)||0),0));
   const R=fdRendDe(p.rut),tram=R.filter(r=>FD_TRAMITE.includes(r.estado)&&!fdYaEnFinnegans(r,movs)),borr=R.filter(r=>(r.estado==="borrador"||r.estado==="observada")&&docsDe(r).length);
   const enTram=tram.reduce((s,r)=>s+totalRend(r),0),enBorr=borr.reduce((s,r)=>s+totalRend(r),0),porRendir=saldo-enTram;
@@ -128,7 +134,7 @@ function fdPago(r){
   const p=fdPersonaDe(r.persona&&r.persona.rut);if(!p)return null;
   const nt=s=>normTxt(s||"").replace(/\s+/g,""),as=nt(r.contab&&r.contab.asiento),ds=nt((r.asiento&&r.asiento.desc)||rdDescAsiento(r));
   const es=x=>num(x.m)<0&&((!!as&&nt(x.ref||(x.x&&x.x.doc))===as)||(!!ds&&nt((x.x&&x.x.ds)||x.d)===ds));
-  const todos=(p.movs||[]).filter(x=>x&&x.f),mios=todos.filter(es);if(!mios.length)return null;
+  const fp=fdFondoPend(p.rut,p.movs),todos=(p.movs||[]).filter(x=>x&&x.f&&!fp.has(x)),mios=todos.filter(es); /* v296 */if(!mios.length)return null;
   /* solo la cuenta del asiento: quien tiene además un fondo fijo no lo usa para pagar sus rendiciones */
   const cta=mios[0].c||"",movs=todos.filter(x=>(x.c||"")===cta).sort((a,b)=>String(a.f).localeCompare(String(b.f))||(num(a.m)<0?0:1)-(num(b.m)<0?0:1)); /* v186: en una misma fecha, primero lo que descuenta */
   let run=0,deuda=0,nec=0,ult=-1;
@@ -1234,6 +1240,10 @@ function rdAgenda(){
       enviar.push({para:propios,rid:r.id,estado:r.estado,persona:per.nombre||"",periodo:r.periodo,docs:n,total:fmtP(totalRend(r)),desde:r.estado==="observada"?rdDesde(r):""});
     }
   });
+  /* v296: los fondos por aprobar o por contabilizar también tienen recordatorio (el servidor v243.11 los nombra «Fondo…») */
+  try{sfTodos().forEach(f=>{if(f.estado!=="enviada"&&f.estado!=="revcont")return;const cont=f.estado==="revcont"||!(f.jefatura&&f.jefatura.correo),propios=correosPersona(f),aj=f.estado==="revcont"?correoAprobJef(f):"";
+    const para=(cont?contabCorreos():[f.jefatura.correo]).map(x=>String(x||"").toLowerCase()).filter(x=>/@/.test(x)&&(!propios.includes(x)||(cont&&rdAutoCont()))&&x!==aj);
+    if(para.length)aprobar.push({para,rid:f.id,rol:cont?"cont":"jef",persona:(f.persona&&f.persona.nombre)||"",periodo:f.periodo,total:fmtP(sfMonto(f)),desde:(f.estado==="revcont"&&f.aprobJef&&f.aprobJef.fecha)||f.enviada||"",fondo:true})})}catch(e){console.warn("agenda de fondos",e)}
   return{aprobar,enviar};
 }
 const hashTxt=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h>>>0)};
@@ -1768,7 +1778,7 @@ function rdAsiento(r){
     const fac=im.cuenta==="210201"||im.cuenta==="210203",rows=im.dist,ms=repartir(tot,rows);
     rows.forEach((x,i)=>{if(!ms[i])return;const cta=fac?im.cuenta:(x.cuenta||im.cuenta);
       NCL.push({lado:"H",nc:true,cuenta:cta,prod:CTA_SIN_PROD.includes(cta)?"":(x.prod||im.prod),part:x.part||im.part,centro:x.centro,ter:im.ter,terPend:im.terPend||"",bu:/^4106/.test(cta)?(y.bu||"OTROS"):"",monto:ms[i],glosa:glo,docs:[d.k]})})});
-  const ctaF=String(r.ctaFondo||(c&&c.cuenta)||"110106").trim()||"110106";
+  const ctaF=sfIdDe(r)?SF_CTA_D:(String(r.ctaFondo||(c&&c.cuenta)||"110106").trim()||"110106"); /* v296 (A): la rendición de un fondo pedido en la app va contra la 110106, donde quedó el fondo */
   const rutCol=String((r.persona&&r.persona.rut)||(c&&c.rut)||"").trim();const org=orgPorRut(rutCol);let terCol=org?org[0]:rutCol,terColPend="";
   if(!rutCol)add("b","Falta el RUT de la persona que rinde (elígela en «Persona que rinde»).");
   else if(maeTiene("orgs")&&!org){terColPend=rutFin(rutCol);terCol="";al.push({n:"p",m:`Persona por crear en Finnegans: ${r.persona&&r.persona.nombre||"quien rinde"}, RUT ${terColPend}.`,k:"",rut:terColPend,nombre:r.persona&&r.persona.nombre||"",tipo:"persona que rinde"})}
@@ -2164,11 +2174,12 @@ function renderRD(){
     const PC=Object.values(porCrear).sort((a,b)=>cmpEs(a.nombre,b.nombre));
     /* v199: resumen arriba («3 en jefatura · 1 devuelta · 2 por revisar · 4 por contabilizar»); al tocar uno se filtra la lista */
     const F=rdContF,ve=k=>!F||F===k;
-    const RES=[["jef",enJ.length,"En jefatura"],["dev",obs.length,obs.length===1?"Devuelta":"Devueltas"],["rev",rev.length+sinJ.length,"Por revisar"],["apr",apr.length,"Por contabilizar"]];
+    const fEJ=sfTodos().filter(f=>f.estado==="enviada").length,fPC=sfTodos().filter(sfPuedeContab).length; /* v296: los fondos cuentan en «En jefatura» y «Por contabilizar» */
+    const RES=[["jef",enJ.length+fEJ,"En jefatura"],["dev",obs.length,obs.length===1?"Devuelta":"Devueltas"],["rev",rev.length+sinJ.length,"Por revisar"],["apr",apr.length+fPC,"Por contabilizar"]];
     const cel=([k,n,t])=>`<button class="rdcr${n?"":" cero"}" data-a="rdContF" data-f="${k}" aria-pressed="${F===k}"><b>${n}</b><span>${t}</span></button>`;
     const resHTML=`<section class="rdcres" aria-label="Rendiciones enviadas, por paso"><div class="rdcg"><p class="rdcgh">Esperan a otros</p><div class="rdcgl">${RES.slice(0,2).map(cel).join("")}</div></div><div class="rdcg acc"><p class="rdcgh">Contabilidad</p><div class="rdcgl">${RES.slice(2).map(cel).join("")}</div></div></section>${F?`<p class="rdcfil">Solo «${esc((RES.find(x=>x[0]===F)||[])[2]||"").toLowerCase()}» · <button class="lnk" data-a="rdContF" data-f="">Ver todas</button></p>`:""}`;
     const SP=rdSinPago(todas); /* v209 */
-    body=`${resHTML}${F?"":sfContHTML()}${!MAE?`<div class="info netbox"><b>Faltan los maestros contables.</b> Cárgalos en «Maestros contables» para validar cuentas, productos y proveedores, y para que cada persona tenga su jefatura.</div>`:""}
+    body=`${resHTML}${sfContHTML(F)}${!MAE?`<div class="info netbox"><b>Faltan los maestros contables.</b> Cárgalos en «Maestros contables» para validar cuentas, productos y proveedores, y para que cada persona tenga su jefatura.</div>`:""}
     <nav class="rdherrs" aria-label="Herramientas de Contabilidad">${rdSinPagoCard(SP,F)}${RDCT.map(([a,ico,t])=>`<button class="rdherr" data-a="${a}"${a==="rdXlsxMes"?` data-p="${periodoActual()}"`:""}><span class="rdherri">${ico}</span><span>${t}</span></button>`).join("")}</nav>
     ${PC.length&&(ve("rev")||F==="apr")?`<h2>Por crear en Finnegans<span class="cnt">${PC.length}</span></h2><div class="info" style="border-left:5px solid var(--act)">Créalos en Finnegans con este RUT; la app los detecta sola. Mientras tanto se pueden aprobar, pero su Excel espera.<ul>${PC.map(x=>`<li><b>${esc(x.nombre)}</b> · RUT ${esc(x.rut)} · ${esc(x.tipo)} · rendición de ${esc([...x.quien].filter(Boolean).join(", "))}</li>`).join("")}</ul></div><div class="btns"><button class="btn" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}>${ORGS_TRAYENDO?"Consultando Finnegans…":"Ya los creé: revisar en Finnegans"}</button></div>`:""}
     ${F==="pago"?rdSinPagoHTML(SP):""}
@@ -3757,12 +3768,16 @@ const sfVigente=f=>sfEs(f)&&!f.anulada&&!sfRechazado(f)&&!f.cierre;
 /* lo rendido en las rendiciones que eligieron este fondo (sin contar la que se está eligiendo) */
 const sfRendExpl=(f,sin)=>rendVals().filter(r=>!r.anulada&&r.fondoId===f.id&&r.id!==sin).reduce((s,r)=>s+totalRend(r),0);
 /* los fondos que puede elegir una rendición: pedidos, aprobados, contabilizados y pagados con saldo (Benja: A, todos con aviso) */
-const sfOpciones=r=>sfTodos().filter(f=>sfVigente(f)&&sfMismaPersona(f,r)&&(!sfPagado(f)||sfMonto(f)-sfRendExpl(f,r.id)>0.5)).sort((a,b)=>String(a.creado||"").localeCompare(String(b.creado||"")));
+const sfOpciones=r=>sfTodos().filter(f=>sfVigente(f)&&sfMismaPersona(f,r)&&sfMonto(f)-sfRendExpl(f,r.id)>0.5).sort((a,b)=>String(a.creado||"").localeCompare(String(b.creado||""))); /* v296: no se ofrece un fondo ya usado entero */
+/* v296 (A): con un fondo pagado con saldo, «No» sigue disponible (un gasto aparte), pero en Finnegans el fondo y las rendiciones de la
+   persona van a la misma cuenta (110106): la app avisa que Contabilidad decide si se reembolsa o se descuenta de lo que tiene por rendir */
+const sfSinNo=r=>sfOpciones(r).some(sfPagado);
 /* el fondo de una rendición: el que eligió, mientras no lo rechacen; en borrador, tampoco si lo cerraron (vuelve a preguntar) */
-const sfValidoPara=(f,r)=>sfEs(f)&&!f.anulada&&!sfRechazado(f)&&!(f.cierre&&rdEditable(r));
+const sfValidoPara=(f,r)=>sfEs(f)&&!f.anulada&&!sfRechazado(f)&&sfMismaPersona(f,r)&&!(f.cierre&&rdEditable(r)&&!r.enviada); /* v296: de la misma persona; la devuelta después de cerrar el fondo lo conserva */
 const sfIdDe=r=>{if(!r||sfEs(r)||!r.fondoId)return "";const f=REND[r.fondoId];return sfValidoPara(f,r)?String(r.fondoId):""};
 const sfDe=r=>{const id=sfIdDe(r);return id?REND[id]:null};
-const sfRendiciones=f=>rendVals().filter(r=>!r.anulada&&sfIdDe(r)===f.id);
+const sfRendTodas=f=>rendVals().filter(r=>!r.anulada&&sfIdDe(r)===f.id);
+const sfRendiciones=f=>sfRendTodas(f).filter(r=>r.estado!=="borrador"); /* v296: lo rendido no cuenta los borradores */
 const sfRendido=f=>sfRendiciones(f).reduce((s,r)=>s+totalRend(r),0);
 const sfQueda=f=>sfMonto(f)-sfRendido(f);
 const sfCerrado=f=>sfPagado(f)&&(!!f.cierre||sfQueda(f)<=0.5);
@@ -3774,12 +3789,14 @@ const sfElegido=r=>r.fondoId===""||!!sfIdDe(r);
 const sfDebePreguntar=r=>!!r&&!sfEs(r)&&!r.anulada&&editaPersona(r)&&!sfElegido(r)&&sfHabil(r)&&sfOpciones(r).length>0;
 const sfQuienes=()=>colabsDeCuenta().filter(c=>c.pideFondo);
 const sfPuedeJef=f=>sfEs(f)&&!f.anulada&&puedeJefatura(f);
-const sfPuedeContab=f=>sfEs(f)&&!f.anulada&&f.estado==="revcont"&&esContab()&&!esMiaR(f);
+const sfPuedeContab=f=>sfEs(f)&&!f.anulada&&f.estado==="revcont"&&esContab()&&contPropiaOk(f)&&!aprobeJef(f); /* v296: como las rendiciones: quien lo aprobó como jefatura no lo contabiliza; el propio, solo con «Contabilidad revisa las suyas» */
+/* v296 (B): Contabilidad rechaza un fondo que espera a una jefatura que no responde, o uno contabilizado que no se va a pagar */
+const sfPuedeRechCont=f=>sfEs(f)&&!f.anulada&&esContab()&&!esMiaR(f)&&(f.estado==="enviada"||f.estado==="revcont"||sfPorPagar(f));
 const sfPuedePagar=sfPuedeContab; /* lo que Contabilidad tiene por hacer (la pestaña lo cuenta) */
 const sfPorAprobar=()=>sfTodos().filter(sfPuedeJef);
 const sfFecha=f=>f&&(f.enviada||String(f.creado||"").slice(0,10))||"";
 function sfEstadoTxt(f){
-  if(f.anulada)return "Eliminada";
+  if(f.anulada)return f.anulada.retirada?"Retirada":"Eliminada"; /* v296 */
   if(f.estado==="enviada")return soyJefeDe(f)&&!esMiaR(f)?"Espera tu aprobación":`Esperando a ${(f.jefatura&&f.jefatura.nombre)||"la jefatura"}`;
   if(f.estado==="revcont")return "Aprobado, por contabilizar";
   if(f.estado==="observada")return "Rechazado";
@@ -3788,7 +3805,7 @@ function sfEstadoTxt(f){
   return f.estado||"";
 }
 const sfEstTipo=f=>sfRechazado(f)?"mal":sfPagado(f)?(sfCerrado(f)?"":"ok"):"av";
-function sfBarra(f,esta){const m=sfMonto(f)||1,tot=sfRendido(f),e=Math.max(0,Math.min(esta||0,tot)),pa=Math.min(100,Math.max(0,tot-e)/m*100),pe=Math.min(100-pa,e/m*100);
+function sfBarra(f,esta,tot0){const m=sfMonto(f)||1,tot=tot0!=null?tot0:sfRendido(f),e=Math.max(0,Math.min(esta||0,tot)),pa=Math.min(100,Math.max(0,tot-e)/m*100),pe=Math.min(100-pa,e/m*100);
   return `<span class="sfbar" role="img" aria-label="Rendido ${fmtP(tot)} de ${fmtP(sfMonto(f))}"><i style="width:${pa.toFixed(1)}%"></i>${pe>0?`<i class="b" style="width:${pe.toFixed(1)}%"></i>`:""}</span>`}
 function sfCard(f,ctx){const pag=sfPagado(f),abierto=pag&&!sfCerrado(f),nom=ctx&&!esMiaR(f)?(f.persona&&f.persona.nombre)||"":"";
   return `<button class="bod rdc sfrow" data-a="rdAbrir" data-id="${esc(f.id)}"><span class="rdc-i ${sfRechazado(f)?"bor":pag?"ok":"rev"}" aria-hidden="true">${SF_ICO}</span><span class="rdc-x"><span class="bodn">${nom?esc(nom)+" · ":""}${esc(sfMotivo(f))}</span><span class="bodm">Fondo de ${fmtP(sfMonto(f))} · pedido el ${esc(fmtD(sfFecha(f)))}</span>${abierto?sfBarra(f):""}<span class="bodc rdc-e">${dsEstado(sfEstadoTxt(f),sfEstTipo(f))}</span></span><b class="rdc-v">${fmtP(abierto?Math.max(0,sfQueda(f)):sfMonto(f))}</b>${ICO.arrow}</button>`}
@@ -3803,17 +3820,18 @@ function sfMisHTML(){const qs=sfQuienes(),M=sfTodos().filter(esMiaR).sort((a,b)=
     ${qs.length?`<div class="btns"><button class="btn pri" data-a="rdSfPedir">Pedir fondo</button></div>`:""}
     ${cer.length?`<details class="rdanu"><summary><b>Fondos cerrados</b> (${cer.length})</summary><div class="list">${cer.slice(0,20).map(f=>sfCard(f)).join("")}</div></details>`:""}`}
 /* Contabilidad: por contabilizar, por pagar, pagados con saldo y los que esperan a la jefatura */
-function sfContHTML(){if(!esContab())return "";const T=sfTodos(),pc=T.filter(f=>f.estado==="revcont"),pp=T.filter(sfPorPagar),ab=T.filter(f=>sfPagado(f)&&!sfCerrado(f)),ej=T.filter(f=>f.estado==="enviada");
+function sfContHTML(F){if(!esContab()||(F&&F!=="apr"&&F!=="jef"))return ""; /* v296: con un cuadro elegido, solo los fondos que cuenta ese cuadro */
+  const T=sfTodos(),pc=F==="jef"?[]:T.filter(sfPuedeContab),pp=F?[]:T.filter(sfPorPagar),ab=F?[]:T.filter(f=>sfPagado(f)&&!sfCerrado(f)),ej=F==="apr"?[]:T.filter(f=>f.estado==="enviada");
   if(!pc.length&&!pp.length&&!ab.length&&!ej.length)return "";
   if(pp.length)setTimeout(()=>sfPagosAuto(),0);
   const lista=L=>`<div class="list">${L.map(f=>sfCard(f,"cont")).join("")}</div>`;
   return `${pc.length?`<h2>Fondos por contabilizar<span class="cnt">${pc.length}</span></h2>${lista(pc)}<p class="note">Ábrelos, elige la partida y contabilízalos en FinnegansGO (o con el Excel), como una rendición.</p>`:""}
     ${pp.length?`<h2>Fondos contabilizados, por pagar<span class="cnt">${pp.length}</span></h2>${lista(pp)}<p class="note">Se pagan en la nómina. La app ve la orden de pago en Finnegans (cuenta 210205) y los marca pagados sola.</p>`:""}
     ${ab.length?`<details class="rdanu"><summary><b>Fondos pagados, con saldo por rendir</b> (${ab.length})</summary>${lista(ab)}</details>`:""}
-    ${ej.length?`<details class="rdanu"><summary><b>Fondos esperando a la jefatura</b> (${ej.length})</summary>${lista(ej)}</details>`:""}`}
+    ${ej.length?F==="jef"?`<h2>Fondos esperando a la jefatura<span class="cnt">${ej.length}</span></h2>${lista(ej)}<p class="note">Si la jefatura no responde, ábrelo y recházalo con el motivo.</p>`:`<details class="rdanu"><summary><b>Fondos esperando a la jefatura</b> (${ej.length})</summary>${lista(ej)}</details>`:""}`}
 /* seguimiento: Pedido, Jefatura, Contabilidad, Pagado */
 function sfPasosHTML(f){
-  const e=f.estado,dev=sfRechazado(f),dj=dev&&f.devueltaEn==="enviada",dc=dev&&f.devueltaEn==="revcont",conJ=!!(f.jefatura&&f.jefatura.correo),ct=sfContab(f),pag=sfPagado(f);
+  const e=f.estado,dev=sfRechazado(f),rc=f.rechazoPor==="cont",dj=dev&&f.devueltaEn==="enviada"&&!rc,dc=dev&&(f.devueltaEn==="revcont"||f.devueltaEn==="contabilizada"||rc),conJ=!!(f.jefatura&&f.jefatura.correo),ct=sfContab(f),pag=sfPagado(f);
   const S=[{t:"Pedido",s:fmtD(sfFecha(f)).slice(0,5),st:"ok"},
     {t:"Jefatura",s:f.aprobJef?fmtD(f.aprobJef.fecha).slice(0,5):dj?"rechazó":conJ?(f.jefatura.nombre||""):"no aplica",st:f.aprobJef?"ok":dj?"dev":e==="enviada"?"act":conJ?"pend":"na"},
     {t:"Contabilidad",s:ct?(f.contab&&f.contab.fecha?fmtD(f.contab.fecha).slice(0,5):"contabilizó"):dc?"rechazó":e==="revcont"?"por contabilizar":"",st:ct?"ok":dc?"dev":e==="revcont"?"act":"pend"},
@@ -3852,28 +3870,35 @@ function sfAsientoHTML(f,edita){const A=sfAsiento(f),im=sfImp(f),tc=l=>l.ter||(l
 /* ---- pago: la orden de pago de la nómina sobre la 210205 (servidor /fondo/porpagar) ---- */
 let SF_PAG_T=0,SF_PAG_ON=false;
 async function sfPagosAuto(forzar){
-  if(!esContab()||SF_PAG_ON||navigator.onLine===false)return 0;const P=sfTodos().filter(sfPorPagar);if(!P.length)return 0;
-  if(!forzar&&Date.now()-SF_PAG_T<10*60e3)return 0;SF_PAG_ON=true;SF_PAG_T=Date.now();let n=0;
+  /* v296: devuelve cuántos fondos quedaron pagados, o -1 (falló la consulta), -2 (ya se está buscando) o -3 (sin señal) */
+  if(!esContab())return 0;if(SF_PAG_ON)return -2;if(navigator.onLine===false)return -3;const P=sfTodos().filter(sfPorPagar);if(!P.length)return 0;
+  if(!forzar&&Date.now()-SF_PAG_T<10*60e3)return 0;SF_PAG_ON=true;SF_PAG_T=Date.now();let n=0,mal=false;
+  const clave=x=>String(x.f||"").slice(0,10)+"|"+(x.ref||"")+"|"+Math.round(num(x.m));
   try{const r=await srvFetch("/fondo/porpagar"+(forzar?"?forzar=1":""));const j=await r.json();if(!r.ok||!j||!j.ok)throw j||{};
     for(const p of j.personas||[]){const rut=normRut(p.rut),mis=sfTodos().filter(f=>normRut(f.persona&&f.persona.rut)===rut);
-      const usados=new Set(mis.filter(f=>f.pago&&f.pago.ref).map(f=>f.pago.f+"|"+f.pago.ref+"|"+Math.round(num(f.pago.m))));
-      for(const f of mis.filter(sfPorPagar).sort((a,b)=>String(a.contab&&a.contab.fecha||"").localeCompare(String(b.contab&&b.contab.fecha||"")))){
-        const desde=(f.contab&&f.contab.fecha)||"",pg=(p.pagos||[]).find(x=>Math.abs(num(x.m)-sfMonto(f))<1&&String(x.f||"")>=desde&&!usados.has(x.f+"|"+(x.ref||"")+"|"+Math.round(num(x.m))));
-        if(!pg)continue;usados.add(pg.f+"|"+(pg.ref||"")+"|"+Math.round(num(pg.m)));
+      /* cada orden de pago sirve para un solo fondo: las ya asignadas no se usan, y cada fondo pagado a mano aparta una del mismo monto */
+      const usados=new Set(mis.filter(f=>f.pago&&f.pago.m!=null).map(f=>clave({f:f.pago.f||f.pago.fecha,ref:f.pago.ref,m:f.pago.m})));
+      const cand=(p.pagos||[]).filter(x=>!usados.has(clave(x))).sort((a,b)=>String(a.f).localeCompare(String(b.f)));
+      const toma=f=>{const k=cand.findIndex(x=>Math.abs(num(x.m)-sfMonto(f))<1&&String(x.f||"").slice(0,10)>=sfFecha(f));return k<0?null:cand.splice(k,1)[0]};
+      mis.filter(f=>sfPagado(f)&&f.pago.m==null).sort((a,b)=>String(a.pago.fecha||"").localeCompare(String(b.pago.fecha||""))).forEach(toma);
+      for(const f of mis.filter(sfPorPagar).sort((a,b)=>String(sfFecha(a)).localeCompare(String(sfFecha(b))))){
+        const pg=toma(f);if(!pg)continue;
         f.pago={fecha:String(pg.f).slice(0,10),por:"Finnegans",auto:true,ref:pg.ref||"",f:pg.f,m:pg.m};rdHist(f,"fondo pagado",`orden de pago en Finnegans${pg.ref?" "+pg.ref:""}`);f.actualizado=new Date().toISOString();await saveRend(f);n++;
-        try{const m=sfCorreo(f,"pagado");if(m)pushAviso(m).catch(()=>{})}catch(e){}}}}
-  catch(e){console.warn("pagos de fondos",e)}
+        rdAvisar(f,"pagado","").catch(e=>console.warn("correo",e))}}} /* v296: correo y notificación a la persona (antes solo la notificación, que el servidor rechazaba) */
+  catch(e){console.warn("pagos de fondos",e);mal=true}
   finally{SF_PAG_ON=false}
   if(n){toast(n===1?"Un fondo quedó pagado: la app vio la orden de pago en Finnegans.":`${n} fondos quedaron pagados: la app vio las órdenes de pago en Finnegans.`);render()}
-  return n}
+  return n||(mal?-1:0)}
 /* la pantalla de un fondo (se abre como una rendición: rdv) */
 function sfVerHTML(f){
-  const mia=esMiaR(f),jef=sfPuedeJef(f),contab=sfPuedeContab(f),c=esContab(),P=sfPagado(f),m=sfMonto(f),R=sfRendiciones(f),tot=sfRendido(f),q=m-tot,x=f.fondo||{};
+  const mia=esMiaR(f),jef=sfPuedeJef(f),contab=sfPuedeContab(f),c=esContab(),P=sfPagado(f),m=sfMonto(f),R=sfRendTodas(f),tot=sfRendido(f),q=m-tot,x=f.fondo||{};
   if(c&&!mia&&sfPorPagar(f))setTimeout(()=>sfPagosAuto(),0);
   const dl=[["Para qué",sfMotivo(f)],["Para cuándo",fmtD(x.para)],["Predio o centro",x.centro?centroNombre(x.centro):""]].concat(mia?[]:[["Persona",(f.persona&&f.persona.nombre)||""]]).filter(z=>z[1]);
   let acc="";
   if(contab)acc+=`<div class="btns"><button class="btn" data-a="rdSfXls">Excel para FinnegansGO</button><button class="btn" data-a="rdSfMarcarCont">Marcar contabilizado</button></div>${f.exportada?`<p class="note">Excel descargado el ${esc(fmtD(f.exportada.fecha))}. Si ya lo cargaste en FinnegansGO, usa «Marcar contabilizado».</p>`:""}`;
-  if(c&&!mia&&sfPorPagar(f))acc+=`<div class="btns"><button class="btn" data-a="rdSfRevPago">Buscar el pago en Finnegans</button><button class="btn" data-a="rdSfPagar">Marcar pagado</button></div>`;
+  if(c&&!mia&&sfPorPagar(f))acc+=`<div class="btns"><button class="btn" data-a="rdSfRevPago">Buscar el pago en Finnegans</button><button class="btn" data-a="rdSfPagar">Marcar pagado</button></div><p class="note">Si no se va a pagar (por ejemplo, se contabilizó por error), recházalo y reversa el asiento en Finnegans.</p><div class="btns"><button class="btn danger" data-a="rdSfRechazar">Rechazar</button></div>`; /* v296 (B) */
+  if(c&&!mia&&!jef&&f.estado==="enviada"&&!f.anulada)acc+=`<p class="note">Espera a la jefatura. Si no responde, Contabilidad puede rechazarlo con el motivo.</p><div class="btns"><button class="btn danger" data-a="rdSfRechazar">Rechazar</button></div>`; /* v296 (B) */
+  if(mia&&f.estado==="enviada"&&!f.anulada)acc+=`<div class="btns"><button class="btn danger" data-a="rdSfRetirar">Retirar solicitud</button></div><p class="note">Mientras tu jefatura no lo apruebe, puedes retirarlo.</p>`; /* v296 (B) */
   if(c&&P&&!f.cierre&&!mia)acc+=`<div class="btns"><button class="btn" data-a="rdSfCerrar">Cerrar fondo</button></div><p class="note">Ciérralo si ya no se va a rendir más con él; por ejemplo, si devolvió lo que sobró.</p>`;
   if(mia&&sfRechazado(f)&&!f.anulada)acc+=`<div class="btns"><button class="btn danger" data-a="rdSfEliminar">Eliminar solicitud</button></div>`;
   const barra=jef?accBar("rdbar",accRes(fmtP(m),esc(sfMotivo(f))),`<button class="btn" data-a="rdSfRechazar">Rechazar</button><button class="btn pri" data-a="rdSfAprobar">Aprobar</button>`)
@@ -3888,30 +3913,30 @@ function sfVerHTML(f){
     ${P||R.length?`<h2>Rendiciones de este fondo<span class="cnt">${R.length}</span></h2><div class="list">${R.map(r=>rdCard(r,mia?undefined:"cont")).join("")||`<div class="empty">Todavía no hay rendiciones de este fondo.</div>`}</div>`:""}
     ${c&&!mia&&(f.estado==="revcont"||sfContab(f))?sfAsientoHTML(f,contab):""}
     ${acc}
-    ${f.anulada?`<div class="info netbox"><b>Solicitud eliminada</b> el ${esc(fmtD(f.anulada.fecha))}.</div>`:""}
+    ${f.anulada?`<div class="info netbox"><b>${f.anulada.retirada?"Solicitud retirada":"Solicitud eliminada"}</b> el ${esc(fmtD(f.anulada.fecha))}.</div>`:""}
   </main>${barra}`}
 /* la rendición: de qué fondo son los gastos */
 function sfRendHTML(r){if(sfEs(r)||r.anulada)return "";
   const ed=editaPersona(r),ct=puedeContab(r),camb=ed||ct,f=sfDe(r),tu=esMiaR(r),lnk=t=>camb?`<button class="lnk" data-a="rdSfElegir">${t}</button>`:"";
   const elegido=r.fondoId?REND[r.fondoId]:null;
-  if(f){const m=sfMonto(f),tot=sfRendido(f),esta=totalRend(r),q=m-tot,pend=!sfContab(f);
+  if(f){const m=sfMonto(f),esta=totalRend(r),tot=sfRendido(f)+(r.estado==="borrador"?esta:0),q=m-tot,pend=!sfContab(f); /* v296: lo rendido no cuenta borradores; esta rendición sí */
     return `<section class="fdc sfr" aria-label="Fondo del que se descuenta"><div class="sfrh"><span class="fdme">Se descuenta del fondo</span>${lnk("Cambiar")}</div><b class="sfn">${esc(sfMotivo(f))} · ${fmtP(m)}</b>
-      ${pend||!sfPagado(f)?`<p class="fdn">${dsEstado(sfEstadoTxt(f),"av")} ${f.estado==="enviada"?"Todavía no está aprobado: si lo rechazan, estos gastos se reembolsan como siempre.":"Todavía no está pagado: se descuenta igual."}</p>`:""}${sfBarra(f,esta)}
+      ${pend||!sfPagado(f)?`<p class="fdn">${dsEstado(sfEstadoTxt(f),"av")} ${f.estado==="enviada"?"Todavía no está aprobado: si lo rechazan, estos gastos se reembolsan como siempre.":"Todavía no está pagado: se descuenta igual."}</p>`:""}${sfBarra(f,esta,tot)}
       <div class="sfleg"><span><i></i>Ya rendido <b>${fmtP(Math.max(0,tot-esta))}</b></span><span><i class="b"></i>Esta rendición <b>${fmtP(esta)}</b></span></div>
       <dl class="fdl"><div class="fdlt"><dt>${q<-0.5?"Gasto mayor que el fondo":tu?"Te quedan":"Le quedan"}</dt><dd>${fmtP(Math.abs(q))}</dd></div></dl>${q<-0.5?`<p class="fdn">La diferencia se ${tu?"te ":""}reembolsa, como hoy.</p>`:""}</section>`}
-  if(elegido&&sfEs(elegido)&&(sfRechazado(elegido)||elegido.anulada||(elegido.cierre&&ed))){const mot=esc(sfMotivo(elegido)),porq=elegido.cierre&&!sfRechazado(elegido)?"se cerró":"fue rechazado";
+  if(elegido&&sfEs(elegido)&&(sfRechazado(elegido)||elegido.anulada||(elegido.cierre&&ed&&!r.enviada)||!sfMismaPersona(elegido,r))){const mot=esc(sfMotivo(elegido)),porq=!sfMismaPersona(elegido,r)?"es de otra persona":elegido.anulada?"se retiró":elegido.cierre&&!sfRechazado(elegido)?"se cerró":"fue rechazado"; /* v296 */
     if(ed)return `<section class="fdc sfr" aria-label="Fondo del que se descuenta"><b class="sfn">El fondo «${mot}» ${porq}</b><p class="fdn">Elige de nuevo de qué fondo son estos gastos.</p><div class="btns"><button class="btn pri" data-a="rdSfElegir">Elegir fondo</button></div></section>`;
     return `<p class="note">Era del fondo «${mot}», que ${porq}: se reembolsa como siempre. ${lnk("Cambiar")}</p>`}
   if(!camb||!sfHabil(r)||!sfOpciones(r).length)return "";
-  if(r.fondoId==="")return `<p class="note">No es de ningún fondo: se reembolsa, como hoy. ${lnk("Cambiar")}</p>`;
+  if(r.fondoId==="")return `<p class="note">${sfSinNo(r)?`No es de ningún fondo: se rinde aparte. Como ${tu?"tienes":"tiene"} un fondo pagado con saldo, Contabilidad decide si se reembolsa o se descuenta de lo que ${tu?"tienes":"tiene"} por rendir.`:"No es de ningún fondo: se reembolsa, como hoy."} ${lnk("Cambiar")}</p>`; /* v296 (A) */
   if(!ed)return "";
   return `<section class="fdc sfr" aria-label="Fondo del que se descuenta"><b class="sfn">¿Estos gastos son de un fondo?</b><p class="fdn">Tienes ${(n=>n===1?"un fondo vigente":`${n} fondos vigentes`)(sfOpciones(r).length)}. Elige de cuál son, o «No».</p><div class="btns"><button class="btn pri" data-a="rdSfElegir">Elegir</button></div></section>`}
 /* hoja para elegir el fondo: devuelve el id, "" (ningún fondo) o null (cancelar) */
-function sfHoja(r){return new Promise(res=>{const A=sfOpciones(r),cur=sfIdDe(r);
+function sfHoja(r){return new Promise(res=>{const A=sfOpciones(r),cur=sfIdDe(r),sinNo=sfSinNo(r); /* v296 (A) */
   const sub=f=>sfPagado(f)?`Pagado el ${fmtD(f.pago.fecha)} · fondo de ${fmtP(sfMonto(f))}`:`${sfEstadoTxt(f)} · fondo de ${fmtP(sfMonto(f))}`;
   const m=document.createElement("div");m.className="modal mnsheet";
   m.innerHTML=`<div class="sheet vmsheet" role="dialog" aria-modal="true" aria-label="¿Estos gastos son de un fondo?"><h3>¿Estos gastos son de un fondo?</h3><p class="mnsub">Elige el fondo o «No». Lo puedes cambiar mientras no envíes la rendición.</p>
-    <div class="sfops">${A.map(f=>`<button type="button" class="sfop" data-x="${esc(f.id)}" aria-pressed="${cur===f.id}"><span><b>${esc(sfMotivo(f))}</b><small>${esc(sub(f))}</small></span><span class="sfv">${fmtP(sfPagado(f)?Math.max(0,sfMonto(f)-sfRendExpl(f,r.id)):sfMonto(f))}</span></button>`).join("")}<button type="button" class="sfop" data-x="" aria-pressed="${r.fondoId===""}"><span><b>No, no son de ningún fondo</b><small>Se reembolsa como siempre</small></span></button></div>
+    <div class="sfops">${A.map(f=>`<button type="button" class="sfop" data-x="${esc(f.id)}" aria-pressed="${cur===f.id}"><span><b>${esc(sfMotivo(f))}</b><small>${esc(sub(f))}</small></span><span class="sfv">${fmtP(Math.max(0,sfMonto(f)-sfRendExpl(f,r.id)))}</span></button>`).join("")}<button type="button" class="sfop" data-x="" aria-pressed="${r.fondoId===""}"><span><b>No, no son de ningún fondo</b><small>${sinNo?"Es un gasto aparte. Contabilidad decide si se reembolsa o se descuenta de lo que tienes por rendir":"Se reembolsa como siempre"}</small></span></button></div>
     <div class="vmops"><button class="btn cancel" data-x="no">Cancelar</button></div></div>`;
   document.body.appendChild(m);
   m.addEventListener("click",e=>{e.stopPropagation();const t=e.target.closest&&e.target.closest("[data-x]");if(e.target===m||(t&&t.dataset.x==="no")){m.remove();res(null);return}if(t){m.remove();res(t.dataset.x)}});
@@ -3966,7 +3991,8 @@ async function sfPedir(){
       estado:conJ?"enviada":"revcont",fondo:{monto:m,motivo:v.motivo,centro:v.centro,para:v.para},jefatura:conJ?j:null,docs:{},hist:[],enviada:today(),creadoPor:yo(),creado:new Date().toISOString(),actualizado:new Date().toISOString()};
     rdHist(f,conJ?"fondo pedido":"fondo pedido (sin jefatura, pasa a Contabilidad)",`${fmtP(m)} · ${v.motivo}`);
     await saveRend(f);rdv=f;rdd=null;go("rdv");window.scrollTo(0,0);
-    rdAvisar(f,"enviada",conJ?"Solicitud enviada a tu jefatura.":"Solicitud enviada a Contabilidad.").catch(e=>console.warn("correo",e));return}
+    const otrosC=contabCorreos().map(x=>String(x||"").toLowerCase()).filter(x=>x&&x!==String(meCorreo()).toLowerCase()&&!correosDe(c).map(y=>String(y).toLowerCase()).includes(x)); /* v296 */
+    rdAvisar(f,"enviada",conJ?"Solicitud enviada a tu jefatura.":otrosC.length||rdAutoCont()?"Solicitud enviada a Contabilidad.":"Solicitud guardada, pero no hay otra persona en Contabilidad que la reciba: avísale al administrador.").catch(e=>console.warn("correo",e));return}
 }
 /* contabilizar en FinnegansGO (POST /finnegans/asiento, como las rendiciones; IdentificacionExterna «RD-F<id>») */
 async function sfFinn(f){
@@ -3985,8 +4011,8 @@ async function sfFinn(f){
   if(err){render();await ask("FinnegansGO no lo cargó",`${err.error||"Error inesperado."}${err.detalle?` Motivo: ${err.detalle}`:""} El fondo sigue por contabilizar.`,"Entendido");return}
   f=REND[id]||f;sfContabilizado(f,String(j.numero||"").trim(),`${j.ya?"ya estaba en FinnegansGO":"enviado a FinnegansGO"}${j.numero?": "+j.numero:""}`,{idExt:j.idExt||sfIdExt(f),interno:j.interno==null?null:j.interno,ya:!!j.ya});
   await saveRend(f);if(rdv&&rdv.id===id)rdv=f;render();toast("Fondo contabilizado. Se paga en la nómina.")}
-function sfContabilizado(f,asiento,nota,finn){const im=sfImp(f);f.imp={centro:im.centro,part:im.part};try{if(im.centro&&im.part)localStorage.setItem("pdh-sf-part:"+im.centro,im.part)}catch(e){}
-  f.estado="contabilizada";f.contab=Object.assign({asiento,fecha:today(),por:yo()},finn?{finnegans:finn}:{});delete f.devueltaEn;rdHist(f,"fondo contabilizado",nota);f.actualizado=new Date().toISOString()}
+function sfContabilizado(f,asiento,nota,finn,fecha){const im=sfImp(f);f.imp={centro:im.centro,part:im.part};try{if(im.centro&&im.part)localStorage.setItem("pdh-sf-part:"+im.centro,im.part)}catch(e){}
+  f.estado="contabilizada";f.contab=Object.assign({asiento,fecha:fecha||today(),por:yo()},finn?{finnegans:finn}:{});delete f.devueltaEn;rdHist(f,"fondo contabilizado",nota);f.actualizado=new Date().toISOString()}
 async function sfClick(A,b){
   if(A==="rdSfPedir"){await flush();await sfPedir();return true}
   if(A==="rdSfElegir"){if(!rdv||sfEs(rdv)||!(editaPersona(rdv)||puedeContab(rdv)))return true;const x=await sfHoja(rdv);if(x===null)return true;
@@ -3997,11 +4023,11 @@ async function sfClick(A,b){
     if(!(await ask("¿Aprobar el fondo?",`${fmtP(sfMonto(f))} para ${(f.persona&&f.persona.nombre)||"quien lo pide"}: ${sfMotivo(f)}. Pasa a Contabilidad, que lo contabiliza y lo paga; recibirá un aviso.`,"Aprobar")))return true;
     f.aprobJef={por:yo(),fecha:today()};f.estado="revcont";rdHist(f,"fondo aprobado por jefatura");f.actualizado=new Date().toISOString();await saveRend(f);render();
     rdAvisar(f,"aprobJef","Fondo aprobado; pasa a Contabilidad.").catch(e=>console.warn("correo",e));return true}
-  if(A==="rdSfRechazar"){if(!(sfPuedeJef(f)||sfPuedeContab(f)))return true;
+  if(A==="rdSfRechazar"){if(!(sfPuedeJef(f)||sfPuedeContab(f)||sfPuedeRechCont(f)))return true;const yaCont=sfPorPagar(f),porCont=!sfPuedeJef(f); /* v296 (B) */
     const RL=rendVals().filter(x=>!x.anulada&&x.fondoId===f.id);
-    const o=await askVal("¿Rechazar la solicitud?",`${(f.persona&&f.persona.nombre)||"La persona"} recibirá un aviso con el motivo.${RL.length?` ${RL.length===1?"Una rendición asociada a este fondo queda":`${RL.length} rendiciones asociadas a este fondo quedan`} sin fondo: se reembolsan como siempre.`:""}`,"Rechazar",`<div class="f"><label for="sfMot">Motivo</label><input id="sfMot" data-v="mot" autocomplete="off" placeholder="Ej.: ese gasto lo paga Contabilidad directo"></div>`);
+    const o=await askVal("¿Rechazar la solicitud?",`${(f.persona&&f.persona.nombre)||"La persona"} recibirá un aviso con el motivo.${yaCont?` Ya está contabilizado${f.contab&&f.contab.asiento?` (asiento ${f.contab.asiento})`:""}: reversa el asiento en Finnegans.`:""}${RL.length?` ${RL.length===1?"Una rendición asociada a este fondo queda":`${RL.length} rendiciones asociadas a este fondo quedan`} sin fondo: se reembolsan como siempre.`:""}`,"Rechazar",`<div class="f"><label for="sfMot">Motivo</label><input id="sfMot" data-v="mot" autocomplete="off" placeholder="Ej.: ese gasto lo paga Contabilidad directo"></div>`);
     if(!o)return true;const mot=String(o.mot||"").trim();if(mot.length<3){toast("Escribe el motivo: es lo que verá la persona.");return true}
-    f.devueltaEn=f.estado;f.estado="observada";f.comentario=mot;f.revisadaPor=yo();if(f.devueltaEn==="enviada")delete f.aprobJef;rdHist(f,"fondo rechazado",mot);f.actualizado=new Date().toISOString();await saveRend(f);render();
+    f.devueltaEn=f.estado;f.estado="observada";f.comentario=mot;f.revisadaPor=yo();if(porCont)f.rechazoPor="cont";else delete f.rechazoPor;if(f.devueltaEn==="enviada")delete f.aprobJef;rdHist(f,"fondo rechazado",mot);f.actualizado=new Date().toISOString();await saveRend(f);render();
     rdAvisar(f,"devuelta","Solicitud rechazada.").catch(e=>console.warn("correo",e));return true}
   if(A==="rdSfPart"||A==="rdSfCentro"){if(!sfPuedeContab(f))return true;const k=A==="rdSfPart"?"part":"centro",im=sfImp(f);
     pickAj(k==="part"?"partida":"centro",{actual:im[k]||"",base:"",onPick:async v=>{if(!v)return;f.imp=Object.assign({},sfImp(f),{[k]:v});f.actualizado=new Date().toISOString();await saveRend(f);render()}});return true}
@@ -4013,8 +4039,8 @@ async function sfClick(A,b){
     await compartirBlob(blob,name,"Excel para FinnegansGO listo.");render();return true}
   if(A==="rdSfMarcarCont"){if(!sfPuedeContab(f))return true;const As=sfAsiento(f);if(As.bloq){toast(As.al.filter(a=>a.n==="b").map(a=>a.m).join(" "));return true}
     const o=await askVal("¿Marcar como contabilizado?","Úsalo si ya lo cargaste en FinnegansGO (por ejemplo, con el Excel). Después se paga en la nómina.","Marcar contabilizado",`<div class="f"><label for="sfAs">N° de asiento (opcional)</label><input id="sfAs" data-v="as" autocomplete="off" inputmode="numeric"></div>`);
-    if(!o)return true;sfContabilizado(f,String(o.as||"").trim(),"marcado a mano");await saveRend(f);render();toast("Fondo contabilizado. Se paga en la nómina.");return true}
-  if(A==="rdSfRevPago"){if(!esContab())return true;toast("Buscando el pago en Finnegans…");const n=await sfPagosAuto(true);{const t=$(".toast");if(t)t.remove()}if(!n)toast("Todavía no aparece la orden de pago en Finnegans.");return true}
+    if(!o)return true;sfContabilizado(f,String(o.as||"").trim(),"marcado a mano",null,f.exportada&&f.exportada.fecha); /* v296: con la fecha del Excel */await saveRend(f);render();toast("Fondo contabilizado. Se paga en la nómina.");return true}
+  if(A==="rdSfRevPago"){if(!esContab())return true;toast("Buscando el pago en Finnegans…");const n=await sfPagosAuto(true);{const t=$(".toast");if(t)t.remove()}if(n===-3)toast("Sin señal: no se pudo buscar el pago.");else if(n===-2)toast("Ya se está buscando el pago. Espera un momento.");else if(n<0)toast("No se pudo consultar Finnegans. Intenta de nuevo en un rato.");else if(!n)toast("Todavía no aparece la orden de pago en Finnegans.");return true} /* v296 */
   if(A==="rdSfPagar"){if(!(esContab()&&!esMiaR(f)&&sfPorPagar(f)))return true;
     const o=await askVal("¿Marcar el fondo como pagado?",`${fmtP(sfMonto(f))} a ${(f.persona&&f.persona.nombre)||""}. La app lo hace sola cuando ve la orden de pago en Finnegans; úsalo solo si no aparece. A la persona le llega un aviso.`,"Marcar pagado",`<div class="f"><label for="sfFp">Fecha del pago</label><input id="sfFp" data-v="fecha" type="date" value="${today()}"></div>`);
     if(!o)return true;const fe=/^\d{4}-\d{2}-\d{2}$/.test(String(o.fecha||""))?o.fecha:today();
@@ -4024,10 +4050,13 @@ async function sfClick(A,b){
     const q=sfQueda(f),o=await askVal("¿Cerrar el fondo?",q>0.5?`Le quedan ${fmtP(q)} por rendir. Las rendiciones en borrador que lo tenían elegido vuelven a preguntar de qué fondo son.`:"Ya no se podrá elegir para nuevas rendiciones.","Cerrar fondo",`<div class="f"><label for="sfCm">Motivo</label><input id="sfCm" data-v="mot" autocomplete="off" placeholder="Ej.: devolvió lo que sobró"></div>`);
     if(!o)return true;const mot=String(o.mot||"").trim();
     f.cierre={fecha:today(),por:yo(),motivo:mot};rdHist(f,"fondo cerrado",mot);f.actualizado=new Date().toISOString();await saveRend(f);render();toast("Fondo cerrado.");return true}
+  if(A==="rdSfRetirar"){if(!esMiaR(f)||f.estado!=="enviada"||f.anulada)return true; /* v296 (B): mientras espera a la jefatura */
+    if(!(await ask("¿Retirar la solicitud?","Tu jefatura todavía no la aprueba. Si la retiras, deja de estar en tus fondos.","Retirar",true)))return true;
+    f.anulada={por:yo(),fecha:today(),motivo:"retirada por quien la pidió",retirada:true,eliminada:true};rdHist(f,"solicitud de fondo retirada");f.actualizado=new Date().toISOString();await saveRend(f);rdv=null;go("rd");toast("Solicitud retirada.");return true}
   if(A==="rdSfEliminar"){if(!esMiaR(f)||!sfRechazado(f)||f.anulada)return true;
     if(!(await ask("¿Eliminar la solicitud?","Deja de aparecer en tus fondos. No se puede deshacer.","Eliminar",true)))return true;
     f.anulada={por:yo(),fecha:today(),motivo:"",eliminada:true};rdHist(f,"solicitud de fondo eliminada");f.actualizado=new Date().toISOString();await saveRend(f);rdv=null;go("rd");toast("Solicitud eliminada.");return true}
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="295"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="296"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
