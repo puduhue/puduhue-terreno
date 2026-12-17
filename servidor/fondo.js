@@ -12,9 +12,14 @@
     FONDO_CUENTAS       cuentas que se leen, separadas por coma (desde la v170). Por defecto 110106,110105 (fondo por rendir y fondo fijo).
     FONDO_CUENTA        cuenta del fondo. Por defecto 110106.
     FINN_PARAMS_FONDO   parámetros extra del Libro Mayor (ej.: PARAMWEBREPORT_Empresa=2).
+  v243.8: líneas sin persona asignadas a mano. En la 110105 (fondo fijo), desde 2026, las rendiciones y los ajustes entran a
+  Finnegans sin organización (el nombre solo en la descripción): la persona veía lo pagado sin lo rendido. La lista
+  «Apps de terreno/_config/Fondo_asignaciones.json» { lineas: [{ cuenta, doc, debe | haber | monto, texto?, rut, nota? }] } dice
+  de quién es cada línea sin organización (asignar); se lee cada 5 minutos. Nombres y RUT quedan en OneDrive, no aquí.
 */
 /* v138 (B-15): Contabilidad = variable CORREOS_CONTAB de Cloudflare (separados por coma); el código público ya no trae correos */
 import { santiago } from "./recordatorios.js";
+import { odConfig, odListo, graphApp } from "./onedrive.js"; /* v243.8: lista de asignaciones en OneDrive */
 export const contabDef = env => String((env && env.CORREOS_CONTAB) || "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
 const MAX_PERSONAS = 400;
 const normK = k => String(k).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
@@ -134,13 +139,45 @@ export function agrupar(movs, padron, soloRuts) {
   return { personas: [...per.values(), ...otras.values()], sinPersona: Math.round(sin.total), sinPersonaN: sin.n, sinPersonaPor: sin.por };
 }
 /* v170: varias cuentas (110106 fondo por rendir y 110105 fondo fijo), un libro mayor por cuenta; cada movimiento lleva c = cuenta */
+/* v243.8: asignaciones a mano de líneas sin organización. Cada una toma una sola línea: misma cuenta y documento, mismo monto
+   (debe − haber) y, si trae texto, que la descripción o el detalle lo contengan. La línea queda con el RUT como organización. */
+export function validarAsignaciones(b) {
+  const L = Array.isArray(b && b.lineas) ? b.lineas : Array.isArray(b) ? b : [];
+  return L.slice(0, 500).map(e => {
+    const m = e && e.monto != null && e.monto !== "" ? numero(e.monto) : e && e.haber != null && e.haber !== "" ? -numero(e.haber) : e && e.debe != null && e.debe !== "" ? numero(e.debe) : NaN;
+    return { cuenta: String((e && e.cuenta) || "").trim(), doc: normTxt(e && e.doc), m: Math.round(m), texto: normTxt(e && e.texto), rut: String((e && e.rut) || "").trim() };
+  }).filter(e => e.doc && isFinite(e.m) && e.m !== 0 && normRut(e.rut).length >= 7);
+}
+export function asignar(movs, lista) {
+  let n = 0; const usadas = new Set();
+  for (const mv of movs || []) {
+    if (normTxt(mv.oc) || normTxt(mv.on)) continue;
+    const doc = normTxt((mv.x && mv.x.doc) || mv.ref || ""), todo = normTxt([mv.d, mv.x && mv.x.ds, mv.x && mv.x.dt].join(" "));
+    const i = lista.findIndex((e, j) => !usadas.has(j) && (!e.cuenta || !mv.c || e.cuenta === mv.c) && (doc === e.doc || doc.startsWith(e.doc) && !/^\d/.test(doc.slice(e.doc.length))) && Math.round(mv.m) === e.m && (!e.texto || todo.includes(e.texto)));
+    if (i < 0) continue;
+    usadas.add(i); mv.oc = lista[i].rut; mv.de = "asignada"; n++;
+  }
+  return n;
+}
+let ASIG = null, ASIG_T = 0;
+async function asignacionesFondo(env) {
+  if (!odListo(env)) return [];
+  if (ASIG && Date.now() - ASIG_T < 300000) return ASIG;
+  try {
+    const c = odConfig(env), r = await graphApp(env, `/drives/${encodeURIComponent(c.drive)}/items/${c.raiz}:/_config/Fondo_asignaciones.json:/content`);
+    if (r.status === 404) { ASIG = []; ASIG_T = Date.now(); return ASIG; }
+    if (!r.ok) return ASIG || [];
+    ASIG = validarAsignaciones(await r.json()); ASIG_T = Date.now(); return ASIG;
+  } catch (e) { return ASIG || []; }
+}
 export const cuentasFondo = env => [...new Set(String(env.FONDO_CUENTAS || "110106,110105").split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d{3,12}$/.test(x)))].slice(0, 4);
 async function mayorFondo(env, ctx, reporte, forzar) {
   const cuentas = cuentasFondo(env).length ? cuentasFondo(env) : ["110106"], cuenta = cuentas[0], desde = (env.FONDO_DESDE || "2023-01-01").trim();
   const hoy = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
   const clave = new Request(`https://cache.puduhue-terreno/fondo-mayor?c=${encodeURIComponent(cuentas.join(","))}&d=${desde}&h=${hoy}`);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  if (cache && !forzar) { const r = await cache.match(clave); if (r) return await r.json(); }
+  const asig = await asignacionesFondo(env); /* v243.8 */
+  if (cache && !forzar) { const r = await cache.match(clave); if (r) { const y = await r.json(); y.asignadas = asignar(y.movs, asig); return y; } }
   /* v204: las cuentas se consultan a la vez (antes una después de otra: el doble de espera) */
   const rs = await Promise.all(cuentas.map(async c => {
     const p = new URLSearchParams(env.FINN_PARAMS_FONDO || "");
@@ -150,6 +187,7 @@ async function mayorFondo(env, ctx, reporte, forzar) {
   }));
   const x = { hora: new Date().toISOString(), desde, cuenta, cuentas, movs: rs.flatMap(r => r.movs), columnas: rs[0].columnas, filas: rs.reduce((s, r) => s + r.filas, 0), claves: rs[0].claves };
   if (cache) ctx.waitUntil(cache.put(clave, new Response(JSON.stringify(x), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=300" } })));
+  x.asignadas = asignar(x.movs, asig); /* v243.8: después de guardar en la caché (la caché queda como viene de Finnegans) */
   return forzar ? { ...x, crudo: rs.flatMap(r => r.crudo.slice(0, 3)) } : x;
 }
 /* v243.7: libro mayor de la cuenta por pagar de los fondos pedidos en la app (210205): la nómina la paga con una orden de pago
@@ -257,7 +295,7 @@ export async function rutasFondo(req, env, ctx, url, correo, json, admin, obj, r
     const g = agrupar(M.movs, padron, null);
     const porCuenta = {}; for (const mv of M.movs) porCuenta[mv.c || M.cuenta] = (porCuenta[mv.c || M.cuenta] || 0) + mv.m;
     return json({ ok: true, hora: M.hora, desde: M.desde, cuenta: M.cuenta, cuentas: M.cuentas, saldoPorCuenta: porCuenta, filas: M.filas, claves: M.claves, columnas: M.columnas, crudo: M.crudo || [], movimientos: M.movs.length, muestra: M.movs.slice(0, 8), estadistica: est,
-      saldoTotal: M.movs.reduce((s, x) => s + x.m, 0), sinPersona: g.sinPersona, sinPersonaN: g.sinPersonaN,
+      saldoTotal: M.movs.reduce((s, x) => s + x.m, 0), sinPersona: g.sinPersona, sinPersonaN: g.sinPersonaN, asignadas: M.asignadas || 0,
       porOrganizacion: g.personas.map(p => ({ n: p.nombre, s: p.movs.reduce((s, x) => s + x.m, 0), k: p.movs.length })).sort((a, b) => b.s - a.s),
       padron: { personas: padron.personas.length, hora: padron.hora || null } });
   }

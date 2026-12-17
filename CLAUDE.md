@@ -132,6 +132,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   destinatarios, solo el administrador; se guarda en el Durable Object). Desde el v243.1 llega a Lechería por el enlace directo
   `LECHERIA` ([[services]] en wrangler.toml: un Worker no puede llamar a otro de la misma cuenta por workers.dev) y, desde el v243.2,
   mientras la lista no se cambie desde la app, vale la de «Apps de terreno»/_config/Ordena_avisos.json (`{ correos }`).
+  Desde el v243.8, `fondo.js` asigna a mano las líneas de los fondos que entran a Finnegans sin organización (en la 110105, desde
+  2026, las rendiciones y los ajustes van sin persona y la app sumaba lo pagado sin restar lo rendido): lista en «Apps de terreno»/
+  _config/Fondo_asignaciones.json (`{ lineas: [{ cuenta, doc, debe | haber | monto, texto?, rut }] }`; `validarAsignaciones`,
+  `asignar`, aplicada en `mayorFondo` después de la caché; se lee cada 5 minutos; `/fondo?diag=1` dice `asignadas`). Nombres y
+  RUT van solo en ese archivo.
 - `manifest.json`, `icon-*.png`, `badge-96.png`: instalación y notificaciones.
 - `VERSIONES.md`: historial de versiones publicadas (versión, fecha y commit de main, con enlace para ver o recuperar cada una).
 - `prueba/` (solo mientras se prueba una versión): copia para probar en el teléfono antes de publicar. Se arma con `armar_prueba.py` (herramientas).
