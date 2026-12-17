@@ -3907,3 +3907,7 @@ h3{font-size:var(--ds-f-fila)}
 
 /* ---------- v293: informe de generadores ---------- */
 .odn-gen{margin-top:var(--ds-e5)}
+
+/* ---------- v294: asiento del fondo ---------- */
+.sfat td,.sfat th{white-space:nowrap}
+.sfr .fdn .ds-estado{margin-right:var(--ds-e2)}

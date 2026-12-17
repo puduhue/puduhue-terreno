@@ -199,6 +199,16 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   `rdSf…` en `sfClick`. `rendVals()` son las rendiciones sin las solicitudes: reemplaza a `Object.values(REND)` en todo el código.
   La rendición guarda de qué fondo se descuenta (`fondoId`, "" = sin fondo; `sfIdDe`, `sfDe`): con un solo fondo abierto, sin
   preguntar (`sfAuto`); con varios, `sfHoja` pregunta al empezarla o al enviarla. Si gasta más, la diferencia se reembolsa como hoy.
+  Desde la v294 (servidor v243.7): el fondo se contabiliza como una rendición. Estados: enviada → revcont (por contabilizar) →
+  contabilizada sin `pago` (por pagar, `sfPorPagar`) → pagado (`sfPagado`: con `pago`). Contabilidad elige la partida (`f.imp`, `rdSfPart`,
+  `rdSfCentro`; la última por centro en `pdh-sf-part:`) y el asiento (`sfAsiento`: 110106 al debe y 210205 al haber, tercero, centro y
+  partida en las dos líneas, sin producto; «FONDO POR RENDIR - NOMBRE», «FONDO POR RENDIR MOTIVO - NOMBRE», fecha dd-mm-aaaa) va a
+  FinnegansGO (`sfFinn`, idExt «RD-F…») o al Excel (`sfImportXlsx`), o se marca a mano (`rdSfMarcarCont`). El pago lo ve la app en
+  Finnegans (`sfPagosAuto`, servidor `/fondo/porpagar`: órdenes de pago al debe de la 210205 por persona) y lo marca pagado; «Marcar
+  pagado» queda a mano. Ya no hay `sfAuto`: a quien tiene fondos vigentes (`sfHabil`: «Puede pedir fondos» o fondos abiertos) la
+  rendición le pregunta siempre (`sfDebePreguntar`, `sfOpciones`: pedidos, aprobados, contabilizados y pagados con saldo, o «No»).
+  Fondo rechazado: en borrador vuelve a preguntar; enviada queda sin fondo (`sfIdDe`, `sfValidoPara`). Contabilidad cambia el fondo
+  en revisión contable. Mientras el fondo no se contabiliza, la rendición no queda como reembolso pendiente (`sfEspera`).
   Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
   (vista rdcol, rdColClick; escribe celda por celda en el Excel de _maestros con la API de Excel). Desde la v183, antes de
   `disConfHTML`: datos por corregir (`rdcItems` junta lo que falta, lo pedido al revisar y las reglas contables; `rdcResumenHTML` es el
