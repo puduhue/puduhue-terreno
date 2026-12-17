@@ -94,7 +94,10 @@ export function movimientos(datos, cuenta) {
     /* v169: detalle para la app (se ve al tocar el movimiento): documento, tipo, comprobante, descripción y detalle completos */
     const x = {}, pon = (k, v) => { v = String(v || "").replace(/\s+/g, " ").trim().slice(0, 300); if (v) x[k] = v; };
     pon("doc", doc); pon("td", tipo); pon("co", comp); pon("ds", desc); if (normTxt(det) !== normTxt(desc)) pon("dt", det);
-    out.push({ f: fe, t, m, ref, d: (desc || det).slice(0, 80), x, oc: txt(f, C.orgCod), on: onT || onD, de: onT ? "linea" : onD ? "documento" : "" });
+    /* v243.10: si las dos organizaciones difieren, manda «Organización» (la de la línea, la que usa Contabilidad); antes mandaba
+       «Organizacion transaccion» y dos órdenes de pago de 2023 y 2024 dejaban a cuatro personas con un fondo fijo que no tienen */
+    const difieren = !!(onT && onD && normTxt(onT) !== normTxt(onD));
+    out.push({ f: fe, t, m, ref, d: (desc || det).slice(0, 80), x, oc: txt(f, C.orgCod), on: difieren ? onD : onT || onD, de: difieren ? "documento" : onT ? "linea" : onD ? "documento" : "" });
   }
   const f0 = filas.find(f => f && typeof f === "object");
   return { movs: out, columnas: C, filas: filas.length, claves: f0 ? Object.keys(f0) : [], crudo: filas.slice(0, 3) };

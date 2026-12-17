@@ -138,6 +138,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   organización de otra línea de la misma persona; `validarAsignaciones`,
   `asignar`, aplicada en `mayorFondo` después de la caché; se lee cada 5 minutos; `/fondo?diag=1` dice `asignadas`). Nombres y
   RUT van solo en ese archivo.
+  Desde el v243.10, si una línea trae «Organización» y «Organizacion transaccion» distintas, manda «Organización» (la que usa
+  Contabilidad): así quedaron bien las dos órdenes de pago de 2023 y 2024 que dejaban a cuatro personas con un fondo fijo que no tienen.
+  En la 110105 casi todas las rendiciones traen solo «Organización»; la lista de asignaciones es para líneas sin ninguna de las dos.
 - `manifest.json`, `icon-*.png`, `badge-96.png`: instalación y notificaciones.
 - `VERSIONES.md`: historial de versiones publicadas (versión, fecha y commit de main, con enlace para ver o recuperar cada una).
 - `prueba/` (solo mientras se prueba una versión): copia para probar en el teléfono antes de publicar. Se arma con `armar_prueba.py` (herramientas).
