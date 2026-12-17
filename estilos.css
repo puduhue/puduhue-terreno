@@ -3911,3 +3911,21 @@ h3{font-size:var(--ds-f-fila)}
 /* ---------- v294: asiento del fondo ---------- */
 .sfat td,.sfat th{white-space:nowrap}
 .sfr .fdn .ds-estado{margin-right:var(--ds-e2)}
+
+/* ---------- v295: «Tamaño de letra» sin zoom en lo que está fijo en la pantalla ----------
+   Antes el zoom iba en body y, en el iPhone, la barra de abajo se corría al bajar la pantalla. Ahora va en el contenido de la
+   pantalla, dentro de la barra de botones y dentro de cada ventana; nunca en algo fijo ni en lo que lo contiene. */
+html.letra-gr #app>:not(.foot):not(.splash){zoom:var(--letra,1)}
+html.letra-gr #app>.foot>.in{zoom:var(--letra,1)}
+html.letra-gr .modal>*{zoom:var(--letra,1)}
+html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))}
+/* Rendiciones con letra grande en el teléfono (revisión del 17-12-2026; ya pasaba en la v294): nada se corta ni se sale */
+@media (max-width:759px){
+  html.letra-gr #rdbar .rd-lg{display:none}html.letra-gr #rdbar .rd-ct{display:inline}
+  html.letra-gr #app .rdherrs{grid-template-columns:minmax(0,1fr)}
+  html.letra-gr #app .rdc .rdc-i{display:none}
+  html.letra-gr #app .rdcres{grid-template-columns:minmax(0,1fr)}
+  html.letra-gr #app .rdcg.acc{border-left:0;border-top:1px solid var(--line)}
+  html.letra-gr .rdsteps b{font-size:calc(13px / var(--letra,1))}
+  html.letra-gr .rdsteps small{font-size:calc(11.5px / var(--letra,1));overflow-wrap:normal}
+}

@@ -139,6 +139,8 @@ export function revisarRendicion(M, antes, despues, quien) {
       if (est1 === "revcont" && est1 !== est0) { const devCont = antes && antes.devueltaEn === "revcont" && !!antes.aprobJef;
         if (esp && !devCont) v.push(`tiene jefatura (${esp}): no puede enviarse directo a Contabilidad`); }
     } else if (!quien.contab) {
+      /* v243.11: quien pidió un fondo lo retira mientras espera a la jefatura */
+      if (antes.tipo === "fondo" && est0 === "enviada" && !antes.anulada && despues.anulada && despues.anulada.retirada && cambiadas(antes, despues).every(k => ["anulada", "hist"].includes(k))) return v;
       soloEnlaces(antes, despues).forEach(x => v.push(`quien rinde no puede cambiar «${x}» con la rendición en «${est0}»`));
     }
     return v;

@@ -222,6 +222,8 @@ const fechaTxt = f => { const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{2}
 /* pagos de los últimos días que cubren un saldo a favor: por persona y cuenta, en orden de fecha (en una misma fecha, primero lo que
    descuenta). Cada uno: rut, k (clave para no avisarlo dos veces), m (lo que cubre del saldo a favor), f, ref y queda (lo que sigue
    a favor de la persona en esa cuenta después de todos los movimientos). */
+/* v243.11: el asiento de un fondo pedido en la app (debe 110106, glosa «FONDO POR RENDIR», asiento genérico) no es un pago del reembolso */
+export const esAsientoFondo = mv => !!mv && mv.m > 0 && /^FONDOPORRENDIR/.test(normTxt((mv.x && mv.x.ds) || mv.d || "")) && !/PAGO/.test(normTxt([(mv.x && mv.x.td) || "", (mv.x && mv.x.doc) || "", mv.ref || ""].join(" ")));
 export function pagosRecientes(personas, hoy, dias = PAGOS_DIAS) {
   const desde = new Date(Date.parse(hoy + "T12:00:00Z") - dias * 864e5).toISOString().slice(0, 10), out = [];
   for (const p of personas || []) {
@@ -232,7 +234,7 @@ export function pagosRecientes(personas, hoy, dias = PAGOS_DIAS) {
       let run = 0; const mios = [];
       for (const mv of L) {
         const debe = Math.max(0, -run); run += mv.m || 0;
-        if (mv.m > 0 && mv.t === "entrega" && debe > 0.5 && String(mv.f) >= desde) mios.push({ rut, k: [rut, c, mv.f, mv.ref || "", mv.m].join("|"), m: Math.round(Math.min(mv.m, debe)), f: String(mv.f).slice(0, 10), ref: mv.ref || "", c });
+        if (mv.m > 0 && mv.t === "entrega" && !esAsientoFondo(mv) && debe > 0.5 && String(mv.f) >= desde) mios.push({ rut, k: [rut, c, mv.f, mv.ref || "", mv.m].join("|"), m: Math.round(Math.min(mv.m, debe)), f: String(mv.f).slice(0, 10), ref: mv.ref || "", c });
       }
       const queda = Math.round(Math.max(0, -run)); for (const e of mios) { e.queda = queda; out.push(e); }
     }
@@ -289,7 +291,7 @@ export async function rutasFondo(req, env, ctx, url, correo, json, admin, obj, r
   if (url.pathname === "/fondo/porpagar") { /* v243.7: pagos de los fondos pedidos en la app (Contabilidad o el administrador) */
     if (!esContab) return json({ error: "Solo Contabilidad ve los pagos de los fondos." }, 403);
     const M = await mayorPorPagar(env, ctx, reporte, url.searchParams.get("forzar") === "1"), g = agrupar(M.movs, padron, null);
-    return json({ ok: true, hora: M.hora, cuenta: M.cuenta, personas: g.personas.map(p => ({ rut: p.rut, nombre: p.nombre, pagos: p.movs.filter(m => m.m > 0).map(m => ({ f: m.f, m: m.m, ref: m.ref || "", d: m.d || "" })) })).filter(p => p.pagos.length) });
+    return json({ ok: true, hora: M.hora, cuenta: M.cuenta, personas: g.personas.map(p => ({ rut: p.rut, nombre: p.nombre, pagos: p.movs.filter(m => m.m > 0 && m.t !== "ajuste").map(m => ({ f: m.f, m: m.m, ref: m.ref || "", d: m.d || "" })) })).filter(p => p.pagos.length) });
   }
   if (url.pathname !== "/fondo") return json({ error: "Ruta no encontrada." }, 404);
   const todos = url.searchParams.get("todos") === "1", diag = url.searchParams.get("diag") === "1";

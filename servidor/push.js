@@ -305,13 +305,14 @@ export function insigniaDe(ag, correo, rd) {
 }
 export const conInsignia = (datos, n) => n === null || n === undefined ? datos : { ...datos, insignia: n };
 /* títulos que piden algo a quien recibe la notificación (aprobar, revisar o corregir); «Tu rendición fue aprobada» solo informa */
-export const TITULOS_PENDIENTE = ["Rendición por aprobar", "Rendición corregida por aprobar", "Rendición para revisión contable", "Rendición corregida para revisión contable", "Tu rendición fue devuelta"];
+export const TITULOS_PENDIENTE = ["Rendición por aprobar", "Rendición corregida por aprobar", "Rendición para revisión contable", "Rendición corregida para revisión contable", "Tu rendición fue devuelta", "Fondo por aprobar", "Fondo por contabilizar"]; /* v243.11: fondos */
 export const sujetoDe = () => "https://puduhue.github.io/puduhue-terreno/"; /* contacto que ven los servicios de notificaciones */
 export const objetoAvisos = env => env.AVISOS.get(env.AVISOS.idFromName("puduhue"));
 
 /* Rutas /push/... (la sesión Microsoft ya fue verificada: llega el correo de quien pide) */
 /* v134 (M-20): títulos que usa la app (rdCorreo en modulos/rendiciones.js); otros no se envían */
-export const TITULOS_PUSH = ["Rendición por aprobar", "Rendición corregida por aprobar", "Rendición para revisión contable", "Rendición corregida para revisión contable", "Tu rendición fue devuelta", "Tu rendición fue aprobada"];
+export const TITULOS_PUSH = ["Rendición por aprobar", "Rendición corregida por aprobar", "Rendición para revisión contable", "Rendición corregida para revisión contable", "Tu rendición fue devuelta", "Tu rendición fue aprobada",
+  "Fondo por aprobar", "Fondo por contabilizar", "Solicitud de fondo rechazada", "Te pagaron el fondo"]; /* v243.11: los fondos pedidos en la app (antes el servidor las rechazaba y solo llegaba el correo) */
 export async function rutasPush(req, env, url, correo, json, admin, esContab) {
   if (!url.pathname.startsWith("/push/")) return null;
   if (!env.AVISOS) return json({ error: "Las notificaciones no están configuradas en el servidor." }, 500);

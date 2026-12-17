@@ -141,6 +141,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   Desde el v243.10, si una línea trae «Organización» y «Organizacion transaccion» distintas, manda «Organización» (la que usa
   Contabilidad): así quedaron bien las dos órdenes de pago de 2023 y 2024 que dejaban a cuatro personas con un fondo fijo que no tienen.
   En la 110105 casi todas las rendiciones traen solo «Organización»; la lista de asignaciones es para líneas sin ninguna de las dos.
+- «Tamaño de letra» (v295): con Grande, Más grande o Automático agrandado, el zoom va en el contenido (`#app` menos `.foot`, dentro de
+  `.foot` y de cada `.modal`; sección v295 de estilos.css), nunca en algo fijo ni en lo que lo contiene: en el iPhone, lo fijo dentro de
+  algo con zoom (antes `body`) se corría al bajar. La barra de abajo no lleva zoom (su texto crece con `--letra`).
 - `manifest.json`, `icon-*.png`, `badge-96.png`: instalación y notificaciones.
 - `VERSIONES.md`: historial de versiones publicadas (versión, fecha y commit de main, con enlace para ver o recuperar cada una).
 - `prueba/` (solo mientras se prueba una versión): copia para probar en el teléfono antes de publicar. Se arma con `armar_prueba.py` (herramientas).
@@ -218,6 +221,16 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   rendición le pregunta siempre (`sfDebePreguntar`, `sfOpciones`: pedidos, aprobados, contabilizados y pagados con saldo, o «No»).
   Fondo rechazado: en borrador vuelve a preguntar; enviada queda sin fondo (`sfIdDe`, `sfValidoPara`). Contabilidad cambia el fondo
   en revisión contable. Mientras el fondo no se contabiliza, la rendición no queda como reembolso pendiente (`sfEspera`).
+  Desde la v296 (servidor v243.11; revisión completa de Rendiciones): las notificaciones de fondos ya las acepta el servidor
+  (TITULOS_PUSH) y el pago detectado avisa con `rdAvisar` (correo y notificación). `sfPagosAuto` usa cada orden de pago una vez (los
+  pagados a mano apartan una del mismo monto), busca desde el pedido (`sfFecha`) y devuelve -1/-2/-3 si falló, si ya busca o sin señal;
+  el servidor no entrega reversas. El fondo de una rendición es de la misma persona y la devuelta después del cierre lo conserva
+  (`sfValidoPara`); lo rendido no cuenta borradores (`sfRendiciones`; `sfRendTodas` para la lista). `sfPuedeContab` como `puedeContab`
+  (sin `aprobeJef`, `contPropiaOk`). Los fondos pendientes suman en `tbPendRd`, «Para hoy», la agenda (`fondo: true`; el servidor dice
+  «Fondo…») y los cuadros de Contabilidad (`sfContHTML(F)`). A: «No» sigue disponible; con un fondo pagado con saldo
+  (`sfSinNo`) avisa que Contabilidad decide si se reembolsa o se descuenta, y la rendición de un fondo va contra la 110106 (`ctaF` en `rdAsiento`). B: «Retirar solicitud» (`rdSfRetirar`, `anulada.retirada`,
+  permitido por el servidor en «enviada») y Contabilidad rechaza en enviada, revcont y por pagar (`sfPuedeRechCont`, `rechazoPor`).
+  La tarjeta del fondo por rendir no cuenta el asiento de un fondo sin pagar (`fdEsAsFondo`, `fdFondoPend`; servidor `esAsientoFondo`).
   Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
   (vista rdcol, rdColClick; escribe celda por celda en el Excel de _maestros con la API de Excel). Desde la v183, antes de
   `disConfHTML`: datos por corregir (`rdcItems` junta lo que falta, lo pedido al revisar y las reglas contables; `rdcResumenHTML` es el

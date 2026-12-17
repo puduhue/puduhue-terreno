@@ -39,7 +39,7 @@ export function validarAgenda(b, dominio) {
   const corr = L => [...new Set((Array.isArray(L) ? L : []).map(x => String(x || "").trim().toLowerCase()).filter(x => x.endsWith(dominio)))].slice(0, 6);
   const txt = (x, n) => String(x == null ? "" : x).slice(0, n);
   const fecha = x => { const s = txt(x, 40); return isNaN(Date.parse(s)) ? "" : s; };
-  const aprobar = (Array.isArray(b.aprobar) ? b.aprobar : []).slice(0, 400).map(x => ({ para: corr(x.para), rid: txt(x.rid, 40), rol: x.rol === "cont" ? "cont" : "jef", persona: txt(x.persona, 80), periodo: txt(x.periodo, 7), total: txt(x.total, 20), desde: fecha(x.desde) })).filter(x => x.para.length && x.rid && x.desde);
+  const aprobar = (Array.isArray(b.aprobar) ? b.aprobar : []).slice(0, 400).map(x => ({ para: corr(x.para), rid: txt(x.rid, 40), rol: x.rol === "cont" ? "cont" : "jef", persona: txt(x.persona, 80), periodo: txt(x.periodo, 7), total: txt(x.total, 20), desde: fecha(x.desde), fondo: x.fondo === true })).filter(x => x.para.length && x.rid && x.desde);
   const enviar = (Array.isArray(b.enviar) ? b.enviar : []).slice(0, 600).map(x => ({ para: corr(x.para), rid: txt(x.rid, 40), estado: x.estado === "observada" ? "observada" : "borrador", persona: txt(x.persona, 80), periodo: txt(x.periodo, 7), docs: Math.max(0, Math.min(999, +x.docs || 0)), total: txt(x.total, 20), desde: fecha(x.desde) })).filter(x => x.para.length && x.rid && /^\d{4}-\d{2}$/.test(x.periodo));
   return { generado: new Date().toISOString(), aprobar, enviar };
 }
@@ -53,10 +53,16 @@ export function armarRecordatorios(agenda, ahora = new Date()) {
   const porRol = {};
   for (const x of agenda.aprobar || []) {
     const n = dias(x.desde, t); if (n < DIAS_ESPERA) continue;
-    for (const c of x.para) { const k = c + "|" + x.rol; (porRol[k] = porRol[k] || { para: c, rol: x.rol, L: [] }).L.push({ ...x, n }); }
+    for (const c of x.para) { const k = c + "|" + x.rol + "|" + (x.fondo ? "f" : "r"); (porRol[k] = porRol[k] || { para: c, rol: x.rol, fondo: !!x.fondo, L: [] }).L.push({ ...x, n }); } /* v243.11: los fondos van aparte */
   }
   for (const g of Object.values(porRol)) {
     const L = g.L.sort((a, b) => b.n - a.n), cont = g.rol === "cont";
+    if (g.fondo) { /* v243.11: fondos pedidos en la app */
+      const x = L[0];
+      out.push(L.length === 1 ? { para: g.para, tipo: g.rol, titulo: cont ? "Fondo esperando contabilización" : "Fondo esperando tu aprobación", texto: `${x.persona}${x.total ? " · " + x.total : ""} · ${cont ? "espera" : "pedido"} ${haceTxt(x.n)}.`, url: `./?rd=${encodeURIComponent(x.rid)}`, etiqueta: "rec-f" + g.rol }
+        : { para: g.para, tipo: g.rol, titulo: cont ? `${L.length} fondos esperando contabilización` : `${L.length} fondos esperando tu aprobación`, texto: `Esperan ${DIAS_ESPERA} días o más: ${listaNombres(L.map(x => `${x.persona} (${x.n} días)`))}.`, url: `./?rdtab=${g.rol}`, etiqueta: "rec-f" + g.rol });
+      continue;
+    }
     if (L.length === 1) {
       const x = L[0];
       out.push({ para: g.para, tipo: g.rol, titulo: cont ? "Rendición esperando revisión contable" : "Rendición esperando tu aprobación", texto: `${x.persona} · ${mesTxt(x.periodo).replace(/^./, c => c.toUpperCase())}${x.total ? " · " + x.total : ""} · ${cont ? "espera" : "enviada"} ${haceTxt(x.n)}.`, url: `./?rd=${encodeURIComponent(x.rid)}`, etiqueta: "rec-" + g.rol });
