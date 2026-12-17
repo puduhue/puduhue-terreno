@@ -457,7 +457,7 @@ function ordGuardarCache(){if(!ME)return;ordLs.set(ORD_YO_K,JSON.stringify({corr
 /* al abrir la app con cuenta: ¿está en la lista de acceso de Ordeña? (una vez por sesión) */
 /* v272: la notificación de un «No cumple» abre Ordeña › Hallazgos (?ord=hall) */
 (()=>{try{const u=new URL(location.href),v=u.searchParams.get("ord");if(v&&!u.searchParams.get("k")){u.searchParams.delete("ord");history.replaceState(history.state,"",u.pathname+u.search+u.hash);sessionStorage.setItem("pdh-ord-abrir",v)}}catch(e){}})();
-function ordAbrir(t){ORD.tab=ORD_TABS.some(x=>x[0]===t)?t:"hoy";if(t==="hall")ORD.hEst="abierto";go("ord")}
+function ordAbrir(t){const gen=t==="gen";if(gen)t="inf";ORD.tab=ORD_TABS.some(x=>x[0]===t)?t:"hoy";if(t==="hall")ORD.hEst="abierto";go("ord");if(gen)setTimeout(()=>{const e=document.getElementById("odnGen");if(e)e.scrollIntoView({block:"start"})},300)} /* v293: ?ord=gen, el informe de generadores */
 function ordAbrirPendiente(){let v=null;try{v=sessionStorage.getItem("pdh-ord-abrir");if(v)sessionStorage.removeItem("pdh-ord-abrir")}catch(e){}if(v&&ordYo())ordAbrir(v)}
 async function ordRevisarAcceso(){
   if(ORD.revisado||!CUENTA||!ME||navigator.onLine===false)return;ORD.revisado=true;
@@ -681,7 +681,90 @@ function ordInfHTML(){
       <div class="btns odn-ib"><button class="btn pri" data-a="odnPdf">Informe PDF</button><button class="btn" data-a="odnXlsDia">Excel</button></div></div>
     <section class="card odn-inf"><h2>Informe diario · ${uno?esc(uno.nombre):"Consolidado"} · <span class="odn-nw">${fmtD(f)}</span></h2><p class="note">${ok} de ${D.length*4} controles completos · ${hall.length} hallazgo${hall.length!==1?"s":""} en el día</p>
       <div class="odn-tw"><table class="odn-t"><thead><tr><th class="l">Sala</th><th>AM antes</th><th>AM después</th><th>PM antes</th><th>PM después</th><th>Cumpl.</th></tr></thead><tbody>${D.map(x=>`<tr><td class="l"><b>${esc(x.s.nombre)}</b></td>${x.slots.map(s=>`<td><span class="odn-chip ${s.cls}" title="${esc(s.txt)}">${ordSym(s.cls)}</span></td>`).join("")}<td><b>${ordPct(x.pct)}</b></td></tr>`).join("")}</tbody></table></div>
-      ${det}<h3 class="odn-ih">Hallazgos del día</h3>${hall.length?hall.map(h=>`<article class="odn-hall">${ordImg(h.it.foto,"odn-hth",ordTxt(h.k))}<div class="b"><b class="w">${esc(ordTxt(h.k))}</b><span class="m">Sala ${esc(h.r.sala)} · ${h.r.turno} · ${ORD_PARTE[h.k[0]]}</span><blockquote>${esc(h.it.obs||"")}</blockquote></div></article>`).join(""):`<p class="note">Sin hallazgos en esta fecha.</p>`}</section>`}
+      ${det}<h3 class="odn-ih">Hallazgos del día</h3>${hall.length?hall.map(h=>`<article class="odn-hall">${ordImg(h.it.foto,"odn-hth",ordTxt(h.k))}<div class="b"><b class="w">${esc(ordTxt(h.k))}</b><span class="m">Sala ${esc(h.r.sala)} · ${h.r.turno} · ${ORD_PARTE[h.k[0]]}</span><blockquote>${esc(h.it.obs||"")}</blockquote></div></article>`).join(""):`<p class="note">Sin hallazgos en esta fecha.</p>`}</section>${ordGenHTML()}`}
+
+/* ---------- v293: informe de generadores (prueba semanal de los viernes: A16 inicio en la mañana, B10 cierre en la tarde) ---------- */
+const ordUltViernes=f=>{const d=ordPF(f);d.setDate(d.getDate()-((d.getDay()+2)%7));return d.getFullYear()+"-"+ordP2(d.getMonth()+1)+"-"+ordP2(d.getDate())};
+function ordGenRango(){if(!ORD.gHasta)ORD.gHasta=ordUltViernes(today());if(!ORD.gDesde)ORD.gDesde=ORD.gHasta;const a=ORD.gDesde,b=ORD.gHasta;return a<=b?[a,b]:[b,a]}
+function ordGenViernes(desde,hasta){const L=[];const d=ordPF(desde),h=ordPF(hasta);d.setDate(d.getDate()+((5-d.getDay()+7)%7));
+  for(;d<=h;d.setDate(d.getDate()+7)){const f=d.getFullYear()+"-"+ordP2(d.getMonth()+1)+"-"+ordP2(d.getDate());if(ordAplica("A16",f,"AM"))L.push(f)}return L}
+const ORD_GEN_RES={C:["Cumple","C"],NC:["No cumple","N"],na:["N/A","NA"],sc:["Sin cierre","P"],no:["Sin control","NA"]};
+function ordGenFila(s,f){const a=ordReg(s.id,f,"AM"),b=ordReg(s.id,f,"PM"),i=a&&a.items.A16,c=b&&b.items.B10,mi=(i&&i.medida)||{},mc=(c&&c.medida)||{};
+  const hIni=ordHoras(mi.horas)!==null?ordHoras(mi.horas):ordHoras(mc.inicio),kIni=ordKwh(mi.kwh)!==null?ordKwh(mi.kwh):ordKwh(mc.kwhIni),hFin=ordHoras(mc.horas),kFin=ordKwh(mc.kwh);
+  const hDia=hIni!==null&&hFin!==null?Math.round((hFin-hIni)*10)/10:null,kDia=kIni!==null&&kFin!==null?Math.round((kFin-kIni)*10)/10:null;
+  const res=c?{C:"C",NC:"NC",NA:"na"}[c.estado]||"no":i?(i.estado==="NC"?"NC":i.estado==="NA"?"na":"sc"):"no"; /* sin B10: «No cumple» si en la mañana no partió; si no, «Sin cierre» */
+  const quien=(r,S)=>{const p=r&&r.partes&&r.partes[S];return p?`${p.completadoPor||"-"}${p.horaRegistro?" ("+p.horaRegistro+")":""}`:""};
+  return{s,f,i,c,hIni,hFin,hDia,kIni,kFin,kDia,res,obs:[i&&i.obs?"Inicio: "+i.obs:"",c&&c.obs?"Cierre: "+c.obs:""].filter(Boolean).join(" · "),qi:quien(a,"A"),qc:quien(b,"B")}}
+function ordGenDatos(){const [desde,hasta]=ordGenRango(),V=ordGenViernes(desde,hasta),S=ORD.gSala?ordVisibles().filter(s=>s.id===ORD.gSala):ordVisibles();
+  const F=[];V.forEach(f=>S.forEach(s=>F.push(ordGenFila(s,f))));
+  const n=k=>F.filter(x=>x.res===k).length,hs=F.map(x=>x.hDia).filter(x=>x!==null&&x>=0),ks=F.map(x=>x.kDia).filter(x=>x!==null&&x>=0),sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*10)/10;
+  return{desde,hasta,V,S,F,cumple:n("C"),noCumple:n("NC"),incompl:n("sc")+n("no"),hTot:sum(hs),hProm:hs.length?Math.round(sum(hs)/hs.length*10)/10:null,kTot:sum(ks),kProm:ks.length?Math.round(sum(ks)/ks.length*10)/10:null}}
+const ordGenRangoTxt=G=>G.V.length===1?`Viernes ${fmtD(G.V[0])}`:`${fmtD(G.desde)} al ${fmtD(G.hasta)} · ${G.V.length} viernes`;
+function ordGenHTML(){const [desde,hasta]=ordGenRango(),vs=ordVisibles(),y=ordYo()||{},G=ordGenDatos();
+  const fila=x=>{const [t,k]=ORD_GEN_RES[x.res];return `<tr><td class="l"><b>${esc(x.s.nombre)}</b>${G.V.length>1?`<small class="note"> · ${esc(fmtD(x.f).slice(0,5))}</small>`:""}</td><td>${esc(x.hDia===null?"–":ordHorasTxt(x.hDia))}</td><td>${esc(x.kDia===null?"–":ordKwhTxt(x.kDia))}</td><td><span class="odn-chip ${{C:"ok",N:"bad",P:"warn",NA:"na"}[k]}">${esc(t)}</span></td></tr>`};
+  return `<section class="card odn-inf odn-gen" id="odnGen"><h2>Informe de generadores</h2><p class="note">La prueba semanal de los viernes: horas y kWh de la mañana y de la tarde, si funcionó al menos ${ORD_GEN_MIN} horas, observaciones y fotos del panel.</p>
+    <div class="odn-hf odn-if"><div class="f"><label for="odnGDesde">Desde</label><input type="date" id="odnGDesde" value="${desde}" max="${today()}"></div><div class="f"><label for="odnGHasta">Hasta</label><input type="date" id="odnGHasta" value="${hasta}" max="${today()}"></div>
+      <div class="f"><label for="odnGSala">Sala</label><select id="odnGSala">${vs.length>1?`<option value="">${y.rol==="enc"?"Mis salas":"Todas"}</option>`:""}${vs.map(s=>`<option value="${esc(s.id)}" ${ORD.gSala===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div>
+      <div class="btns odn-ib"><button class="btn pri" data-a="odnGenPdf">Informe PDF</button><button class="btn" data-a="odnGenXls">Excel</button></div></div>
+    ${G.V.length?`<p class="note">${esc(ordGenRangoTxt(G))} · ${G.cumple} ${G.cumple===1?"cumplió":"cumplieron"}, ${G.noCumple} no, ${G.incompl} sin control completo</p><div class="odn-tw"><table class="odn-t"><thead><tr><th class="l">Sala</th><th>Horas del día</th><th>kWh del día</th><th>Resultado</th></tr></thead><tbody>${G.F.map(fila).join("")}</tbody></table></div>`
+      :`<p class="note">No hay viernes con prueba del generador en esas fechas (desde el ${fmtD(ORD_DESDE.A16)}).</p>`}</section>`}
+async function ordGenPdf(){const G=ordGenDatos();if(!G.V.length){toast("No hay viernes con prueba del generador en esas fechas.");return}
+  const uno=ORD.gSala?ordSalaDe(ORD.gSala):null,{jsPDF}=window.jspdf,d=new jsPDF({unit:"mm",format:"a4"}),L=15,W=180;let y=10;
+  const nueva=()=>{d.addPage();y=15},chk=h=>{if(y+h>282)nueva()};
+  const AZ=[44,76,164],COL={C:[30,110,50],P:[150,110,20],N:[170,40,40],NA:[110,110,110]},FILL={C:[226,240,224],P:[244,236,206],N:[246,222,222],NA:[236,238,240]};
+  const titulo=t=>{chk(14);d.setFont("helvetica","bold");d.setFontSize(12);d.setTextColor(...AZ);d.text(t,L,y);d.setTextColor(0);y+=6.5};
+  const chip=(t,k,x,w,yy)=>{d.setFillColor(...(FILL[k]||[245,245,245]));d.roundedRect(x+1,yy-3.6,w-2,5,1.2,1.2,"F");d.setFont("helvetica","bold");d.setFontSize(7.6);d.setTextColor(...(COL[k]||[130,130,130]));d.text(t,x+w/2,yy,{align:"center"});d.setTextColor(0);d.setFont("helvetica","normal")};
+  const H=n=>n===null?"–":ordHorasTxt(n),K=n=>n===null?"–":ordKwhTxt(n);
+  /* encabezado */
+  try{d.addImage(MARCA,"PNG",L,y,22.5,20.3)}catch(e){}
+  d.setFont("helvetica","bold");d.setFontSize(15);d.setTextColor(...AZ);d.text("Informe de generadores",L+28,y+9);
+  d.setFont("helvetica","normal");d.setFontSize(10);d.setTextColor(90);d.text(`${uno?"Sala "+uno.nombre:"Todas las salas"} · ${ordGenRangoTxt(G)}`,L+28,y+15);d.setTextColor(0);y+=27;
+  d.setFontSize(8.8);d.setTextColor(70);d.text(d.splitTextToSize(`Prueba semanal: los viernes se anotan las horas del horómetro y los kWh del medidor antes de ordeñar en la mañana (inicio) y después de ordeñar en la tarde (cierre). Debe funcionar al menos ${ORD_GEN_MIN} horas en el día.`,W),L,y);d.setTextColor(0);y+=11;
+  /* recuadro */
+  chk(30);d.setFillColor(242,245,248);d.roundedRect(L,y-2,W,25,2,2,"F");
+  d.setFontSize(8.5);d.setTextColor(90);d.text(`Pruebas que cumplieron (${ORD_GEN_MIN} h o más)`,L+4,y+3);d.setFont("helvetica","bold");d.setFontSize(22);d.setTextColor(...AZ);d.text(`${G.cumple} de ${G.F.length}`,L+4,y+13);d.setFont("helvetica","normal");
+  [["No cumplieron",String(G.noCumple),G.noCumple?COL.N:[90,90,90]],["Sin control completo",String(G.incompl),G.incompl?COL.P:[90,90,90]],["Horas en total",H(G.hTot),AZ],["kWh en total",K(G.kTot),AZ]].forEach(([t,n,c],i)=>{const x=L+62+i*29.5;
+    d.setFillColor(255);d.roundedRect(x,y,28,19,1.5,1.5,"F");d.setFont("helvetica","bold");d.setFontSize(n.length>8?9.5:12.5);d.setTextColor(...c);d.text(n,x+14,y+9,{align:"center"});d.setFont("helvetica","normal");d.setFontSize(6.8);d.setTextColor(70);d.text(d.splitTextToSize(t,26),x+14,y+14,{align:"center"})});
+  d.setTextColor(0);y+=27;
+  if(G.hProm!==null||G.kProm!==null){d.setFontSize(8.8);d.setTextColor(70);d.text(`Promedio por prueba: ${H(G.hProm)} y ${K(G.kProm)}.`,L,y);d.setTextColor(0);y+=7}
+  /* por viernes */
+  const cols=[{t:"Sala",w:30},{t:"Horómetro inicio",w:22,c:1},{t:"Horómetro cierre",w:22,c:1},{t:"Horas del día",w:20,c:1},{t:"kWh inicio",w:22,c:1},{t:"kWh cierre",w:22,c:1},{t:"kWh del día",w:20,c:1},{t:"Resultado",w:22,c:1}];
+  const thead=()=>{chk(10);d.setFillColor(228,234,248);d.rect(L,y-4.5,W,8.5,"F");d.setFont("helvetica","bold");d.setFontSize(7.4);let x=L;cols.forEach(c=>{const t=d.splitTextToSize(c.t,c.w-2);if(c.c)d.text(t,x+c.w/2,y-1,{align:"center"});else d.text(t,x+1.5,y-1);x+=c.w});d.setFont("helvetica","normal");y+=6};
+  for(const f of G.V){const FF=G.F.filter(x=>x.f===f);
+    chk(30);d.setFont("helvetica","bold");d.setFontSize(10);d.setFillColor(242,245,248);d.rect(L,y,W,6.5,"F");d.text(osDiaTxt(f)+" de "+f.slice(0,4),L+2,y+4.6);y+=11;thead();
+    FF.forEach(x=>{const [rt,rk]=ORD_GEN_RES[x.res],ex=[x.qi?"Inicio: "+x.qi:"",x.qc?"Cierre: "+x.qc:""].filter(Boolean).join(" · ")+(x.obs?" · "+x.obs:"");
+      d.setFontSize(7.4);const el=ex?d.splitTextToSize(ex,W-4):[];const h=6.2+el.length*3.1;if(y+h>282){nueva();thead()}
+      let xx=L;d.setFont("helvetica","bold");d.setFontSize(8.4);d.text(d.splitTextToSize(x.s.nombre,cols[0].w-2)[0],xx+1.5,y+1);xx+=cols[0].w;d.setFont("helvetica","normal");
+      [H(x.hIni),H(x.hFin),H(x.hDia),K(x.kIni),K(x.kFin),K(x.kDia)].forEach((v,i)=>{const c=cols[i+1];if(i===2||i===5)d.setFont("helvetica","bold");d.setTextColor(v==="–"?150:(i===2&&x.hDia!==null&&x.hDia<ORD_GEN_MIN)?170:0,v==="–"?150:(i===2&&x.hDia!==null&&x.hDia<ORD_GEN_MIN)?40:0,v==="–"?150:(i===2&&x.hDia!==null&&x.hDia<ORD_GEN_MIN)?40:0);d.text(v,xx+c.w/2,y+1,{align:"center"});d.setTextColor(0);d.setFont("helvetica","normal");xx+=c.w});
+      chip(rt,rk,xx,cols[7].w,y+1);
+      if(el.length){d.setFont("helvetica","italic");d.setFontSize(7.4);d.setTextColor(100);d.text(el,L+1.5,y+5,{lineHeightFactor:1.2});d.setTextColor(0);d.setFont("helvetica","normal")}
+      d.setDrawColor(225);d.line(L,y+h-2.4,L+W,y+h-2.4);d.setDrawColor(0);y+=h});
+    y+=5}
+  /* por sala (con más de un viernes) */
+  if(G.V.length>1){titulo("Por sala");const cS=[44,30,26,26,27,27],head=["Sala","Viernes con control","Cumplió","No cumplió","Horas (promedio)","kWh (promedio)"];
+    const fl=(cells,b,fill)=>{chk(7);let x=L;if(fill){d.setFillColor(...fill);d.rect(L,y-4.2,W,6.5,"F")}d.setFontSize(8.3);cells.forEach((c,i)=>{d.setFont("helvetica",b||i===0?"bold":"normal");d.text(String(c),i===0?x+1.5:x+cS[i]/2,y,i===0?{}:{align:"center"});x+=cS[i]});d.setDrawColor(225);d.line(L,y+2.3,L+W,y+2.3);d.setDrawColor(0);y+=6.5};
+    fl(head,true,[228,234,248]);
+    G.S.forEach(s=>{const X=G.F.filter(x=>x.s.id===s.id),hs=X.map(x=>x.hDia).filter(v=>v!==null&&v>=0),ks=X.map(x=>x.kDia).filter(v=>v!==null&&v>=0),pr=a=>a.length?Math.round(a.reduce((p,q)=>p+q,0)/a.length*10)/10:null;
+      fl([s.nombre,X.filter(x=>x.res!=="no").length+" de "+X.length,X.filter(x=>x.res==="C").length,X.filter(x=>x.res==="NC").length,H(pr(hs)),K(pr(ks))],false,null)});
+    y+=5}
+  /* fotos del panel */
+  const FT=G.F.filter(x=>(x.i&&x.i.foto)||(x.c&&x.c.foto));
+  if(FT.length){titulo("Fotos del panel");const cw=88,ph=33;let col=0;
+    for(const x of FT){if(col===0)chk(ph+12);const x0=L+col*(cw+4);
+      d.setFont("helvetica","bold");d.setFontSize(8.4);d.text(`${x.s.nombre} · ${fmtD(x.f).slice(0,5)}`,x0,y);d.setFont("helvetica","normal");d.setFontSize(7.2);d.setTextColor(100);d.text("Inicio (mañana)",x0,y+ph+5);d.text("Cierre (tarde)",x0+44,y+ph+5);d.setTextColor(0);
+      for(const [it,dx] of [[x.i,0],[x.c,44]]){d.setFillColor(240,242,245);d.rect(x0+dx,y+1.5,42,ph,"F");try{if(it&&it.foto)d.addImage(await ordImgJpeg(await ordFotoUrl(it.foto)),"JPEG",x0+dx,y+1.5,42,ph)}catch(e){}}
+      col++;if(col===2){col=0;y+=ph+10}}
+    if(col)y+=ph+10}
+  /* pie */
+  const n=d.getNumberOfPages(),yo=(ORD.yo&&ORD.yo.nombre)||(typeof ME!=="undefined"&&ME&&ME.nombre)||"";
+  for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});d.text(`Generado en Puduhue Terreno${yo?" por "+yo:""} · ${fmtD(today())} ${ordHora()}`,L,289);d.setTextColor(0)}
+  await compartirBlob(d.output("blob"),`Informe_generadores_${uno?ordNomArch(uno.nombre):"Todas"}_${G.V.length===1?G.V[0]:G.desde+"_"+G.hasta}.pdf`,"Informe PDF listo.")}
+async function ordGenXls(){const G=ordGenDatos();if(!G.V.length){toast("No hay viernes con prueba del generador en esas fechas.");return}
+  const uno=ORD.gSala?ordSalaDe(ORD.gSala):null,wb=XLSX.utils.book_new(),n=v=>v===null?"":v;
+  const aoa=[["Fecha","Sala","Horómetro inicio (h)","Horómetro cierre (h)","Horas del día","kWh inicio","kWh cierre","kWh del día","Resultado","Control de la mañana","Control de la tarde","Observaciones"]].concat(
+    G.F.map(x=>[fmtD(x.f),x.s.nombre,n(x.hIni),n(x.hFin),n(x.hDia),n(x.kIni),n(x.kFin),n(x.kDia),ORD_GEN_RES[x.res][0],x.qi,x.qc,x.obs]));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=[11,16,12,12,10,11,11,10,12,22,22,50].map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,"Generadores");
+  await compartirBlob(new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`Generadores_${uno?ordNomArch(uno.nombre):"Todas"}_${G.V.length===1?G.V[0]:G.desde+"_"+G.hasta}.xlsx`,"Excel listo.")}
 /* PDF sin plugins: tablas dibujadas con jsPDF */
 function ordPdfTabla(doc,y,anchos,head,filas,colorDe){const x0=14,lh=4,pd=1.6;
   const fila=(cel,cab,i)=>{doc.setFont("helvetica",cab?"bold":"normal");doc.setFontSize(cab?8.5:8.5);
@@ -897,9 +980,12 @@ document.addEventListener("change",e=>{if(view!=="ord"||ORD_SALA)return;const t=
   else if(t.id==="odnRDesde"||t.id==="odnRHasta"){if(!v)return;if(t.id==="odnRDesde")ORD.rDesde=v;else ORD.rHasta=v;ordAsegurar(ORD.rDesde<ORD.rHasta?ORD.rDesde:ORD.rHasta,ORD.rHasta);render()}
   else if(t.id==="odnRTurno"){ORD.rTurno=v;render()}
   else if(t.id==="odnIFecha"){if(!v)return;ORD.iFecha=v;ordAsegurar(v,v);render()}
-  else if(t.id==="odnICampo"){ORD.iCampo=v;render()}});
+  else if(t.id==="odnICampo"){ORD.iCampo=v;render()}
+  else if(t.id==="odnGDesde"||t.id==="odnGHasta"){if(!v)return;if(t.id==="odnGDesde")ORD.gDesde=v;else ORD.gHasta=v;ordAsegurar(ORD.gDesde<ORD.gHasta?ORD.gDesde:ORD.gHasta,ORD.gHasta>ORD.gDesde?ORD.gHasta:ORD.gDesde);render()} /* v293 */
+  else if(t.id==="odnGSala"){ORD.gSala=v;render()}});
 /* acciones (onClickAccion pasa aquí «ord» y todo lo que empieza con «odn») */
 async function ordClick(A,b){const d=b.dataset||{};
+  if(A==="odnGenPdf"||A==="odnGenXls"){try{await ordAsegurar(...ordGenRango());await (A==="odnGenPdf"?ordGenPdf():ordGenXls())}catch(e){console.error(e);toast(A==="odnGenPdf"?"No se pudo armar el PDF.":"No se pudo armar el Excel.")}return true} /* v293 */
   if(A==="ord"||A==="odnIr"){go("ord");return true}
   /* modo sala */
   if(A==="odnSEst"){if(!OS.d||osRO())return true;const k=d.k,it=OS.d.items[k]=OS.d.items[k]||{};it.estado=it.estado===d.v?undefined:d.v;
@@ -949,5 +1035,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="292";
+window.MODV=window.MODV||{};window.MODV["ordena"]="293";
 window.MOD_ORDENA=true;

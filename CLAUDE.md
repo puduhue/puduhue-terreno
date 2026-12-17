@@ -79,6 +79,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     «No cumple». El generador pide también los kWh del medidor (`medida.kwh`, `ordKwh`; obligatorios con «Cumple», como las horas) y
     B10 trae los de la mañana (`kwhIni`, `osKwhIni`) y muestra los kWh del día (`ordKwhDia`, `osKwhDifTxt`; menores que los de la
     mañana, `osKwhMal`, no deja enviar).
+    Desde la v293, Informes › «Informe de generadores» (`ordGenHTML`, PDF `ordGenPdf`, Excel `ordGenXls`; acciones `odnGenPdf` y
+    `odnGenXls`): por cada viernes con prueba (`ordGenViernes`, desde `ORD_DESDE.A16`) y sala (`ordGenFila`): horómetro y kWh de inicio
+    (A16) y de cierre (B10), horas y kWh del día y resultado (`ORD_GEN_RES`: Cumple, No cumple, N/A, Sin cierre, Sin control), quién
+    hizo cada control, observaciones y fotos del panel; resumen (`ordGenDatos`) y, con más de un viernes, «Por sala». Fechas y sala en
+    `ORD.gDesde`, `ORD.gHasta`, `ORD.gSala` (por defecto el último viernes, `ordUltViernes`). `?ord=gen` abre Informes en el informe.
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
