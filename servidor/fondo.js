@@ -14,7 +14,7 @@
     FINN_PARAMS_FONDO   parámetros extra del Libro Mayor (ej.: PARAMWEBREPORT_Empresa=2).
   v243.8: líneas sin persona asignadas a mano. En la 110105 (fondo fijo), desde 2026, las rendiciones y los ajustes entran a
   Finnegans sin organización (el nombre solo en la descripción): la persona veía lo pagado sin lo rendido. La lista
-  «Apps de terreno/_config/Fondo_asignaciones.json» { lineas: [{ cuenta, doc, debe | haber | monto, texto?, rut, nota? }] } dice
+  «Apps de terreno/_config/Fondo_asignaciones.json» { lineas: [{ cuenta, doc, debe | haber | monto, texto?, rut | org, nota? }] } dice
   de quién es cada línea sin organización (asignar); se lee cada 5 minutos. Nombres y RUT quedan en OneDrive, no aquí.
 */
 /* v138 (B-15): Contabilidad = variable CORREOS_CONTAB de Cloudflare (separados por coma); el código público ya no trae correos */
@@ -145,8 +145,8 @@ export function validarAsignaciones(b) {
   const L = Array.isArray(b && b.lineas) ? b.lineas : Array.isArray(b) ? b : [];
   return L.slice(0, 500).map(e => {
     const m = e && e.monto != null && e.monto !== "" ? numero(e.monto) : e && e.haber != null && e.haber !== "" ? -numero(e.haber) : e && e.debe != null && e.debe !== "" ? numero(e.debe) : NaN;
-    return { cuenta: String((e && e.cuenta) || "").trim(), doc: normTxt(e && e.doc), m: Math.round(m), texto: normTxt(e && e.texto), rut: String((e && e.rut) || "").trim() };
-  }).filter(e => e.doc && isFinite(e.m) && e.m !== 0 && normRut(e.rut).length >= 7);
+    return { cuenta: String((e && e.cuenta) || "").trim(), doc: normTxt(e && e.doc), m: Math.round(m), texto: normTxt(e && e.texto), rut: String((e && e.rut) || "").trim(), org: String((e && e.org) || "").trim().slice(0, 120) };
+  }).filter(e => e.doc && isFinite(e.m) && e.m !== 0 && (normRut(e.rut).length >= 7 || normTxt(e.org))); /* v243.9: rut u org */
 }
 export function asignar(movs, lista) {
   let n = 0; const usadas = new Set();
@@ -155,7 +155,11 @@ export function asignar(movs, lista) {
     const doc = normTxt((mv.x && mv.x.doc) || mv.ref || ""), todo = normTxt([mv.d, mv.x && mv.x.ds, mv.x && mv.x.dt].join(" "));
     const i = lista.findIndex((e, j) => !usadas.has(j) && (!e.cuenta || !mv.c || e.cuenta === mv.c) && (doc === e.doc || doc.startsWith(e.doc) && !/^\d/.test(doc.slice(e.doc.length))) && Math.round(mv.m) === e.m && (!e.texto || todo.includes(e.texto)));
     if (i < 0) continue;
-    usadas.add(i); mv.oc = lista[i].rut; mv.de = "asignada"; n++;
+    /* v243.9: toma la organización de otra línea de la misma persona (mismo nombre en Finnegans o mismo RUT), para quedar junto a
+       sus pagos también si no está en la lista de colaboradores; si no hay otra, usa el RUT y el nombre de la lista */
+    const e = lista[i], org = normTxt(e.org), rut = normRut(e.rut).length >= 7 ? normRut(e.rut) : "";
+    const her = (movs || []).find(x => x !== mv && x.de !== "asignada" && (normTxt(x.oc) || normTxt(x.on)) && ((org && normTxt(x.on) === org) || (rut && normRut(x.oc) === rut)));
+    usadas.add(i); mv.oc = her ? her.oc : e.rut; mv.on = her ? her.on : e.org; mv.de = "asignada"; n++;
   }
   return n;
 }

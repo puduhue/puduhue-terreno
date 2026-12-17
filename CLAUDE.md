@@ -134,7 +134,8 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   mientras la lista no se cambie desde la app, vale la de «Apps de terreno»/_config/Ordena_avisos.json (`{ correos }`).
   Desde el v243.8, `fondo.js` asigna a mano las líneas de los fondos que entran a Finnegans sin organización (en la 110105, desde
   2026, las rendiciones y los ajustes van sin persona y la app sumaba lo pagado sin restar lo rendido): lista en «Apps de terreno»/
-  _config/Fondo_asignaciones.json (`{ lineas: [{ cuenta, doc, debe | haber | monto, texto?, rut }] }`; `validarAsignaciones`,
+  _config/Fondo_asignaciones.json (`{ lineas: [{ cuenta, doc, debe | haber | monto, texto?, rut | org }] }`; desde el v243.9 la línea toma la
+  organización de otra línea de la misma persona; `validarAsignaciones`,
   `asignar`, aplicada en `mayorFondo` después de la caché; se lee cada 5 minutos; `/fondo?diag=1` dice `asignadas`). Nombres y
   RUT van solo en ese archivo.
 - `manifest.json`, `icon-*.png`, `badge-96.png`: instalación y notificaciones.
