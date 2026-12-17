@@ -7,6 +7,8 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 296 | 2026-12-17 | [dc47a76](https://github.com/puduhue/puduhue-terreno/tree/dc47a76) | Rendiciones, revisión completa de los fondos pedidos en la app: notificaciones, detección del pago, pendientes y cuadros de Contabilidad, segregación, borradores, tarjeta del fondo; «No» con aviso si hay un fondo pagado con saldo; retirar o rechazar fondos trabados (servidor v243.11). |
+| 295 | 2026-12-17 | [dc47a76](https://github.com/puduhue/puduhue-terreno/tree/dc47a76) | Con «Tamaño de letra» grande, la barra de abajo ya no se corre al bajar en el iPhone; Rendiciones sin textos cortados con letra grande (salió junto con la v296). |
 | 294 | 2026-12-17 | [f7cc5fe](https://github.com/puduhue/puduhue-terreno/tree/f7cc5fe) | Rendiciones: el fondo pedido en la app se contabiliza como una rendición (110106/210205) y la app ve el pago de la nómina en Finnegans; al rendir, quien tiene fondos elige siempre de cuál son los gastos (servidor v243.7). |
 | 293 | 2026-12-17 | [03e41d8](https://github.com/puduhue/puduhue-terreno/tree/03e41d8) | Ordeña: «Informe de generadores» en Informes (PDF y Excel), con las horas y los kWh de cada prueba de los viernes, el resultado, quién la hizo, observaciones y fotos del panel. |
 | 292 | 2026-12-16 | [0c15752](https://github.com/puduhue/puduhue-terreno/tree/0c15752) | Ordeña: la foto es obligatoria solo con «No cumple» (opcional con «Cumple» y «N/A», salvo el generador); el generador pide también los kWh del medidor (servidor de Lechería v19). |
