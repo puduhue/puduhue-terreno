@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DEISJr0LuH1vEeT4NiwQP735E+dYJU7bbNj0on5MHcY=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-px2JFC+N69diXhXiimXJWo3dPla+ZLghA+A8RQuyy8s=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=294">
+<link rel="stylesheet" href="estilos.css?v=296">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="294";
+const APP_VER="296";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -1007,7 +1007,7 @@ function tbModDe(v){
   return null;
 }
 const tbMio=x=>!!(x&&ME&&x.creadoPor&&x.creadoPor.id&&x.creadoPor.id===ME.id);
-function tbPendRd(){try{return rdParaMi().length+misRend().filter(r=>!r.anulada&&r.estado==="observada").length}catch(e){return 0}}
+function tbPendRd(){try{return rdParaMi().length+misRend().filter(r=>!r.anulada&&r.estado==="observada").length+(typeof sfPorAprobar==="function"?sfPorAprobar().length+sfTodos().filter(sfPuedeContab).length:0)}catch(e){return 0}} /* v296: también los fondos */
 function tbSync(){
   let n=document.getElementById("tabbar");
   const ver=!!(loaded&&CUENTA&&ME&&TB_RAIZ[view]);
@@ -1496,7 +1496,7 @@ function letraAuto(){ /* iPhone: el tamaño de texto del sistema (Ajustes › Pa
     const fs=parseFloat(getComputedStyle(p).fontSize);p.remove();return fs>0?Math.min(1.25,Math.max(1,Math.round(fs/17*100)/100)):1}catch(e){return 1}}
 function letraFactor(){const v=DIS.letra||"auto";return v==="auto"?letraAuto():Math.min(1.25,Math.max(1,+v||1))}
 function letraAplicar(){if(!document.body)return;const z=letraFactor(),R=document.documentElement;
-  R.style.setProperty("--letra",String(z));R.classList.toggle("letra-gr",z>1.001);document.body.style.zoom=z>1.001?String(z):""}
+  R.style.setProperty("--letra",String(z));R.classList.toggle("letra-gr",z>1.001);document.body.style.zoom=""} /* v295: el zoom va en el contenido (estilos.css, «v295»), no en body: en el iPhone lo fijo dentro de algo con zoom se corría al bajar */
 function disLetraHTML(){const v=DIS.letra||"auto";
   return `<label class="tbop tbletra"><span class="tboi">${ICO_AA}</span><span><b>Tamaño de letra</b><small>${v==="auto"?"Según el teléfono":"Para toda la app en este equipo"}</small></span><select data-letra aria-label="Tamaño de letra">${LETRA.map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${t}</option>`).join("")}</select></label>`}
 document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset||t.dataset.letra===undefined)return;ev.stopImmediatePropagation();DIS.letra=t.value;disGuardar();letraAplicar();
@@ -2114,7 +2114,7 @@ document.addEventListener("drop",async e=>{if(!conArchivos(e))return;e.preventDe
   if(ok.length<fs.length)toast(`Se agregan ${ok.length} ${ok.length===1?"documento":"documentos"}; los archivos que no son fotos ni PDF se omiten.`);
   {const R=rdv,ks=[];for(const f of ok)ks.push(await rdAgregarDoc(R,f));rdTrasSubir(R,ks)}});
 /* v106 (M-01): mientras una de estas acciones está en curso (diálogo abierto, guardado, correo), otro toque no hace nada */
-const UNA_VEZ=new Set(["rdEnviar","rdAprobarJef","rdAprobarCont","rdDevolver","cbNuevo","exportar","actasXlsx","clXlsx","axXlsx","rdXlsx","rdImpUna","rdImpTodas"]),OCUPADO=new Set();
+const UNA_VEZ=new Set(["rdSfPedir","rdSfAprobar","rdSfRechazar","rdSfFinn","rdSfXls","rdSfMarcarCont","rdSfPagar","rdSfCerrar","rdSfRetirar","rdSfEliminar", /* v296: fondos */"rdEnviar","rdAprobarJef","rdAprobarCont","rdDevolver","cbNuevo","exportar","actasXlsx","clXlsx","axXlsx","rdXlsx","rdImpUna","rdImpTodas"]),OCUPADO=new Set();
 async function onClick(ev){
   const b=ev.target.closest("[data-a]");if(!b)return;
   const A=b.dataset.a;
@@ -3869,6 +3869,9 @@ function paraHoyItems(){
     const quienes=a=>esc(a.slice(0,3).map(r=>r.persona&&r.persona.nombre).filter(Boolean).join(", ")+(a.length>3?"…":""));
     if(apJ.length)L.push(phItem(ICO.receipt,`${apJ.length} ${apJ.length===1?"rendición espera":"rendiciones esperan"} tu aprobación`,quienes(apJ),`data-a="rdTabIr" data-t="jef"`,"urg"));
     if(apC.length)L.push(phItem(ICO.receipt,`${apC.length} ${apC.length===1?"rendición":"rendiciones"} para revisión contable`,quienes(apC),`data-a="rdTabIr" data-t="cont"`,"urg"));
+    if(typeof sfPorAprobar==="function"){const fJ=sfPorAprobar(),fC=sfTodos().filter(sfPuedeContab); /* v296: fondos */
+      if(fJ.length)L.push(phItem(ICO.receipt,`${fJ.length} ${fJ.length===1?"fondo espera":"fondos esperan"} tu aprobación`,quienes(fJ),`data-a="rdTabIr" data-t="jef"`,"urg"));
+      if(fC.length)L.push(phItem(ICO.receipt,`${fC.length} ${fC.length===1?"fondo por contabilizar":"fondos por contabilizar"}`,quienes(fC),`data-a="rdTabIr" data-t="cont"`,"urg"))}
     const dev=misRend().filter(r=>r.estado==="observada"),devIds=new Set(dev.map(r=>r.id));
     dev.forEach(r=>L.push(phItem(ICO.receipt,`${esc(rdTitulo(r))} · devuelta`,esc(r.comentario||"Corrige lo pedido y vuelve a enviarla."),`data-a="rdAbrir" data-id="${esc(r.id)}"`,"urg")));
     rdRecordatorios().filter(x=>!devIds.has(x.id)).forEach(x=>L.push(phItem(ICO.receipt,esc(x.t||x.m),x.t?esc(x.s||""):"",`data-a="rdAbrir" data-id="${esc(x.id)}"`,x.n==="b"?"urg":"av")));
@@ -4172,12 +4175,12 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=294"></script>
-<script src="modulos/bodega.js?v=294"></script>
-<script src="modulos/rendiciones.js?v=294"></script>
-<script src="modulos/actas-entrega.js?v=294"></script>
-<script src="modulos/ordena.js?v=294"></script>
-<script src="modulos/diseno.js?v=294"></script>
+<script src="modulos/checklist.js?v=296"></script>
+<script src="modulos/bodega.js?v=296"></script>
+<script src="modulos/rendiciones.js?v=296"></script>
+<script src="modulos/actas-entrega.js?v=296"></script>
+<script src="modulos/ordena.js?v=296"></script>
+<script src="modulos/diseno.js?v=296"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */
