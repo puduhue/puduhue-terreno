@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 297 | 2026-12-19 | [88e7f08](https://github.com/puduhue/puduhue-terreno/tree/88e7f08) | Rendiciones: la app reconoce un pago que junta varios fondos de la misma persona (la nómina pagó tres fondos en una transferencia) y los marca pagados. |
 | 296 | 2026-12-17 | [dc47a76](https://github.com/puduhue/puduhue-terreno/tree/dc47a76) | Rendiciones, revisión completa de los fondos pedidos en la app: notificaciones, detección del pago, pendientes y cuadros de Contabilidad, segregación, borradores, tarjeta del fondo; «No» con aviso si hay un fondo pagado con saldo; retirar o rechazar fondos trabados (servidor v243.11). |
 | 295 | 2026-12-17 | [dc47a76](https://github.com/puduhue/puduhue-terreno/tree/dc47a76) | Con «Tamaño de letra» grande, la barra de abajo ya no se corre al bajar en el iPhone; Rendiciones sin textos cortados con letra grande (salió junto con la v296). |
 | 294 | 2026-12-17 | [f7cc5fe](https://github.com/puduhue/puduhue-terreno/tree/f7cc5fe) | Rendiciones: el fondo pedido en la app se contabiliza como una rendición (110106/210205) y la app ve el pago de la nómina en Finnegans; al rendir, quien tiene fondos elige siempre de cuál son los gastos (servidor v243.7). |
