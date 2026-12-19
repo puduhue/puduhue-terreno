@@ -3877,14 +3877,22 @@ async function sfPagosAuto(forzar){
   try{const r=await srvFetch("/fondo/porpagar"+(forzar?"?forzar=1":""));const j=await r.json();if(!r.ok||!j||!j.ok)throw j||{};
     for(const p of j.personas||[]){const rut=normRut(p.rut),mis=sfTodos().filter(f=>normRut(f.persona&&f.persona.rut)===rut);
       /* cada orden de pago sirve para un solo fondo: las ya asignadas no se usan, y cada fondo pagado a mano aparta una del mismo monto */
-      const usados=new Set(mis.filter(f=>f.pago&&f.pago.m!=null).map(f=>clave({f:f.pago.f||f.pago.fecha,ref:f.pago.ref,m:f.pago.m})));
+      const usados=new Set(mis.filter(f=>f.pago&&f.pago.m!=null).map(f=>clave({f:f.pago.f||f.pago.fecha,ref:f.pago.ref,m:f.pago.m}))); /* v297: un pago junto queda con el monto del pago: lo apartan todos sus fondos */
       const cand=(p.pagos||[]).filter(x=>!usados.has(clave(x))).sort((a,b)=>String(a.f).localeCompare(String(b.f)));
       const toma=f=>{const k=cand.findIndex(x=>Math.abs(num(x.m)-sfMonto(f))<1&&String(x.f||"").slice(0,10)>=sfFecha(f));return k<0?null:cand.splice(k,1)[0]};
       mis.filter(f=>sfPagado(f)&&f.pago.m==null).sort((a,b)=>String(a.pago.fecha||"").localeCompare(String(b.pago.fecha||""))).forEach(toma);
       for(const f of mis.filter(sfPorPagar).sort((a,b)=>String(sfFecha(a)).localeCompare(String(sfFecha(b))))){
         const pg=toma(f);if(!pg)continue;
         f.pago={fecha:String(pg.f).slice(0,10),por:"Finnegans",auto:true,ref:pg.ref||"",f:pg.f,m:pg.m};rdHist(f,"fondo pagado",`orden de pago en Finnegans${pg.ref?" "+pg.ref:""}`);f.actualizado=new Date().toISOString();await saveRend(f);n++;
-        rdAvisar(f,"pagado","").catch(e=>console.warn("correo",e))}}} /* v296: correo y notificación a la persona (antes solo la notificación, que el servidor rechazaba) */
+        rdAvisar(f,"pagado","").catch(e=>console.warn("correo",e))}
+      /* v297: un pago que junta varios fondos de la persona (la nómina pagó tres fondos en una transferencia): la suma de dos o más
+         fondos por pagar, pedidos antes del pago, igual al monto del pago */
+      let resto=mis.filter(sfPorPagar).sort((a,b)=>String(sfFecha(a)).localeCompare(String(sfFecha(b))));
+      for(const x of cand.slice()){if(resto.length<2)break;const fx=String(x.f||"").slice(0,10),L=resto.filter(f=>sfFecha(f)<=fx).slice(0,12),obj=Math.round(num(x.m));
+        let sol=null;const busca=(i,sum,sel)=>{if(sol)return;if(sel.length>=2&&Math.abs(sum-obj)<1){sol=sel.slice();return}if(i>=L.length||sum>obj+1)return;sel.push(L[i]);busca(i+1,sum+sfMonto(L[i]),sel);sel.pop();busca(i+1,sum,sel)};
+        busca(0,0,[]);if(!sol)continue;cand.splice(cand.indexOf(x),1);resto=resto.filter(f=>!sol.includes(f));
+        for(const f of sol){f.pago={fecha:fx,por:"Finnegans",auto:true,ref:x.ref||"",f:x.f,m:x.m,junto:sol.map(z=>z.id)};rdHist(f,"fondo pagado",`orden de pago en Finnegans${x.ref?" "+x.ref:""}, junto con ${sol.length-1} ${sol.length===2?"fondo más":"fondos más"} (${fmtP(obj)})`);f.actualizado=new Date().toISOString();await saveRend(f);n++;
+          rdAvisar(f,"pagado","").catch(e=>console.warn("correo",e))}}}} /* v296: correo y notificación a la persona (antes solo la notificación, que el servidor rechazaba) */
   catch(e){console.warn("pagos de fondos",e);mal=true}
   finally{SF_PAG_ON=false}
   if(n){toast(n===1?"Un fondo quedó pagado: la app vio la orden de pago en Finnegans.":`${n} fondos quedaron pagados: la app vio las órdenes de pago en Finnegans.`);render()}
@@ -4059,4 +4067,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="296"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="297"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

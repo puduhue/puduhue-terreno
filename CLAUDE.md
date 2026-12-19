@@ -231,6 +231,8 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   (`sfSinNo`) avisa que Contabilidad decide si se reembolsa o se descuenta, y la rendición de un fondo va contra la 110106 (`ctaF` en `rdAsiento`). B: «Retirar solicitud» (`rdSfRetirar`, `anulada.retirada`,
   permitido por el servidor en «enviada») y Contabilidad rechaza en enviada, revcont y por pagar (`sfPuedeRechCont`, `rechazoPor`).
   La tarjeta del fondo por rendir no cuenta el asiento de un fondo sin pagar (`fdEsAsFondo`, `fdFondoPend`; servidor `esAsientoFondo`).
+  Desde la v297, `sfPagosAuto` también reconoce un pago igual a la suma de dos o más fondos por pagar de la misma persona, pedidos antes
+  del pago (la nómina pagó tres fondos en una transferencia); los marca pagados juntos (`pago.junto` con los ids).
   Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
   (vista rdcol, rdColClick; escribe celda por celda en el Excel de _maestros con la API de Excel). Desde la v183, antes de
   `disConfHTML`: datos por corregir (`rdcItems` junta lo que falta, lo pedido al revisar y las reglas contables; `rdcResumenHTML` es el
