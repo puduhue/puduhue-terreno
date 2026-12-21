@@ -3947,3 +3947,10 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 .colhs .colhe{display:flex;flex-wrap:wrap;gap:var(--ds-e1);margin-top:var(--ds-e1)}
 :is(#app,.modal) .colhs .colhe .ds-estado{white-space:normal;max-width:100%;text-align:left}
 .colhs p.colhn{margin:var(--ds-e3) 0 0}
+
+/* ---------- v299: Ordeña al día (copia en el teléfono), avisos que llegan y notificación de los generadores ---------- */
+#app .odn .odn-copia{font-size:var(--ds-f-nota)}
+.permaviso+.note.odn-eq{margin:var(--ds-e1) 0 0 28px;font-size:var(--ds-f-nota)}
+.note.odn-eq.odn-eq-no{color:var(--ds-aviso);font-weight:var(--ds-w-semi)}
+#app .odn-gena{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ds-e2);margin-top:var(--ds-e4)}
+#app .odn-gena small{color:var(--ds-sec)}
