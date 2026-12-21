@@ -3929,3 +3929,21 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
   html.letra-gr .rdsteps b{font-size:calc(13px / var(--letra,1))}
   html.letra-gr .rdsteps small{font-size:calc(11.5px / var(--letra,1));overflow-wrap:normal}
 }
+
+/* ---------- v298: detalle de la colación de un día ---------- */
+.coltope .coltd.colabre{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.coltope .coltd.colabre:active{background:var(--ds-suave)}
+.coltope .coltv{display:flex;align-items:center;justify-content:flex-end;gap:var(--ds-e1);margin-top:var(--ds-e1);font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi);color:var(--ds-enlace)}
+.coltope .coltv .ds-chev{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.coltope .coltd.colabre:hover .coltv{text-decoration:underline}}
+.colhs .colhc{margin:var(--ds-e2) 0 var(--ds-e3)}
+.colhs .ds-aviso{margin-bottom:var(--ds-e2)}
+.colhs .ds-seccion{margin-top:var(--ds-e4)}
+.colhs p.colhp{margin:0 0 var(--ds-e2);color:var(--ds-tinta);font-size:var(--ds-f-texto);line-height:1.45}
+.colhs p.colhp small{color:var(--ds-sec);font-size:var(--ds-f-nota)}
+.colhs .colhf{align-items:flex-start}
+.colhs .colhf .ds-fila-m{padding-top:2px}
+.colhs .colhf .ds-chev{align-self:center}
+.colhs .colhe{display:flex;flex-wrap:wrap;gap:var(--ds-e1);margin-top:var(--ds-e1)}
+:is(#app,.modal) .colhs .colhe .ds-estado{white-space:normal;max-width:100%;text-align:left}
+.colhs p.colhn{margin:var(--ds-e3) 0 0}

@@ -233,6 +233,12 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   La tarjeta del fondo por rendir no cuenta el asiento de un fondo sin pagar (`fdEsAsFondo`, `fdFondoPend`; servidor `esAsientoFondo`).
   Desde la v297, `sfPagosAuto` también reconoce un pago igual a la suma de dos o más fondos por pagar de la misma persona, pedidos antes
   del pago (la nómina pagó tres fondos en una transferencia); los marca pagados juntos (`pago.junto` con los ids).
+  Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
+  rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
+  personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
+  más personas. Cada día del recuadro «Colación sobre el tope», el aviso del documento y la nota del formulario abren la hoja
+  «Colación del …» (`colHoja`, acción `rdTopeDia`): suma, tope, personas y cada documento con su rendición y estado; se abre con
+  `rdAbrirDoc`.
   Desde la v117, cerca de la línea 1613: editar colaboradores y aprobadores
   (vista rdcol, rdColClick; escribe celda por celda en el Excel de _maestros con la API de Excel). Desde la v183, antes de
   `disConfHTML`: datos por corregir (`rdcItems` junta lo que falta, lo pedido al revisar y las reglas contables; `rdcResumenHTML` es el
