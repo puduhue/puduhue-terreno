@@ -454,15 +454,38 @@ const ordSalas=()=>ORD.salas||((ordCache()||{}).salas)||[];
 function ordVe(){return !!(CUENTA&&ME&&ordYo())}
 const ordAdmin=()=>{const y=ordYo();return !!(y&&y.rol==="admin")};
 function ordGuardarCache(){if(!ME)return;ordLs.set(ORD_YO_K,JSON.stringify({correo:meCorreo(),yo:ORD.yo,salas:ORD.salas,nAb:ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:((ordCache()||{}).nAb||0)}))}
+/* v299: copia de los controles en el teléfono (solo el texto de los últimos 45 días, sin fotos; se reemplaza en cada actualización)
+   para mostrar Ordeña al instante; se actualiza por detrás al abrir la app y, dentro de Ordeña, cada 5 minutos */
+const ORD_COPIA_K="panel:copia",ORD_DIAS=45,ORD_ACT_MIN=5*60e3;
+async function ordCopiaLeer(){try{const c=await ordIdb.get("kv",ORD_COPIA_K);return c&&ME&&c.correo===meCorreo()&&c.regs&&typeof c.regs==="object"?c:null}catch(e){return null}}
+function ordCopiaGuardar(){if(!ME)return;const d=ordAdd(today(),-ORD_DIAS),regs={};
+  for(const r of Object.values(ORD.regs))if(r&&r.id&&String(r.fecha||"")>=d)regs[r.id]=r;
+  try{ordIdb.put("kv",ORD_COPIA_K,{correo:meCorreo(),hora:ORD.act||Date.now(),regs}).catch(e=>console.warn("copia de Ordeña",e))}catch(e){}}
+function ordCopiaBorrar(){try{ordIdb.del("kv",ORD_COPIA_K).catch(()=>{})}catch(e){}}
+/* vuelve a pintar lo que muestra Ordeña: la pantalla de Ordeña, el Inicio (número y «Para hoy») o el menú del computador; no mientras se escribe */
+function ordPintar(){if(!loaded)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&view!=="ord")return;
+  if(view==="ord"||view==="launch")render();else if(typeof latSync==="function")latSync()}
+async function ordActualizar(){
+  if(ORD._act||!CUENTA||!ME||navigator.onLine===false||!ordYo())return;ORD._act=1;ORD.intento=Date.now();ORD.cargando++;if(view==="ord")render();
+  try{const hoy=today(),M=ordMeses(ordAdd(hoy,-ORD_DIAS).slice(0,7),hoy.slice(0,7)),nuevos={};
+    for(let i=0;i<M.length;i+=3){const j=await ordApi("/api/admin/registros?meses="+M.slice(i,i+3).join(","));
+      for(const a of j.archivos||[])for(const r of Object.values(a.registros||{})){r.seguimiento=r.seguimiento||{};r.partes=r.partes||{};r.items=r.items||{};nuevos[r.id]=r}}
+    const Ms=new Set(M);for(const id of Object.keys(ORD.regs)){const r=ORD.regs[id];if(Ms.has(String((r&&r.fecha)||"").slice(0,7)))delete ORD.regs[id]} /* lo borrado en el servidor también se va */
+    Object.assign(ORD.regs,nuevos);M.forEach(m=>ORD.meses.add(m));ORD.cargado=true;ORD.deCopia=false;ORD.err="";ORD.errAct="";ORD.act=Date.now();ordCopiaGuardar()}
+  catch(e){const m=navigator.onLine===false?"Sin señal: Ordeña necesita conexión para traer los check list.":"No se pudieron traer los datos: "+((e&&e.message)||"error");
+    if(e&&e.code==="sin_acceso"){ORD.cargado=false;ORD.regs={};ordCopiaBorrar()}if(ORD.cargado)ORD.errAct=m;else ORD.err=m}
+  finally{ORD._act=0;ORD.cargando--;ordGuardarCache();ordPintar()}}
+const ordCierraYo=()=>!!((ordYo()||{}).cierra); /* v299: con la lista guardada, antes de que responda el servidor */
 /* al abrir la app con cuenta: ¿está en la lista de acceso de Ordeña? (una vez por sesión) */
 /* v272: la notificación de un «No cumple» abre Ordeña › Hallazgos (?ord=hall) */
 (()=>{try{const u=new URL(location.href),v=u.searchParams.get("ord");if(v&&!u.searchParams.get("k")){u.searchParams.delete("ord");history.replaceState(history.state,"",u.pathname+u.search+u.hash);sessionStorage.setItem("pdh-ord-abrir",v)}}catch(e){}})();
-function ordAbrir(t){const gen=t==="gen";if(gen)t="inf";ORD.tab=ORD_TABS.some(x=>x[0]===t)?t:"hoy";if(t==="hall")ORD.hEst="abierto";go("ord");if(gen)setTimeout(()=>{const e=document.getElementById("odnGen");if(e)e.scrollIntoView({block:"start"})},300)} /* v293: ?ord=gen, el informe de generadores */
+function ordAbrir(t){ORD.entro=1;const gen=t==="gen";if(gen)t="inf";ORD.tab=ORD_TABS.some(x=>x[0]===t)?t:"hoy";if(t==="hall")ORD.hEst="abierto";go("ord");if(gen)setTimeout(()=>{const e=document.getElementById("odnGen");if(e)e.scrollIntoView({block:"start"})},300)} /* v293: ?ord=gen, el informe de generadores */
 function ordAbrirPendiente(){let v=null;try{v=sessionStorage.getItem("pdh-ord-abrir");if(v)sessionStorage.removeItem("pdh-ord-abrir")}catch(e){}if(v&&ordYo())ordAbrir(v)}
 async function ordRevisarAcceso(){
   if(ORD.revisado||!CUENTA||!ME||navigator.onLine===false)return;ORD.revisado=true;
-  try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ORD.cierran=j.cierran||[];ordGuardarCache();if(loaded&&(view==="launch"||view==="perm"))render();else if(loaded)latSync();if(loaded)ordAbrirPendiente()}
-  catch(e){if(e&&e.code==="sin_acceso"){const habia=!!ordCache();ORD.yo=null;ordLs.del(ORD_YO_K);if(habia&&loaded)render()}}
+  try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ORD.cierran=j.cierran||[];ordGuardarCache();if(loaded&&(view==="launch"||view==="perm"))render();else if(loaded)latSync();if(loaded)ordAbrirPendiente();
+    setTimeout(()=>{if(ordVe()&&!ORD.cargado)ordCargarInicio()},1500)} /* v299: Ordeña se pone al día por detrás al abrir la app */
+  catch(e){if(e&&e.code==="sin_acceso"){const habia=!!ordCache();ORD.yo=null;ordLs.del(ORD_YO_K);ordCopiaBorrar();if(habia&&loaded)render()}}
 }
 const ordMeses=(desde,hasta)=>{const out=[];let [y,m]=desde.split("-").map(Number);const [yh,mh]=hasta.split("-").map(Number);
   while(y<yh||(y===yh&&m<=mh)){out.push(`${y}-${ordP2(m)}`);m++;if(m>12){m=1;y++}if(out.length>24)break}return out};
@@ -476,10 +499,15 @@ async function ordAsegurar(desde,hasta){
   finally{ORD.cargando--;ordGuardarCache();if(view==="ord")render()}
 }
 async function ordCargarInicio(){
-  if(ORD.cargado||ORD.cargando)return;
-  try{if(!ORD.yo){ORD.cargando++;try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ORD.cierran=j.cierran||[];ordGuardarCache()}finally{ORD.cargando--}}}
-  catch(e){ORD.err=e&&e.code==="sin_acceso"?"Tu cuenta no está en la lista de acceso de Ordeña. Pídelo a un administrador.":navigator.onLine===false?"Sin señal: Ordeña necesita conexión.":"No se pudo entrar a Ordeña: "+((e&&e.message)||"error");if(view==="ord")render();return}
-  await ordAsegurar(ordAdd(today(),-45),today());ORD.cargado=true;if(view==="ord")render()}
+  if(ORD.cargado||ORD._ini)return;ORD._ini=1;
+  try{
+    /* v299: primero lo guardado en el teléfono, al instante; después se actualiza */
+    if(!Object.keys(ORD.regs).length){const c=await ordCopiaLeer();if(c&&!ORD.cargado&&!Object.keys(ORD.regs).length){ORD.regs=c.regs;ORD.cargado=true;ORD.deCopia=true;ORD.act=c.hora||0;ordGuardarCache();ordPintar()}}
+    try{if(!ORD.yo){ORD.cargando++;try{const j=await ordApi("/api/admin/yo");ORD.yo=j.yo;ORD.salas=j.salas||[];ORD.cierran=j.cierran||[];ordGuardarCache()}finally{ORD.cargando--}}}
+    catch(e){const sin=e&&e.code==="sin_acceso",m=sin?"Tu cuenta no está en la lista de acceso de Ordeña. Pídelo a un administrador.":navigator.onLine===false?"Sin señal: Ordeña necesita conexión.":"No se pudo entrar a Ordeña: "+((e&&e.message)||"error");
+      if(sin){ORD.cargado=false;ORD.regs={};ordCopiaBorrar()}if(ORD.cargado)ORD.errAct=m;else ORD.err=m;ordPintar();return}
+    await ordActualizar()}
+  finally{ORD._ini=0}}
 const ordVisibles=()=>{const y=ordYo()||{};return y.rol==="enc"?ordSalas().filter(s=>(y.salas||[]).includes(s.id)):ordSalas().filter(s=>s.activa!==false)};
 const ordSalaDe=id=>ordSalas().find(s=>s.id===id);
 const ordReg=(sid,f,t)=>ORD.regs[`${sid}_${f}_${t}`]||null;
@@ -489,6 +517,12 @@ function ordRango(desde,hasta,sid,turno){const out=[];
 function ordHallazgos(){const out=[],hoy=today();
   for(const r of ordRango(ordAdd(hoy,-45),hoy))for(const [k,it] of Object.entries(r.items))if(it.estado==="NC")out.push({r,k,it,seg:r.seguimiento[k]||null});return out}
 const ordCierra=()=>!!(ORD.yo&&ORD.yo.cierra); /* v273: solo quien tiene «Cierra hallazgos» */
+/* v299: «Para hoy» de quien cierra hallazgos: cuántos hay abiertos y el más antiguo */
+function ordParaHoy(){if(!ordVe()||!ordCierraYo())return[];
+  const H=ORD.cargado?ordHallazgos().filter(h=>!h.seg).sort((a,b)=>String(a.r.fecha).localeCompare(String(b.r.fecha))||String(a.r.turno).localeCompare(String(b.r.turno))):null,n=H?H.length:ordNAb();if(!n)return[];
+  const v=H&&H[0];let pt="";if(v){try{pt=ordTxt(v.k)||""}catch(e){}if(pt.length>70)pt=pt.slice(0,69)+"…"}
+  const sub=v?`El más antiguo: ${(ordSalaDe(v.r.salaId)||{}).nombre||"Sala"}, ${fmtD(v.r.fecha).slice(0,5)} ${v.r.turno||""}${pt?" · "+pt:""}`:"Toca para verlos y registrar la solución.";
+  return [phItem(ICO.ordena,`${n} ${n===1?"hallazgo de ordeña por cerrar":"hallazgos de ordeña por cerrar"}`,esc(sub),`data-a="odnHallIr"`,"urg")]}
 const ordCierranTxt=()=>{const L=ORD.cierran||[];return L.length?`Lo cierra ${L.length>1?L.slice(0,-1).join(", ")+" o "+L[L.length-1]:L[0]}.`:"Lo cierra quien tiene «Cierra hallazgos» en Permisos."};
 function ordNAb(){return ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:((ordCache()||{}).nAb||0)}
 function ordSlot(r,S,fecha){const K=ordSecF(S,fecha,r),tot=K.length,n=r?K.filter(k=>r.items[k]).length:0,p=r&&r.partes&&r.partes[S];
@@ -531,18 +565,23 @@ async function ordPedir(tit,msg,ok,html,ini,danger){const V=Object.assign({},ini
 /* ---------- pantalla ---------- */
 const ORD_TABS=[["hoy","Hoy"],["hall","Hallazgos"],["hist","Historial"],["inf","Informes"],["salas","Salas y QR",1]]; /* v270: «Personas» pasó a Administración › Permisos */
 function renderORD(){
-  if(!ORD.cargado&&!ORD.cargando&&!ORD.err)setTimeout(ordCargarInicio,0);
+  if(!ORD.cargado&&!ORD._ini&&!ORD.cargando&&!ORD.err)setTimeout(ordCargarInicio,0);
+  else if(ORD.cargado&&!ORD._act&&!ORD._ini&&navigator.onLine!==false&&Date.now()-Math.max(ORD.act||0,ORD.intento||0)>ORD_ACT_MIN)setTimeout(ordActualizar,0); /* v299 */
   const y=ordYo(),adm=ordAdmin();if(!ORD_TABS.some(t=>t[0]===ORD.tab&&(!t[2]||adm)))ORD.tab="hoy";
   const nAb=ORD.cargado?ordHallazgos().filter(h=>!h.seg).length:0;
   const tabs=ORD_TABS.filter(t=>!t[2]||adm).map(([k,t])=>`<button class="fb" data-a="odnTab" data-t="${k}" aria-pressed="${ORD.tab===k}">${t}${k==="hall"&&nAb?` (${nAb})`:""}</button>`).join(""); /* v271: como las de Rendiciones */
   let body="";
   if(!ORD.cargado)body=ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div><div class="btns"><button class="btn" data-a="odnRecargar">Reintentar</button></div>`:`<div class="info">Trayendo los check list de ordeña…</div>`;
-  else body=(ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div>`:"")+({hoy:ordHoyHTML,hall:ordHallHTML,hist:ordHistHTML,inf:ordInfHTML,salas:ordSalasHTML}[ORD.tab])();
+  else body=(ORD.err?`<div class="info odn-err">${esc(ORD.err)}</div>`:"")+ordCopiaAvisoHTML()+({hoy:ordHoyHTML,hall:ordHallHTML,hist:ordHistHTML,inf:ordInfHTML,salas:ordSalasHTML}[ORD.tab])();
   setTimeout(ordTras,0);
   return `<div class="top"><div class="in"><div class="bar"><button class="back" data-a="launch">Inicio</button><div class="ttl">Ordeña</div>${estadoChip()}</div></div></div>
   <main class="wrap odn"><h1>Ordeña</h1><p class="sub odn-quien">${esc(y?ORD_ROL[y.rol]+(y.rol==="enc"?" · "+ordVisibles().map(s=>s.nombre).join(", "):""):"")}${ORD.cargando?" · actualizando…":""}</p>
     <nav class="filt odn-tabs" aria-label="Secciones de Ordeña">${tabs}</nav><div class="odn-cuerpo">${body}</div></main>`; /* v271: la barra sola arriba (como los demás módulos); título y pestañas en el contenido */
 }
+/* v299: mientras se ve lo guardado en el teléfono, de cuándo es; si no se pudo actualizar, por qué */
+function ordCopiaAvisoHTML(){if(!ORD.deCopia&&!ORD.errAct)return "";
+  const d=ORD.act?new Date(ORD.act):null,cu=d?`${fmtD(`${d.getFullYear()}-${ordP2(d.getMonth()+1)}-${ordP2(d.getDate())}`).slice(0,5)} a las ${ordP2(d.getHours())}:${ordP2(d.getMinutes())}`:"";
+  return `<div class="info odn-copia">${ORD.deCopia?`Lo guardado en este teléfono${cu?`, del ${esc(cu)}`:""}. `:""}${ORD.cargando?"Actualizando…":ORD.errAct?esc(ORD.errAct):""}</div>`}
 /* Hoy */
 function ordHoyHTML(){
   const f=ORD.fecha||today(),vs=ordVisibles();let ok=0,sinProb=0,ncDia=0;const tot=vs.length*4;
@@ -629,7 +668,7 @@ async function ordCerrarOk(b){const c=ORD._cie;if(!c||!c.h||ORD._cerrando)return
       const j=window.__LEC_FAKE?await window.__LEC_FAKE("/api/admin/foto?"+q,{method:"POST",body:c.blob},{}):await (async()=>{const r=await fetch(ORD_API+"/api/admin/foto?"+q,{method:"POST",body:c.blob,headers:{Authorization:"Bearer "+await getToken(),"Content-Type":"image/jpeg"}});let x=null;try{x=await r.json()}catch(e){}if(!r.ok)throw new Error((x&&x.mensaje)||"No se pudo subir la foto.");return x})();
       foto=j.ruta}
     const j=await ordApi("/api/admin/hallazgo",{method:"POST",body:JSON.stringify(Object.assign({salaId:h.r.salaId,fecha:h.r.fecha,turno:h.r.turno,item:h.k,nota},foto?{foto}:{}))});
-    h.r.seguimiento[h.k]=j.seguimiento;if(foto&&c.url)ORD.fotos[foto]=c.url;ORD._cie=null;ordGuardarCache();ordCerrarHoja();toast("Hallazgo cerrado.");render()}
+    h.r.seguimiento[h.k]=j.seguimiento;if(foto&&c.url)ORD.fotos[foto]=c.url;ORD._cie=null;ordGuardarCache();ordCopiaGuardar();ordCerrarHoja();toast("Hallazgo cerrado.");render()}
   catch(e){toast("No se pudo cerrar: "+((e&&e.message)||"error"),5000);if(b){b.disabled=false;b.textContent="Cerrar hallazgo"}}
   finally{ORD._cerrando=0}}
 document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.odnsol||!t.files||!t.files[0]||!ORD._cie)return;const f=t.files[0];t.value="";
@@ -707,7 +746,12 @@ function ordGenHTML(){const [desde,hasta]=ordGenRango(),vs=ordVisibles(),y=ordYo
       <div class="f"><label for="odnGSala">Sala</label><select id="odnGSala">${vs.length>1?`<option value="">${y.rol==="enc"?"Mis salas":"Todas"}</option>`:""}${vs.map(s=>`<option value="${esc(s.id)}" ${ORD.gSala===s.id?"selected":""}>${esc(s.nombre)}</option>`).join("")}</select></div>
       <div class="btns odn-ib"><button class="btn pri" data-a="odnGenPdf">Informe PDF</button><button class="btn" data-a="odnGenXls">Excel</button></div></div>
     ${G.V.length?`<p class="note">${esc(ordGenRangoTxt(G))} · ${G.cumple} ${G.cumple===1?"cumplió":"cumplieron"}, ${G.noCumple} no, ${G.incompl} sin control completo</p><div class="odn-tw"><table class="odn-t"><thead><tr><th class="l">Sala</th><th>Horas del día</th><th>kWh del día</th><th>Resultado</th></tr></thead><tbody>${G.F.map(fila).join("")}</tbody></table></div>`
-      :`<p class="note">No hay viernes con prueba del generador en esas fechas (desde el ${fmtD(ORD_DESDE.A16)}).</p>`}</section>`}
+      :`<p class="note">No hay viernes con prueba del generador en esas fechas (desde el ${fmtD(ORD_DESDE.A16)}).</p>`}${ordGenAvisoHTML()}</section>`}
+/* v299: la notificación de los viernes a las 20:00 (servidor v243.12): a quién le llega, el último envío y una prueba (administrador) */
+function ordGenAvisoHTML(){if(!(typeof esAdmin==="function"&&esAdmin()))return "";if(!ORD.avisos){ordAvisosCargar();return ""}
+  const g=ORD.gen;if(!g)return "";const L=(g.correos||[]).map(c=>esc(ordNomCorreo(c))+((s=>s?` <small>(${esc(s)})</small>`:"")(ordEqCorto(c,g.equipos)))).join(", "),u=g.ultimo,n=u?+u.enviadas||0:0;
+  return `<div class="info odn-gena"><b>Notificación de los viernes a las 20:00</b><span>${L?`Le llega a: ${L}.`:"Todavía no le llega a nadie."}${u?` Último envío: viernes ${esc(fmtD(u.fecha).slice(0,5))}, ${n?`llegó a ${n===1?"1 equipo":n+" equipos"}`:"no llegó a ningún equipo"}.`:""}</span>
+    <button class="btn" data-a="odnGenPrueba" ${ORD._genp?"disabled":""}>${ORD._genp?"Enviando…":"Enviarme una prueba"}</button></div>`}
 async function ordGenPdf(){const G=ordGenDatos();if(!G.V.length){toast("No hay viernes con prueba del generador en esas fechas.");return}
   const uno=ORD.gSala?ordSalaDe(ORD.gSala):null,{jsPDF}=window.jspdf,d=new jsPDF({unit:"mm",format:"a4"}),L=15,W=180;let y=10;
   const nueva=()=>{d.addPage();y=15},chk=h=>{if(y+h>282)nueva()};
@@ -879,18 +923,27 @@ async function ordSalaAdmGuardar(id){const i=document.getElementById("odnSAdmN")
   catch(e){toast("No se pudo guardar: "+((e&&e.message)||"error"),5000)}}
 /* v272: a quiénes se avisa cada «No cumple» (lista del servidor de Terreno; la cambia el administrador en Permisos) */
 async function ordAvisosCargar(){if(ORD.avisos||ORD._avc||!(typeof esAdmin==="function"&&esAdmin())||navigator.onLine===false)return;ORD._avc=1;
-  try{const r=await srvFetch("/ord/avisos");const j=await r.json();if(r.ok)ORD.avisos=j.correos||[];else ORD.avisosErr=j.error||"No se pudo traer la lista de avisos."}
+  try{const r=await srvFetch("/ord/avisos");const j=await r.json();if(r.ok){ORD.avisos=j.correos||[];ORD.avEq=j.equipos||null;ORD.avLog=j.ultimos||null;ORD.gen=j.gen||null}else ORD.avisosErr=j.error||"No se pudo traer la lista de avisos."} /* v299: equipos, últimos avisos e informe de generadores (servidor v243.12) */
   catch(e){ORD.avisosErr="No se pudo traer la lista de avisos."}finally{ORD._avc=0;if(view==="perm"||view==="ord")render();const h=document.querySelector(".permsheet [data-c]");if(h&&view==="perm")permHoja(h.dataset.c)}}
 async function ordAvisosGuardar(correo,si){ /* v281: la lista se guarda entera: se vuelve a leer justo antes */
   ORD._avg=1;
   try{const r0=await srvFetch("/ord/avisos");const j0=await r0.json();if(!r0.ok)throw j0;ORD.avisos=j0.correos||[]}
   catch(e){ORD._avg=0;toast("No se pudo leer la lista de avisos, así que no se guardó el cambio: "+((e&&(e.error||e.message))||"error"),5000);return}
   const L=new Set(ORD.avisos||[]);if(si)L.add(correo);else L.delete(correo);ORD._avg=1;
-  try{const r=await srvFetch("/ord/avisos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({correos:[...L]})});const j=await r.json();if(!r.ok)throw j;ORD.avisos=j.correos||[];toast(si?"Recibirá una notificación por cada «No cumple».":"Ya no recibirá los avisos de «No cumple».")}
+  try{const r=await srvFetch("/ord/avisos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({correos:[...L]})});const j=await r.json();if(!r.ok)throw j;ORD.avisos=j.correos||[];if(j.equipos)ORD.avEq=j.equipos;toast(si?"Recibirá una notificación por cada «No cumple».":"Ya no recibirá los avisos de «No cumple».")}
   catch(e){toast("No se pudo guardar: "+((e&&e.error)||"error"),5000)}finally{ORD._avg=0;const h=document.querySelector(".permsheet [data-c]");if(h)permHoja(h.dataset.c);else render()}}
 function ordAvisosLineaHTML(){if(!(typeof esAdmin==="function"&&esAdmin()))return "";if(!ORD.avisos){ordAvisosCargar();return ""}
-  const nom=c=>{const p=(ORD.personas||[]).find(x=>x.correo===c);return p&&p.nombre||c};
-  return `<div class="info odn-avl">Avisos de «No cumple»: ${ORD.avisos.length?`<b>${ORD.avisos.map(c=>esc(nom(c))).join(", ")}</b>`:"nadie todavía"}. Se elige en <button class="lnk" data-a="admPerm">Administración › Permisos</button> (Ordeña). Necesita la app con las notificaciones activadas.</div>`}
+  const eq=c=>{const s=ordEqCorto(c,ORD.avEq);return s?` <small>(${esc(s)})</small>`:""},u=(ORD.avLog||[])[0];
+  return `<div class="info odn-avl">Avisos de «No cumple»: ${ORD.avisos.length?`<b>${ORD.avisos.map(c=>esc(ordNomCorreo(c))+eq(c)).join(", ")}</b>`:"nadie todavía"}. Se elige en <button class="lnk" data-a="admPerm">Administración › Permisos</button> (Ordeña). Necesita la app con las notificaciones activadas.${u?` ${esc(ordUltAvisoTxt(u))}`:""}</div>`}
+/* v299: nombre de un correo (lista de acceso de Ordeña o colaboradores) y si tiene las notificaciones activas */
+function ordNomCorreo(c){const p=(ORD.personas||[]).find(x=>x.correo===c);if(p&&p.nombre)return p.nombre;
+  try{const k=(typeof colabs==="function"?colabs():[]).find(x=>x&&String(x.correo||"").toLowerCase().split(/[,;\s]+/).includes(c));if(k&&k.nombre)return k.nombre}catch(e){}return String(c||"").split("@")[0]}
+function ordEqCorto(c,E){if(!E||!(c in E))return "";const n=+E[c]||0;return n?`notificaciones activas en ${n===1?"1 equipo":n+" equipos"}`:"sin notificaciones activas"}
+function ordEqLargo(c,E){if(!E||!(c in E))return "";const n=+E[c]||0;
+  return n?`Tiene las notificaciones activas en ${n===1?"1 equipo":n+" equipos"}.`:"No tiene las notificaciones activas: no le llega ningún aviso. Tiene que activarlas en su teléfono, en Cuenta › Notificaciones."}
+function ordHoraCorta(iso){const d=new Date(iso);if(isNaN(d))return "";return `${ordP2(d.getDate())}-${ordP2(d.getMonth()+1)} a las ${ordP2(d.getHours())}:${ordP2(d.getMinutes())}`}
+function ordUltAvisoTxt(u){const n=+u.enviadas||0;
+  return `Último aviso: ${ordHoraCorta(u.hora)}, ${u.sala||"sala"} ${u.turno||""}; ${n?`llegó a ${n===1?"1 equipo":n+" equipos"}`:u.para?"no llegó: nadie de la lista tenía las notificaciones activas":"no había nadie en la lista"}.`}
 async function ordVerQR(s){if(!s)return;const m=ordHoja(`QR · Sala ${s.nombre}`,`<div class="odn-qr"><div class="odn-qri" id="odnQrImg"><span class="note">Generando…</span></div><b>Sala ${esc(s.nombre)}</b><span class="note">${s.desde?"Vigente desde el "+fmtD(s.desde)+". ":""}Al escanearlo se abre el check list de esta sala.</span><div class="btns"><button class="btn pri" data-a="odnQrImp" data-s="${esc(s.id)}">PDF para imprimir</button></div>
     ${ordAdmin()?`<div class="odn-qrrep"><span class="note">¿Se perdió el QR o lo tiene alguien que no debería? Al reemplazarlo, el anterior deja de funcionar.</span><button class="btn odn-dang" data-a="odnQrRep" data-s="${esc(s.id)}">Reemplazar QR</button></div>`:""}</div>`);
   try{m.querySelector("#odnQrImg").innerHTML=await ordQrSvg(ordQrUrl(s))}catch(e){m.querySelector("#odnQrImg").innerHTML=`<p class="note">No se pudo generar el QR.</p>`}}
@@ -945,7 +998,8 @@ function ordPermHojaHTML(c){if(!ordAdmin())return "";
     <p class="note">${desc}${yo?" No puedes quitarte a ti mismo el nivel de administrador.":""}${r!=="no"&&!yo?" Le aparece la próxima vez que abra la app.":""}</p>${salas}${r!=="no"?`<label class="permaviso"><input type="checkbox" data-a="permOrdCierra" data-c="${esc(c)}" ${p.cierra?"checked":""} ${ORD._guardando?"disabled":""}> Cierra hallazgos: registra la solución, con foto</label>`+ordAvisoCasillaHTML(p.correo):""}</div>`}
 /* v272: «Recibe los avisos de No cumple» (solo el administrador de la app; se guarda en el servidor de Terreno) */
 function ordAvisoCasillaHTML(correo){if(!(typeof esAdmin==="function"&&esAdmin()))return "";if(!ORD.avisos){ordAvisosCargar();return ORD.avisosErr?`<p class="note">${esc(ORD.avisosErr)}</p>`:""}
-  return `<label class="permaviso"><input type="checkbox" data-a="permOrdAviso" data-c="${esc(correo)}" ${ORD.avisos.includes(correo)?"checked":""} ${ORD._avg?"disabled":""}> Recibe una notificación por cada «No cumple» (sala, turno, quién y por qué)</label>`}
+  const st=ORD.avisos.includes(correo)?ordEqLargo(correo,ORD.avEq):""; /* v299 */
+  return `<label class="permaviso"><input type="checkbox" data-a="permOrdAviso" data-c="${esc(correo)}" ${ORD.avisos.includes(correo)?"checked":""} ${ORD._avg?"disabled":""}> Recibe una notificación por cada «No cumple» (sala, turno, quién y por qué)</label>${st?`<p class="note odn-eq${/^No /.test(st)?" odn-eq-no":""}">${esc(st)}</p>`:""}`}
 async function ordPermGuardar(c,rol,salas,cierra){
   /* v281: la lista se guarda entera: se vuelve a leer justo antes, para no borrar lo que otro equipo cambió; si no se puede, no se
      guarda. «Guardando» desde que empieza a leer. */
@@ -985,8 +1039,13 @@ document.addEventListener("change",e=>{if(view!=="ord"||ORD_SALA)return;const t=
   else if(t.id==="odnGSala"){ORD.gSala=v;render()}});
 /* acciones (onClickAccion pasa aquí «ord» y todo lo que empieza con «odn») */
 async function ordClick(A,b){const d=b.dataset||{};
+  if(A==="odnGenPrueba"){if(ORD._genp)return true;ORD._genp=1;render(); /* v299 */
+    try{const r=await srvFetch("/ord/generadores",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});const j=await r.json();if(!r.ok)throw j;
+      toast(j.enviadas?`Enviada a tus equipos: «${j.titulo}. ${j.texto}»`:"No te llegó: no tienes las notificaciones activas. Actívalas en Cuenta › Notificaciones.",7000)}
+    catch(e){toast("No se pudo enviar la prueba: "+((e&&(e.error||e.message))||"error"),5000)}finally{ORD._genp=0;render()}return true}
   if(A==="odnGenPdf"||A==="odnGenXls"){try{await ordAsegurar(...ordGenRango());await (A==="odnGenPdf"?ordGenPdf():ordGenXls())}catch(e){console.error(e);toast(A==="odnGenPdf"?"No se pudo armar el PDF.":"No se pudo armar el Excel.")}return true} /* v293 */
-  if(A==="ord"||A==="odnIr"){go("ord");return true}
+  if(A==="ord"||A==="odnIr"){if(!ORD.entro){ORD.entro=1;if(ordCierraYo()&&ordNAb()>0){ORD.tab="hall";ORD.hEst="abierto";ORD.hSala=""}}go("ord");return true} /* v299: quien cierra hallazgos entra a los abiertos */
+  if(A==="odnHallIr"){ORD.hSala="";ordAbrir("hall");return true} /* v299: desde «Para hoy» */
   /* modo sala */
   if(A==="odnSEst"){if(!OS.d||osRO())return true;const k=d.k,it=OS.d.items[k]=OS.d.items[k]||{};it.estado=it.estado===d.v?undefined:d.v;
     if(!it.estado&&!it.obs&&!osNFotos(it,k))delete OS.d.items[k];osSucio();osItem(k);return true}
@@ -1035,5 +1094,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="298";
+window.MODV=window.MODV||{};window.MODV["ordena"]="299";
 window.MOD_ORDENA=true;

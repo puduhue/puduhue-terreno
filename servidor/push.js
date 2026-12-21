@@ -129,6 +129,13 @@ export class Avisos extends DurableObject {
     for (const [id, t] of Object.entries(vistos)) if (ahora - t > 20 * 864e5) delete vistos[id]; /* se olvidan a los 20 días */
     await this.ctx.storage.put("ord:av:vistos", vistos); await this.ctx.storage.put(kd, n + nuevos.length); return nuevos;
   }
+  /* v243.12: los últimos avisos de «No cumple» (Permisos › Ordeña muestra si llegaron) e informe de generadores de los viernes */
+  async ordLogAnotar(e) { const L = (await this.ctx.storage.get("ord:av:log")) || []; L.push(e); while (L.length > 20) L.shift(); await this.ctx.storage.put("ord:av:log", L); return L.length; }
+  async ordLog() { return (await this.ctx.storage.get("ord:av:log")) || []; }
+  async ordEquipos(correos) { const o = {}; for (const c of correos || []) o[c] = (await this.equipos(c)).length; return o; }
+  async ordGenHecho(fecha) { return (await this.ctx.storage.get("ord:gen:hecho")) === fecha; }
+  async ordGenMarcar(fecha, info) { await this.ctx.storage.put("ord:gen:hecho", fecha); await this.ctx.storage.put("ord:gen:ult", info); return info; }
+  async ordGenUlt() { return (await this.ctx.storage.get("ord:gen:ult")) || null; }
   async contarAntiguo(fecha) { const x = (await this.ctx.storage.get("antiguo")) || { total: 0, desde: fecha, dias: {} }; x.total++; x.ultimo = fecha; x.dias[fecha] = (x.dias[fecha] || 0) + 1;
     const ks = Object.keys(x.dias).sort(); while (ks.length > 30) delete x.dias[ks.shift()]; await this.ctx.storage.put("antiguo", x); return x.total; }
   /* v194: avisos de las reglas de Rendiciones (rendod.js): los últimos 300, para revisar antes de pasar a «bloquear» */

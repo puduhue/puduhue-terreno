@@ -84,6 +84,14 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     (A16) y de cierre (B10), horas y kWh del día y resultado (`ORD_GEN_RES`: Cumple, No cumple, N/A, Sin cierre, Sin control), quién
     hizo cada control, observaciones y fotos del panel; resumen (`ordGenDatos`) y, con más de un viernes, «Por sala». Fechas y sala en
     `ORD.gDesde`, `ORD.gHasta`, `ORD.gSala` (por defecto el último viernes, `ordUltViernes`). `?ord=gen` abre Informes en el informe.
+    Desde la v299 (servidor v243.12): copia en el teléfono de los controles de los últimos 45 días, solo texto (`ordIdb` «kv», clave
+    `ORD_COPIA_K`, con el correo de la sesión; `ordCopiaLeer`, `ordCopiaGuardar`, se reemplaza en cada actualización): Ordeña se ve al
+    tiro («Lo guardado en este teléfono…», `ordCopiaAvisoHTML`) y `ordActualizar` la pone al día (reemplaza los meses traídos). Al abrir
+    la app, `ordRevisarAcceso` la actualiza por detrás (número rojo y «Para hoy» al día); dentro de Ordeña, cada 5 minutos (`ORD_ACT_MIN`).
+    Quien tiene «Cierra hallazgos» (`ordCierraYo`) ve «N hallazgos de ordeña por cerrar» en «Para hoy» (`ordParaHoy`, acción `odnHallIr`)
+    y la primera vez en la sesión Ordeña abre en Hallazgos › Abiertos (`ORD.entro`). El administrador ve si quien recibe los avisos tiene
+    las notificaciones activas (`ordEqCorto`, `ordEqLargo`) y el último aviso (`ordUltAvisoTxt`); en Informes › generadores, a quién le
+    llega la notificación de los viernes y «Enviarme una prueba» (`ordGenAvisoHTML`, acción `odnGenPrueba`).
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
@@ -141,6 +149,12 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   Desde el v243.10, si una línea trae «Organización» y «Organizacion transaccion» distintas, manda «Organización» (la que usa
   Contabilidad): así quedaron bien las dos órdenes de pago de 2023 y 2024 que dejaban a cuatro personas con un fondo fijo que no tienen.
   En la 110105 casi todas las rendiciones traen solo «Organización»; la lista de asignaciones es para líneas sin ninguna de las dos.
+  Desde el v243.12, `/ord/avisos` devuelve también cuántos equipos con notificaciones tiene cada persona (`equipos`), los últimos 10
+  avisos de «No cumple» (`ultimos`; `Avisos.ordLogAnotar`) y el informe de generadores (`gen`). Informe de generadores: los viernes desde
+  las 20:00 de Santiago (tarea de cada hora, `informeGeneradores` en servidor/ordena.js, una vez por viernes) una notificación con el
+  resultado de cada sala (`genFila`, como `ordGenFila` de la app; `textoGeneradores`) a «Apps de terreno»/_config/Ordena_generadores.json
+  (`{ correos }`). Lee los controles directo de OneDrive («Apps de terreno»/Check list ordeña/_datos: salas.json y registros/<sala>/
+  <AAAA-MM>.json). `/ord/generadores` (administrador): GET da el informe del último viernes sin enviarlo; POST lo envía solo a quien lo pide.
 - «Tamaño de letra» (v295): con Grande, Más grande o Automático agrandado, el zoom va en el contenido (`#app` menos `.foot`, dentro de
   `.foot` y de cada `.modal`; sección v295 de estilos.css), nunca en algo fijo ni en lo que lo contiene: en el iPhone, lo fijo dentro de
   algo con zoom (antes `body`) se corría al bajar. La barra de abajo no lleva zoom (su texto crece con `--letra`).
