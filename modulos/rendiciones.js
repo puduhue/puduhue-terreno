@@ -572,7 +572,7 @@ function disConfHTML(r,d,P,modo){
     </div>${le.estado==="pendiente"?`<p class="rdok-av">${ICO_ALERTA}<span>Sin señal: la app leerá el documento cuando vuelva la conexión. Si quieres, escribe los datos con «Corregir datos».</span></p>`:le.estado==="error"?`<p class="rdok-av">${ICO_ALERTA}<span>La lectura automática no funcionó. Escribe los datos con «Corregir datos».</span></p>`:""}
     ${lecTarjetaHTML(d,P)}
     ${dudas?`<div class="rdok-av">${ICO_ALERTA}<span>La lectura tiene dudas: compara con la foto.${le.problemas&&le.problemas.length?`<details class="rdok-det"><summary>Ver detalle</summary>${esc(le.problemas.join("; "))}</details>`:""}</span></div>`:le.estado==="ok"&&!d.revisadoManual?`<p class="rdok-ia">Leída automáticamente. Compara con la foto.</p>`:""}
-    ${(PA=>PA.length?`<p class="rdok-av">${ICO_ALERTA}<span>Por revisar: ${esc(PA.slice(0,2).join(" "))}${PA.length>2?` Y ${PA.length-2} más.`:""} Puedes enviar igual. <button type="button" class="lnk" data-a="rdCorregir">Completar</button></span></p>`:"")(P.a.filter(m=>!/propina/.test(m)&&!esColMsg(m)))}${(m=>m?`<p class="rdok-av">${ICO_ALERTA}<span>${esc(m)}</span></p>`:"")(P.a.find(esColMsg))}
+    ${(PA=>PA.length?`<p class="rdok-av">${ICO_ALERTA}<span>Por revisar: ${esc(PA.slice(0,2).join(" "))}${PA.length>2?` Y ${PA.length-2} más.`:""} Puedes enviar igual. <button type="button" class="lnk" data-a="rdCorregir">Completar</button></span></p>`:"")(P.a.filter(m=>!/propina/.test(m)&&!esColMsg(m)))}${(m=>m?`<p class="rdok-av">${ICO_ALERTA}<span>${esc(m)} <button type="button" class="lnk" data-a="rdTopeDia" data-f="${esc(d.fecha)}">Ver detalle</button></span></p>`:"")(P.a.find(esColMsg))}
     <button type="button" class="btn rdok-ed" data-a="rdCorregir">Corregir datos</button><p class="rdok-mas"><button type="button" class="lnk rdok-todo" data-a="disEditar">Ver todos los campos</button><span aria-hidden="true"> · </span><button type="button" class="lnk rdok-foto" data-a="disEditar" data-c="rdFotoBox">Cambiar la foto</button></p>
   </section>`;
 }
@@ -1320,9 +1320,19 @@ function colDia(r,f){
   const RS=(C.idx.get(p)||[]).filter(x=>x.id!==r.id).concat([r])
     .sort((a,b)=>String(a.enviada||a.creado||"9").localeCompare(String(b.enviada||b.creado||"9"))||(a===r?1:b===r?-1:0));
   const L=[];RS.forEach(x=>docsDe(x).forEach(d=>{if(colRige(d)&&d.fecha===f)L.push({r:x,d})}));
-  const np=Math.max(1,...L.map(x=>colN(x.d))),suma=L.reduce((s,x)=>s+Math.round(num(x.d.total)),0),tope=colTope()*np,exc=Math.max(0,suma-tope); /* v238: tope × personas */
+  const G=colGente(L),np=Math.max(1,G.length),suma=L.reduce((s,x)=>s+Math.round(num(x.d.total)),0),tope=colTope()*np,exc=Math.max(0,suma-tope); /* v238: tope × personas; v298: las personas distintas del día (antes, las de la boleta con más personas) */
   const por=new Map();let rest=exc;for(let i=L.length-1;i>=0&&rest>0;i--){const q=Math.min(Math.round(num(L[i].d.total)),rest);por.set(L[i].d,q);rest-=q}
-  const o={f,L,suma,tope,exc,por,np};C.set(ck,o);return o}
+  const o={f,L,suma,tope,exc,por,np,G};C.set(ck,o);return o}
+/* v298: personas distintas de las colaciones de un día. Una boleta sin personas es de quien rinde; la misma persona en dos boletas
+   cuenta una vez (por RUT o, si no tiene, por nombre). Quien rinde va primero. */
+function colGente(L){const M=new Map(),porNom=new Map();
+  L.forEach(y=>{const R=(y.r&&y.r.persona)||{},rr=normRut(R.rut||""),rn=normTxt(R.nombre||""),P=colPersL(y.d);
+    if(rn)porNom.set(rn,"yo");
+    (P.length?P:[{nombre:R.nombre||"Quien rinde",yo:true}]).forEach(p=>{const pr=normRut(p.rut||""),pn=normTxt(p.nombre||"");
+      const k=p.yo||(pr&&rr&&pr===rr)?"yo":pr&&M.has("r:"+pr)?"r:"+pr:porNom.get(pn)||(pr?"r:"+pr:"n:"+pn);
+      if(pn&&!porNom.has(pn))porNom.set(pn,k);
+      if(!M.has(k))M.set(k,{nombre:k==="yo"?(R.nombre||p.nombre||"Quien rinde"):p.nombre,yo:k==="yo",ext:!!p.ext&&k!=="yo"})})});
+  return [...M.values()].sort((a,b)=>(b.yo?1:0)-(a.yo?1:0))}
 const colSobre=(r,d)=>colRige(d)&&colDia(r,d.fecha).exc>0; /* el documento es de un día que pasa el tope */
 const COL_PH="Por qué se pasa del tope (ej.: almuerzo con proveedor de semillas)";
 const colPh=(r,d,ph)=>colSobre(r,d)?COL_PH:ph;
@@ -1336,15 +1346,40 @@ function colBoxHTML(r,puede){const X=colDiasDe(r);if(!X.length)return "";
   const filas=X.map(x=>{
     const docs=x.L.map(y=>{const g=String(y.d.glosa||"").trim(),otra=y.r!==r;
       return `<li><span class="coltl"><b>${esc(y.d.emisor||"Sin emisor")}</b>${g?` · «${esc(g)}»`:` · <i>sin detalle</i>`}${otra?`<small>Rendición de ${esc(periodoTxt(y.r.periodo).toLowerCase())}${(y.r.n||1)>1?` (N° ${y.r.n})`:""} · ${esc((RD_ESTADO[y.r.estado]||y.r.estado||"").toLowerCase())}</small>`:""}</span><span class="coltm">${fmtP(num(y.d.total))}</span></li>`}).join("");
-    return `<div class="coltd"><div class="coltt"><b>${esc(fmtD(x.f))}</b><span>${fmtP(x.suma)} · ${fmtP(x.exc)} sobre el tope</span></div><ul class="coltlst">${docs}</ul></div>`}).join("");
+    return `<div class="coltd colabre" role="button" tabindex="0" data-a="rdTopeDia" data-f="${esc(x.f)}" aria-label="Ver el detalle de la colación del ${esc(fmtD(x.f))}"><div class="coltt"><b>${esc(fmtD(x.f))}</b><span>${fmtP(x.suma)} · ${fmtP(x.exc)} sobre el tope</span></div><p class="coltq">${x.np===1?"1 persona":x.np+" personas"} · tope del día ${fmtP(x.tope)}</p><ul class="coltlst">${docs}</ul><span class="coltv">Ver detalle${DS_ICO.chev}</span></div>`}).join(""); /* v298 */
   const pie=puede?`Si alguna no corresponde, ábrela y usa «Pedir corrección»; después devuelve la rendición.`
     :editaPersona(r)?`En cada colación de ese día, explica en «Detalle» por qué se pasa del tope (sin eso no se puede enviar). Quien aprueba lo revisa y puede pedir que lo corrijas.`
     :`Quien aprueba revisa el detalle y puede pedir que se corrija.`;
-  return `<div class="coltope" id="colTope"><div class="coltc"><b>Colación sobre el tope</b><span>Tope: ${fmtP(colTope())} al día por quien rinde</span></div>${filas}<p class="colte">${pie}</p></div>`}
+  return `<div class="coltope" id="colTope"><div class="coltc"><b>Colación sobre el tope</b><span>Tope: ${fmtP(colTope())} al día por persona</span></div>${filas}<p class="colte">${pie}</p></div>`}
 function colFormHTML(r,d){const x=colRige(d)?colDia(r,d.fecha):null;
-  return `${colPersFilaHTML(r,d)}<p class="hint colhint">Tope de colación: ${fmtP(colTope())} al día por persona${x&&x.np>1?` (${fmtP(x.tope)} ese día: ${x.np} personas)`:""}.${x?` El ${esc(fmtD(d.fecha))} suma ${fmtP(x.suma)}${x.exc?`: <b>${fmtP(x.exc)} sobre el tope</b>. Explica en «Detalle» por qué (por ejemplo, con quién fue).`:"."}`:""}</p>`}
+  return `${colPersFilaHTML(r,d)}<p class="hint colhint">Tope de colación: ${fmtP(colTope())} al día por persona${x&&x.np>1?` (${fmtP(x.tope)} ese día: ${x.np} personas)`:""}.${x?` El ${esc(fmtD(d.fecha))} suma ${fmtP(x.suma)}${x.exc?`: <b>${fmtP(x.exc)} sobre el tope</b>. Explica en «Detalle» por qué (por ejemplo, con quién fue).`:"."}${x.exc||x.L.length>1?` <button type="button" class="lnk" data-a="rdTopeDia" data-f="${esc(d.fecha)}">Ver detalle del día</button>`:""}`:""}</p>`}
 function colTopeCfgHTML(){const x=(MAE&&MAE.topeCol)||{},puede=esAdmin()||esContab();
-  return `<div class="fdcfg rdauto"><span><b>Tope de colación: ${fmtP(colTope())} al día por persona</b><small>Se suman las colaciones de cada persona por la fecha de la boleta. Si un día pasa el tope, quien rinde explica por qué en «Detalle» y quien aprueba lo revisa; si no corresponde, pide corregirlo. La app no descuenta nada sola. Rige para boletas desde el ${esc(fmtD(colDesde()))}.${x.hora?` Cambiado el ${esc(fmtD(String(x.hora)))}${x.por?" ("+esc(quien(x.por))+")":""}.`:""}</small></span>${puede?`<button class="btn" data-a="rdColTopeCfg">Cambiar</button>`:""}</div>`}
+  return `<div class="fdcfg rdauto"><span><b>Tope de colación: ${fmtP(colTope())} al día por persona</b><small>Se suman las colaciones de cada persona por la fecha de la boleta, de todas sus rendiciones; el tope del día es el tope por persona por las personas distintas de esas colaciones. Si un día pasa el tope, quien rinde explica por qué en «Detalle» y quien aprueba lo revisa; si no corresponde, pide corregirlo. La app no descuenta nada sola. Rige para boletas desde el ${esc(fmtD(colDesde()))}.${x.hora?` Cambiado el ${esc(fmtD(String(x.hora)))}${x.por?" ("+esc(quien(x.por))+")":""}.`:""}</small></span>${puede?`<button class="btn" data-a="rdColTopeCfg">Cambiar</button>`:""}</div>`}
+/* v298: detalle de las colaciones de un día (desde el recuadro «Colación sobre el tope», el aviso del documento o la nota del tope):
+   suma y tope, personas y cada documento con la rendición en que está; cada uno se abre */
+function colHoja(r,f){if(!r||!/^\d{4}-\d{2}-\d{2}$/.test(String(f||""))||document.querySelector(".colhm"))return;
+  const x=colDia(r,f),hora=y=>/^\d{1,2}:\d{2}/.test(String(y.d.horaDoc||""))?String(y.d.horaDoc).slice(0,5):"";
+  const L=x.L.slice().sort((a,b)=>(hora(a)||"99").localeCompare(hora(b)||"99")||String(a.d.creado||"").localeCompare(String(b.d.creado||"")));
+  const nR=new Set(L.map(y=>y.r)).size,quien=(r.persona&&r.persona.nombre)||"";
+  const rendTxt=y=>y.r===r?"Esta rendición":`Rendición de ${periodoTxt(y.r.periodo).toLowerCase()}${(y.r.n||1)>1?` (N° ${y.r.n})`:""} · ${(RD_ESTADO[y.r.estado]||y.r.estado||"").toLowerCase()}`;
+  const fila=y=>{const d=y.d,P=colPersL(d),g=String(d.glosa||"").trim(),q=x.por.get(d)||0;
+    const l1=[hora(y),`${TIPO_DOC[d.tipo]||"Documento"}${d.folio?" N° "+d.folio:""}`].filter(Boolean).join(" · ");
+    return `<button type="button" class="ds-fila colhf" data-m="abrir" data-id="${esc(y.r.id)}" data-k="${esc(d.k)}"><span class="ds-fila-t"><b>${esc(d.emisor||"Sin emisor")}</b><span>${esc(l1)}</span>
+      <span>${P.length?esc(P.map(p=>p.nombre).join(", ")):`${esc(quien||"Quien rinde")} (sin personas indicadas)`}</span><span>${g?`«${esc(g)}»`:"Sin detalle"}</span>
+      <span class="colhe">${dsEstado(rendTxt(y),y.r===r?"":"info")}${q?dsEstado(`${fmtP(q)} sobre el tope`,"av"):""}</span></span><span class="ds-fila-m">${fmtP(num(d.total))}</span>${DS_ICO.chev}</button>`};
+  const m=document.createElement("div");m.className="modal colhm";
+  m.innerHTML=`<div class="sheet colhs" role="dialog" aria-modal="true" aria-label="Colación del ${esc(fmtD(f))}"><div class="jrs-cab"><div><h3>Colación del ${esc(fmtD(f))}</h3><p>${esc(quien)}${quien?" · ":""}${L.length===1?"1 documento":L.length+" documentos"}${nR>1?` en ${nR} rendiciones`:""}</p></div><button type="button" class="btn" data-m="cerrar">Cerrar</button></div>
+    ${dsCifras([{v:fmtP(x.suma),t:"Suma del día"},{v:fmtP(x.tope),t:"Tope del día",s:`${x.np} × ${fmtP(colTope())}`}],{cls:"colhc"})}
+    ${x.exc?dsAviso(`El día pasa el tope por ${fmtP(x.exc)}. El exceso se marca en las últimas colaciones rendidas.`,"av"):dsAviso("El día no pasa el tope.","ok")}
+    ${dsSeccion(`Personas (${x.np})`)}<p class="colhp">${x.G.map(p=>`${esc(p.nombre)}${p.yo?" <small>quien rinde</small>":p.ext?" <small>de afuera</small>":""}`).join(", ")}</p>
+    ${dsSeccion("Documentos")}<div class="ds-lista">${L.map(fila).join("")}</div>
+    <p class="ds-f-nota colhn">Tope: ${fmtP(colTope())} al día por persona. Se suman las colaciones con esa fecha de todas las rendiciones de quien rinde, y cada persona cuenta una vez en el día, aunque esté en más de una boleta.</p></div>`;
+  document.body.appendChild(m);document.body.style.overflow="hidden";const cerrar=()=>{m.remove();document.body.style.overflow=""};
+  m.addEventListener("click",e=>{e.stopPropagation();const a=e.target.closest("[data-m]"),v=a&&a.dataset.m;if(!v){if(e.target===m)cerrar();return}
+    if(v==="cerrar")cerrar();
+    else if(v==="abrir"){cerrar();rdClick("rdAbrirDoc",{dataset:{id:a.dataset.id,k:a.dataset.k}})}});
+  m.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();cerrar()}});
+  const b=m.querySelector('[data-m="cerrar"]');if(b)b.focus()}
 /* ---------- v230: notas de crédito: rebajan una boleta o factura de la misma rendición ---------- */
 /* ---------- v238: personas de cada colación (obligatorio) ---------- */
 const colPersL=d=>Array.isArray(d&&d.pers)?d.pers.filter(p=>p&&String(p.nombre||"").trim()):[];
@@ -1360,7 +1395,7 @@ function colPersHoja(r,d){if(!r||!d||!editaPersona(r)||document.querySelector(".
   const m=document.createElement("div");m.className="modal colpmodal";
   const pinta=()=>{const usados=new Set(P.map(p=>normTxt(p.nombre)));
     m.innerHTML=`<div class="sheet colpsh" role="dialog" aria-modal="true" aria-label="Personas en la colación"><h3>Personas en la colación</h3>
-      <p>Quiénes comieron con esta boleta. El tope del día se multiplica por la cantidad de personas.</p>
+      <p>Quiénes comieron con esta boleta. El tope del día se multiplica por las personas que comieron ese día (cada una cuenta una vez).</p>
       ${P.length?`<ul class="colpl">${P.map((p,i)=>`<li><span><b>${esc(p.nombre)}</b>${p.yo?"<small>quien rinde</small>":p.ext?"<small>de afuera</small>":""}</span><button type="button" class="btn" data-m="quitar" data-i="${i}" aria-label="Quitar a ${esc(p.nombre)}">Quitar</button></li>`).join("")}</ul>`:`<p class="hint">Todavía no hay nadie.</p>`}
       ${P.some(p=>p.yo)?"":`<button type="button" class="btn" data-m="yo">Agregar ${esc(yo0.nombre)} (quien rinde)</button>`}
       <div class="f colpadd"><label for="colpN">Agregar persona</label><input id="colpN" list="colpL" maxlength="60" placeholder="Nombre o colaborador" autocomplete="off">
@@ -2875,6 +2910,7 @@ async function rdClick(A,b){
   if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
   if(A==="rdAbrirDoc"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};const d=rdv.docs[b.dataset.k];RD_ELIGE=null;rdd=d||null;go(d?"rdd":"rdv");return true} /* v257: desde el resumen, directo al documento */
   if(A==="rdDoc"){const d=rdv&&rdv.docs[b.dataset.k];if(!d)return true;RD_ELIGE=null;rdd=d;go("rdd");return true}
+  if(A==="rdTopeDia"){if(rdv)colHoja(rdv,b.dataset.f);return true} /* v298 */
   if(A==="rdIrDoc"){await rdIrDoc(b.dataset.k);return true}
   if(A==="rdVolver"){await flush();RD_ELIGE=null;rdd=null;RD_COLA=null;go("rdv");return true}
   if(A==="rdGuardarBorr"){const r=rdv;if(!r||!editaPersona(r))return true;await flush();const id=r.id,dev=r.estado==="observada"; /* v260: dice que se guardó */
@@ -4067,4 +4103,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="297"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="298"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
