@@ -92,6 +92,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     y la primera vez en la sesión Ordeña abre en Hallazgos › Abiertos (`ORD.entro`). El administrador ve si quien recibe los avisos tiene
     las notificaciones activas (`ordEqCorto`, `ordEqLargo`) y el último aviso (`ordUltAvisoTxt`); en Informes › generadores, a quién le
     llega la notificación de los viernes y «Enviarme una prueba» (`ordGenAvisoHTML`, acción `odnGenPrueba`).
+    Desde la v300, los PDF los arman funciones que reciben los datos y no usan `ORD` ni la pantalla: `ordPdfDoc` y `ordGenPdfDoc` (jsPDF,
+    datos y opciones: sala, logo, cargador de fotos, pie), `ordDatosDiaDe`, `ordSlotDe`, `ordGenFilaDe`, `ordGenDatosDe` y `ordFD`; la app
+    las llama con `ordPdf`, `ordGenPdf`, `ordDatosDia`… y los PDF salen iguales. Las usan también los informes por correo (ver `informes/`).
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),
@@ -124,6 +127,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   jsPDF 2.5.1 (PDF), pdf.js 6.3.289 (ver PDF), zxing-wasm 3.1.4 (código del SII), qrcode-generator 1.4.4 (QR de las salas de ordeña, desde la v268; se carga al usarlo) y heic2any 0.0.4
   (fotos HEIC a JPEG, desde la v125; se carga solo cuando hace falta, desde `compress()` en index.html). Además, `lib/marca-puduhue-2/marcas.js` (desde la v184: `MARCA_HZ` con el símbolo a color en un círculo blanco y la palabra en blanco; la carpeta `marca-puduhue-1` queda para los teléfonos sin actualizar) define
   los logos en base64 (`MARCA`, `MARCA_HZ` y `LOGO`, este último para los PDF), desde la v101.
+- `informes/` (desde la v300): `ordena-pdf.mjs` (las funciones de los PDF de Ordeña) y `marca.mjs` (el logo en JPEG), generados desde
+  `modulos/ordena.js` y `lib/marca-puduhue-2` con `extraer_ordpdf.js` y `marca_informes.py` (herramientas). No se editan a mano y la app no
+  los carga: los usa el reporte «Ordeña» de puduhue/reportes-puduhue (privado), que todos los días a las 20:00 manda por correo el informe
+  diario y, los viernes, el de generadores. Ese reporte baja la rama main de este repositorio en cada corrida: si cambia algo de los PDF
+  o de los puntos del check list en `modulos/ordena.js`, volver a generar estos dos archivos en la misma versión (lo revisa t300.py).
 - `servidor/`: Cloudflare Worker «puduhue-terreno» (notificaciones, recordatorios, aviso del pago del reembolso desde la v186, Finnegans, lectura de boletas). Desde la v141 (M-26), la app le habla con un token propio (ámbito `api://<id de la app>/Acceso`, srvFetch en index.html) y el servidor lo revisa él mismo (verificarTokenApi en worker.js); el token de Graph se sigue aceptando hasta que todos tengan la v141. Desde el servidor v193.1, `onedrive.js` entra a OneDrive
   con su propia credencial (aplicación «Puduhue Terreno Servidor» con certificado, secreto `OD_CLAVE_PRIVADA`, escritura solo en
   «Apps de terreno»); desde el v194, `rendod.js` guarda los registros de Rendiciones (`POST /od/rend`) y, desde el v195, sus archivos (`/od/subida`, sesión de carga; `/od/maestros`, `/od/celdas`, `/od/borrar`), y revisa quién puede cambiar
