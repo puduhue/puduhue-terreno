@@ -155,6 +155,8 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   resultado de cada sala (`genFila`, como `ordGenFila` de la app; `textoGeneradores`) a «Apps de terreno»/_config/Ordena_generadores.json
   (`{ correos }`). Lee los controles directo de OneDrive («Apps de terreno»/Check list ordeña/_datos: salas.json y registros/<sala>/
   <AAAA-MM>.json). `/ord/generadores` (administrador): GET da el informe del último viernes sin enviarlo; POST lo envía solo a quien lo pide.
+  Ojo (v243.13): el archivo de cada mes guarda los controles por «fecha_turno» (con el id adentro); `porId` los deja por su id
+  («sala_fecha_turno»), como `ORD.regs` en la app. El v243.12 los buscaba por id en el archivo y el informe decía «Sin control».
 - «Tamaño de letra» (v295): con Grande, Más grande o Automático agrandado, el zoom va en el contenido (`#app` menos `.foot`, dentro de
   `.foot` y de cada `.modal`; sección v295 de estilos.css), nunca en algo fijo ni en lo que lo contiene: en el iPhone, lo fijo dentro de
   algo con zoom (antes `body`) se corría al bajar. La barra de abajo no lleva zoom (su texto crece con `--letra`).
