@@ -101,9 +101,14 @@ export function genFila(sala, regs, f) {
   return { sala: sala.nombre || sala.id, res, hDia: hIni !== null && hFin !== null ? r1(hFin - hIni) : null, kDia: kIni !== null && kFin !== null ? r1(kFin - kIni) : null,
     obs: [i && i.obs ? "inicio: " + i.obs : "", c && c.obs ? "cierre: " + c.obs : ""].filter(Boolean).join("; ") };
 }
+/* v243.13: el archivo del mes guarda los controles por «fecha_turno»; aquí quedan por su id («sala_fecha_turno»), como en la app */
+export function porId(sala, m) { const R = {};
+  for (const [k, r] of Object.entries((m && m.registros) || {})) if (r && typeof r === "object") R[r.id || `${sala.id}_${k}`] = r;
+  return R; }
 export async function datosGeneradores(env, fecha) {
   const salas = ((((await leerApp(env, ORD_DATOS + "/salas.json")) || {}).salas) || []).filter(s => s && s.id && s.activa !== false), F = [];
-  for (const s of salas) { const m = await leerApp(env, `${ORD_DATOS}/registros/${s.id}/${fecha.slice(0, 7)}.json`); F.push(genFila(s, (m && m.registros) || {}, fecha)); }
+  for (const s of salas) { const m = await leerApp(env, `${ORD_DATOS}/registros/${s.id}/${fecha.slice(0, 7)}.json`);
+    F.push(genFila(s, porId(s, m), fecha)); }
   return F;
 }
 const num1 = n => String(n).replace(".", ",");
