@@ -95,6 +95,11 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
     Desde la v300, los PDF los arman funciones que reciben los datos y no usan `ORD` ni la pantalla: `ordPdfDoc` y `ordGenPdfDoc` (jsPDF,
     datos y opciones: sala, logo, cargador de fotos, pie), `ordDatosDiaDe`, `ordSlotDe`, `ordGenFilaDe`, `ordGenDatosDe` y `ordFD`; la app
     las llama con `ordPdf`, `ordGenPdf`, `ordDatosDia`… y los PDF salen iguales. Las usan también los informes por correo (ver `informes/`).
+    Desde la v301, si el teléfono corta la conexión con su memoria (iPhone, app en segundo plano), `ordIdb` la abre de nuevo y reintenta;
+    si aun así no guarda (sin espacio), lo deja en memoria y el control se envía igual mientras la app esté abierta (`ordIdb.err`,
+    `ordIdb.enMem`). Los avisos dicen la causa y un código (`osCausa`, `osMsgHTML`, `osNoEnviado`; `OS.msgEnv`). Las fotos se guardan
+    como datos (`{tipo,buf}`), no como Blob. Un control de más de 7 días sin enviar, o uno que el servidor rechaza, no bloquea a los demás
+    (`osSync`). La base general también se abre de nuevo (`IDB.tx`, `IDB.tx1` en index.html).
   - `diseno.js` (~15 KB, desde la v274): sistema de diseño (etapa 1 de 7 del rediseño pedido el 09-12-2026). Piezas de pantalla
     definidas una sola vez: `dsBtn` (tipos pri/sec/txt/pel; tamaños s 36, m 44, l 52 px), `dsCifras` (la tarjeta de cifras de arriba
     de cada módulo), `dsLista`/`dsFila` (filas de 56 px con «›»), `dsPestanas` (2 a 4 vistas, role=tab), `dsFiltros` (píldoras),

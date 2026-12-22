@@ -120,16 +120,55 @@ INI_MODC.ord=["ord","ordena"];
 
 /* ======================= Modo sala: el check list de ordeña (sin cuenta Microsoft) ======================= */
 /* Almacenamiento del teléfono: el mismo de la app Lechería (borradores, fotos y cola de envío) */
-const ordIdb=(()=>{let dbp;
-  const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open("lecheria",1);
+/* v301: el iPhone puede cortar la conexión con esta base cuando la app queda en segundo plano (InvalidStateError, UnknownError): antes la
+   app seguía usando la conexión cortada y ningún reintento servía hasta cerrarla. Ahora se abre de nuevo y se reintenta. Si aun así no
+   guarda (sin espacio, por ejemplo), lo no guardado queda en memoria (`mem`) y todo sigue funcionando mientras la app esté abierta;
+   `ordIdb.err` es la causa (null si el teléfono guarda bien). Las fotos se guardan como datos (`{tipo,buf}`) y no como Blob: Safari a veces
+   no acepta un Blob («Error preparing Blob/File data»); las guardadas antes como Blob se siguen leyendo. Un borrado que falla deja una marca (`x`) para no volver a leerlo. */
+const ordIdb=(()=>{let dbp=null;const mem=new Map(),K=(st,k)=>st+"|"+k;
+  const deFoto=async v=>v instanceof Blob&&v.arrayBuffer?{tipo:v.type,buf:await v.arrayBuffer()}:v,aFoto=v=>v&&v.buf instanceof ArrayBuffer?new Blob([v.buf],{type:v.tipo||"image/jpeg"}):v;
+  const clon=v=>{try{return structuredClone(v)}catch(e){return v}};
+  const abrir=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open("lecheria",1);
     r.onupgradeneeded=()=>{const d=r.result;["drafts","fotos","outbox","kv"].forEach(n=>d.objectStoreNames.contains(n)||d.createObjectStore(n))};
     r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
-  const tx=async(st,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(st,mode);const r=fn(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
-  return{get:(st,k)=>tx(st,"readonly",s=>s.get(k)),put:(st,k,v)=>tx(st,"readwrite",s=>s.put(v,k)),del:(st,k)=>tx(st,"readwrite",s=>s.delete(k)),
-    all:async st=>{const d=await open();return new Promise((res,rej)=>{const out=[];const t=d.transaction(st,"readonly");const c=t.objectStore(st).openCursor();
-      c.onsuccess=()=>{const cur=c.result;if(cur){out.push({key:cur.key,value:cur.value});cur.continue()}};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})}}})();
+  const soltar=()=>{const p=dbp;dbp=null;if(p)p.then(d=>{try{d.close()}catch(e){}},()=>{})};
+  const una=async(p,st,modo,fn)=>{const d=await p;return new Promise((res,rej)=>{const t=d.transaction(st,modo),r=fn(t.objectStore(st));
+    t.oncomplete=()=>res(r&&r.result);t.onerror=e=>rej((e.target&&e.target.error)||t.error);t.onabort=()=>rej(t.error||new DOMException("Se interrumpió","AbortError"))})};
+  let lento=false; /* no respondió ni al reintentar: las siguientes esperan poco, hasta que vuelva a responder */
+  const conLimite=p=>{let h;return Promise.race([p,new Promise((_,rej)=>{h=setTimeout(()=>rej(new DOMException("La memoria del teléfono no respondió","TimeoutError")),lento?1000:6000)})]).finally(()=>clearTimeout(h))};
+  const tx=async(st,modo,fn)=>{for(let i=0;;i++){const p=abrir();try{const r=await conLimite(una(p,st,modo,fn));lento=false;return r}
+    catch(e){if(dbp===p)soltar();const n=(e&&e.name)||"",tm=n==="TimeoutError";if(i>=2||/Quota/.test(n)||(tm&&(lento||i>=1))){if(tm)lento=true;throw e}await new Promise(r=>setTimeout(r,i?500:80))}}};
+  const vaciar=async()=>{for(const [id,m] of [...mem]){await tx(m.st,"readwrite",s=>m.x?s.delete(m.k):s.put(m.v,m.k));if(mem.get(id)===m)mem.delete(id)}};
+  const api={err:null,enMem:(st,k)=>{const m=mem.get(K(st,k));return !!m&&!m.x},
+    get:async(st,k)=>{const m=mem.get(K(st,k));return aFoto(m?(m.x?undefined:clon(m.v)):await tx(st,"readonly",s=>s.get(k)))},
+    put:async(st,k,v)=>{if(v instanceof Blob)v=await deFoto(v);
+      try{await tx(st,"readwrite",s=>s.put(v,k));mem.delete(K(st,k))}
+      catch(e){if(st==="kv")throw e;console.warn("almacenamiento de la sala",e);api.err=e||new Error("sin detalle");mem.set(K(st,k),{st,k,v:clon(v)});return}
+      try{if(mem.size)await vaciar();api.err=null}catch(e){api.err=e||new Error("sin detalle")}},
+    del:async(st,k)=>{try{await tx(st,"readwrite",s=>s.delete(k));mem.delete(K(st,k))}catch(e){if(st==="kv")throw e;mem.set(K(st,k),{st,k,x:1})}},
+    all:async st=>{const M=[...mem.values()].filter(m=>m.st===st);let L=[];
+      try{L=await tx(st,"readonly",s=>{const out=[];s.openCursor().onsuccess=e=>{const c=e.target.result;if(c){out.push({key:c.key,value:c.value});c.continue()}};return{result:out}})}catch(e){if(!M.length)throw e}
+      return L.filter(x=>!mem.has(K(st,x.key))).concat(M.filter(m=>!m.x).map(m=>({key:m.k,value:clon(m.v)})))}};
+  return api})();
+/* v301: la causa en palabras simples (sigue a «porque»), qué hacer y el código (para la foto que mandan de terreno) */
+function osCausa(e){const n=String((e&&e.name)||""),m=String((e&&e.message)||""),cod=n&&n!=="Error"?n:m.slice(0,80)||"sin detalle";
+  if(/quota|space|disk/i.test(n+" "+m))return{t:"no tiene espacio libre",h:"Borra fotos o videos que no necesites.",cod};
+  if(/^(InvalidState|Unknown|Abort|Timeout|TransactionInactive)Error$/.test(n))return{t:"se cortó la conexión con su memoria",h:"Después de enviar, cierra la app y ábrela de nuevo.",cod};
+  if(/^(Security|NotAllowed)Error$/.test(n))return{t:"el navegador no deja guardar datos",h:"Abre la sala en una ventana normal, no privada.",cod};
+  return{t:"hubo un error en la app",h:"Manda una foto de este mensaje a la administración.",cod:n&&m&&n!=="Error"?`${n}: ${m.slice(0,80)}`:cod}}
+const osSinPunto=t=>String(t||"").trim().replace(/\.+$/,"");
+/* v301: aviso en la pantalla mientras el teléfono no guarda lo que se responde */
+function osMsgHTML(){let h=OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:"";
+  if(ordIdb.err&&!OS.msgEnv){const c=osCausa(ordIdb.err);h+=`<div class="info odn-err"><b>Este teléfono no está guardando lo que respondes</b> porque ${esc(c.t)}. ${esc(c.h)} No cierres la app hasta enviar el control. Código: ${esc(c.cod)}.</div>`}
+  return h}
+/* v301: por qué un control quedó sin enviar ("" si es solo falta de señal y está guardado en el teléfono) */
+function osNoEnviado(key){const e=OS.err,srv=e&&e.status?osSinPunto(e.message):"";
+  if(ordIdb.enMem("outbox",key)){const c=osCausa(ordIdb.err);return `El teléfono no pudo guardar el control porque ${c.t}, y todavía no se pudo enviar: ${srv||"no hay señal"}. No cierres la app: lo vuelve a intentar sola. Código: ${c.cod}.`}
+  if(srv)return `Guardado en este teléfono, pero todavía no se pudo enviar: ${srv}. La app lo vuelve a intentar sola.`;
+  if(e&&typeof DOMException!=="undefined"&&e instanceof DOMException){const c=osCausa(e);return `Todavía no se pudo enviar porque ${c.t}. Cierra la app y ábrela de nuevo. Código: ${c.cod}.`}
+  return ""}
 let ORD_SALA=false;
-const OS={clave:"",sala:null,dev:"",d:null,remoto:null,remotos:{AM:null,PM:null},saving:false,syncing:false,err:null,msg:"",nPend:0,fotos:{},cargando:false};
+const OS={clave:"",sala:null,dev:"",d:null,remoto:null,remotos:{AM:null,PM:null},saving:false,syncing:false,err:null,msg:"",msgEnv:"",nPend:0,fotos:{},cargando:false};
 /* ?k= en la dirección (QR de la sala) abre el modo sala; sin la clave en la dirección, también si el teléfono ya tiene una sala y nadie
    inició sesión (por ejemplo, la app instalada en el teléfono de la sala). «Entrar con tu cuenta» lo salta solo en esa pestaña. */
 function ordSalaArranque(modo){
@@ -200,13 +239,15 @@ function osGenDifTxt(it){const m=it.medida||{},i=ordHoras(m.inicio),h=ordHoras(m
 function osGenAviso(it){const m=it.medida||{},d=ordGenDia(m);if(d===null)return"";
   if(d<0)return `<span class="ods-req">Las horas de la tarde no pueden ser menores que las de la mañana (${esc(ordHorasTxt(ordHoras(m.inicio)))}): revísalas.</span>`;
   return it.estado==="C"&&d<ORD_GEN_MIN?`<span class="ods-req">Funcionó ${esc(ordHorasTxt(d))}, menos de ${ORD_GEN_MIN} horas: marca «No cumple» y cuenta por qué.</span>`:""}
+const osLeer=(st,k)=>ordIdb.get(st,k).catch(e=>{ordIdb.err=e||new Error("sin detalle");return undefined}); /* v301 */
 async function osCargar(fecha,turno,parte){
+  const sl=osSlot(fecha,turno),[bor,colaA,colaB,am]=await Promise.all([osLeer("drafts",sl),osLeer("outbox",sl+"_A"),osLeer("outbox",sl+"_B"),turno==="PM"?osLeer("drafts",osSlot(fecha,"AM")):null]); /* v301: se lee todo antes de cambiar OS.d */
   OS.paso=null; /* v288: vuelve a la pantalla 1 */
-  OS.d=(await ordIdb.get("drafts",osSlot(fecha,turno)))||osVacio(fecha,turno);const d=OS.d;
+  OS.d=bor||osVacio(fecha,turno);const d=OS.d;
   d.mod=d.mod||{A:false,B:false};d.est=d.est||{A:null,B:null};d.partes=d.partes||{A:{completadoPor:"",horaRegistro:""},B:{completadoPor:"",horaRegistro:""}};
-  for(const S of ["A","B"])if(await ordIdb.get("outbox",`${osSlot(fecha,turno)}_${S}`))d.est[S]="pendiente";
+  if(colaA)d.est.A="pendiente";if(colaB)d.est.B="pendiente";
   if(!String(d.administrador||"").trim()&&OS.sala&&OS.sala.administrador)d.administrador=OS.sala.administrador; /* v272 */
-  OS.amLocal=turno==="PM"?((await ordIdb.get("drafts",osSlot(fecha,"AM")))||null):null; /* v287: horas del generador de la mañana, si el control AM se hizo en este teléfono */
+  OS.amLocal=am||null; /* v287: horas del generador de la mañana, si el control AM se hizo en este teléfono */
   d.parte=parte||osSugerir();OS.remotos={AM:null,PM:null};OS.remoto=null;osGenIni();render();
   if(navigator.onLine!==false){
     try{const [am,pm]=await Promise.all(["AM","PM"].map(t=>osApi("/api/registro",{fecha,turno:t,dispositivo:OS.dev})));
@@ -238,7 +279,7 @@ function osThumb(it){
   return "";
 }
 async function osHidratar(root){for(const img of (root||document).querySelectorAll("img[data-oslocal]")){const id=img.dataset.oslocal;
-  if(!OS.fotos[id]){const b=await ordIdb.get("fotos",id);if(b)OS.fotos[id]=URL.createObjectURL(b)}if(OS.fotos[id])img.src=OS.fotos[id]}}
+  if(!OS.fotos[id]){const b=await ordIdb.get("fotos",id).catch(()=>null);if(b)OS.fotos[id]=URL.createObjectURL(b)}if(OS.fotos[id])img.src=OS.fotos[id]}}
 async function osExifFecha(file){
   try{const buf=new DataView(await file.slice(0,131072).arrayBuffer());if(buf.getUint16(0)!==0xFFD8)return null;let o=2;
     while(o+4<buf.byteLength){const m=buf.getUint16(o),len=buf.getUint16(o+2);
@@ -338,7 +379,7 @@ function ordSalaHTML(){
   if(typeof OS.paso==="number")return cab.replace("ods-cab","ods-cab ods-cabc")+osPasoHTML(); /* v288 */
   if(OS.paso==="fin")return cab.replace("ods-cab","ods-cab ods-cabc")+osFinHTML();
   const sec=ORD_SECC.find(x=>x.k===d.parte),K=osKeys(d.parte),done=K.filter(k=>d.items[k]&&d.items[k].estado).length,ro=osRO(),P=d.partes[d.parte];
-  return cab+`<main class="wrap ods">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:""}
+  return cab+`<main class="wrap ods">${osMsgHTML()}
     <section class="card ods-dat">
       <div class="ods-dia${d.fecha!==today()?" otro":""}"><span class="ods-lbl">${osDiaLbl(d.fecha)}</span><b>${esc(osDiaTxt(d.fecha))}</b><label class="btn ods-cambiar">Cambiar<input type="date" id="odsFecha" value="${esc(d.fecha)}" max="${today()}" aria-label="Cambiar el día"></label></div>
       ${d.fecha!==today()?`<p class="note ods-otro">Estás viendo un día anterior.</p>`:""}
@@ -355,13 +396,13 @@ function ordSalaHTML(){
 /* v288: una pregunta por pantalla, y al final «Revisa y envía» */
 function osCabPaso(){const d=OS.d;return `<div class="ods-wzc"><button class="btn ods-wzv" data-a="odnSIr" data-i="ini">‹ Turno y parte</button><span class="ods-wzt">${esc(d.turno)} · ${esc(ORD_PARTE[d.parte])}</span></div>`}
 function osPasoHTML(){const d=OS.d,K=osKeys(d.parte),i=Math.min(OS.paso,K.length-1),k=K[i];
-  return `<main class="wrap ods ods-wz">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:""}${osCabPaso()}
+  return `<main class="wrap ods ods-wz">${osMsgHTML()}${osCabPaso()}
     <div class="ods-wzp"><span>Pregunta ${i+1} de ${K.length}</span><div class="ods-prog" role="progressbar" aria-label="Avance del check list" aria-valuemin="0" aria-valuemax="${K.length}" aria-valuenow="${i+1}"><i style="width:${(i+1)*100/K.length}%"></i></div></div>
     <section class="sec ods-secc ods-una" aria-label="${esc(ORD_SECC.find(x=>x.k===d.parte).t)}">${osItemHTML(k)}</section></main>${osPieHTML()}`}
 function osFinHTML(){const d=OS.d,K=osKeys(d.parte),ro=osRO();
   const fila=(k,i)=>{const it=d.items[k]||{},st=it.estado,f=osFaltaTxt(k),med=it.medida&&ordMedCorto(it.medida);
     return `<button class="ods-rev${f?" falta":""}" data-a="odnSIr" data-i="${i}" ${ro?"disabled":""}><span class="cod">${k[0]}${ordNro(k,K)}</span><span class="t">${esc(ordTxt(k))}${st==="NC"&&it.obs?`<small>${esc(it.obs)}</small>`:""}${med?`<small>${esc(med)}</small>`:""}${f&&!ro?`<small class="ods-falta">${esc(f)}</small>`:""}</span><span class="chip ${st==="C"?"B":st==="NC"?"M":"none"}">${st?ORD_EST[st]:"Sin respuesta"}</span></button>`};
-  return `<main class="wrap ods ods-wz">${OS.msg?`<div class="info odn-err">${esc(OS.msg)}</div>`:""}${osCabPaso()}
+  return `<main class="wrap ods ods-wz">${osMsgHTML()}${osCabPaso()}
     <h2 class="ds-f-seccion ods-revt">${ro?"Respuestas":"Revisa y envía"}</h2>${osAvisoHTML()}
     ${ro?"":`<p class="note">Toca una pregunta para cambiarla. Al enviar, queda registrada con tu nombre (${esc(d.partes[d.parte].completadoPor||"")}).</p>`}
     <div class="ods-revl">${K.map(fila).join("")}</div>${osPieCuenta()}</main>${osPieHTML()}`}
@@ -383,40 +424,45 @@ async function osGuardar(){
   if(!String(P.completadoPor||"").trim()){toast("Escribe el nombre del responsable (quien completa).");const i=document.getElementById("odsQuien");if(i)i.focus();return}
   if(!String(d.administrador||"").trim()){toast("Escribe el nombre del administrador.");const i=document.getElementById("odsAdmin");if(i)i.focus();return}
   if(!osKeys(S).some(k=>d.items[k]&&d.items[k].estado)){toast("Responde al menos un ítem antes de guardar.");return}
-  OS.saving=true;osPintar();
+  OS.saving=true;OS.msg=OS.msgEnv="";osPintar(); /* v301 */
   if(!P.horaRegistro||!d.est[S])P.horaRegistro=ordHora(); /* la hora de llenado se pone al guardar por primera vez y después no cambia */
   try{const items={};osKeys(S).forEach(k=>{if(d.items[k]&&d.items[k].estado)items[k]=JSON.parse(JSON.stringify(d.items[k]))});
     const job={fecha:d.fecha,turno:d.turno,parte:S,area:"Sala de ordeña",administrador:d.administrador.trim(),responsable:P.completadoPor.trim(),completadoPor:P.completadoPor.trim(),horaRegistro:P.horaRegistro,items,creado:Date.now()};
-    await ordIdb.put("outbox",`${osSlot(d.fecha,d.turno)}_${S}`,job);d.mod[S]=false;d.est[S]="pendiente";await osGuardarBorrador();OS.paso=null; /* v288 */
+    const key=`${osSlot(d.fecha,d.turno)}_${S}`;await ordIdb.put("outbox",key,job);d.mod[S]=false;d.est[S]="pendiente";await osGuardarBorrador();OS.paso=null; /* v288 */
     ordLs.set("lec.quien",job.completadoPor);ordLs.set("lec.admin",job.administrador);
-    const ok=await osSync(),completa=osKeys(S).every(k=>d.items[k]&&d.items[k].estado);
-    if(!ok)toast("Guardado en este teléfono. Se enviará solo cuando vuelva la señal.",4500);
+    const ok=(await osSync())||d.est[S]==="enviado",completa=osKeys(S).every(k=>d.items[k]&&d.items[k].estado); /* v301: este control, aunque otro quede pendiente */
+    if(!ok){const t=osNoEnviado(key);if(t){OS.msg=OS.msgEnv=t;toast("Todavía no se pudo enviar. Mira el aviso de arriba.",4500);setTimeout(()=>window.scrollTo(0,0),60)}else toast("Guardado en este teléfono. Se enviará solo cuando vuelva la señal.",4500)}
+    else if(d.est[S]!=="enviado")toast(OS.msg||"No se pudo enviar.",7000); /* v301: otra persona ya la envió o el día está cerrado */
     else if(S==="A"&&completa)toast("«Antes de ordeñar» enviada. Al terminar la ordeña, completa «Después de ordeñar».",5000);
     else if(S==="B"&&completa)toast(`«Después de ordeñar» enviada.${osKeys("A").every(k=>d.items[k]&&d.items[k].estado)?" Turno completo.":" Falta completar «Antes de ordeñar»."}`,5000);
     else toast("Avance enviado. Puedes completarlo más tarde.");
-  }catch(e){toast("No se pudo guardar. Intenta de nuevo.")}
+  }catch(e){console.error(e);const c=osCausa(e);OS.msg=OS.msgEnv=`No se pudo guardar porque ${c.t}. ${c.h} Código: ${c.cod}.`;toast("No se pudo guardar. Mira el aviso de arriba.",4500);setTimeout(()=>window.scrollTo(0,0),60)} /* v301: con la causa */
   finally{OS.saving=false;render()}}
 async function osSync(){
   if(OS.syncing||!OS.clave){await osContar();osPintar();return false}
   OS.syncing=true;OS.err=null;osPintar();let ok=true,toca=false;
   try{const jobs=(await ordIdb.all("outbox")).sort((a,b)=>a.value.creado-b.value.creado);
     for(const {key,value:job} of jobs){
+      let items={};try{ /* v301 */
+      if(ordDias(job.fecha,today())>7){const e=new Error("tiene más de 7 días y el servidor ya no lo recibe.");e.code="cerrado";throw e}
       for(const [k,it] of Object.entries(job.items))for(let i=0;i<ordFotosN(k);i++){const sl=osFotoSlot(it,i);if(!sl.fotoLocal)continue; /* v272: cada foto del punto */
         const blob=await ordIdb.get("fotos",sl.fotoLocal);if(!blob){osPonerFoto(it,i,sl.foto?{foto:sl.foto}:{});continue}
         const j=await osApi("/api/foto",{fecha:job.fecha,turno:job.turno,item:k,id:sl.fotoLocal},{method:"POST",body:blob,headers:{"Content-Type":"image/jpeg"}});
         const old=sl.fotoLocal;osPonerFoto(it,i,{foto:j.ruta});await ordIdb.put("outbox",key,job);
         await osParche(job.fecha,job.turno,d=>{const di=d.items[k];if(di&&osFotoSlot(di,i).fotoLocal===old)osPonerFoto(di,i,{foto:j.ruta})});await ordIdb.del("fotos",old)}
       const fotosDe=(k,it)=>{if(ordFotosN(k)<2)return {};const L=[...Array(ordFotosN(k))].map((_,i)=>osFotoSlot(it,i).foto||null);return L.some(Boolean)?{fotos:L}:{}};
-      const items={};for(const [k,it] of Object.entries(job.items))if(it.estado)items[k]=Object.assign({estado:it.estado,obs:it.obs||""},it.foto?{foto:it.foto}:{},fotosDe(k,it),ORD_MED[k]&&it.medida&&it.estado!=="NA"?{medida:ordMedEnvio(k,it.medida)}:{});
-      try{await osApi("/api/registro",{},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fecha:job.fecha,turno:job.turno,parte:job.parte,completadoPor:job.completadoPor,horaRegistro:job.horaRegistro,area:job.area,administrador:job.administrador,responsable:job.responsable,items,dispositivo:OS.dev})})}
-      catch(e){if(e.code!=="bloqueado"&&e.code!=="cerrado")throw e;
+      for(const [k,it] of Object.entries(job.items))if(it.estado)items[k]=Object.assign({estado:it.estado,obs:it.obs||""},it.foto?{foto:it.foto}:{},fotosDe(k,it),ORD_MED[k]&&it.medida&&it.estado!=="NA"?{medida:ordMedEnvio(k,it.medida)}:{});
+      await osApi("/api/registro",{},{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fecha:job.fecha,turno:job.turno,parte:job.parte,completadoPor:job.completadoPor,horaRegistro:job.horaRegistro,area:job.area,administrador:job.administrador,responsable:job.responsable,items,dispositivo:OS.dev})})}
+      catch(e){if(e.status===400){ok=false;if(!OS.err||job.fecha===(OS.d&&OS.d.fecha))OS.err=e;continue} /* v301: rechazado por sus datos: queda en la cola y se sigue con los demás */
+        if(e.code!=="bloqueado"&&e.code!=="cerrado")throw e;
         await ordIdb.del("outbox",key);await osParche(job.fecha,job.turno,d=>{d.est[job.parte]=null;d.mod[job.parte]=false});
         OS.msg=`No se pudo enviar «${ORD_PARTE[job.parte]}» del ${fmtD(job.fecha)} ${job.turno}: ${e.message}`;
         if(OS.d&&OS.d.fecha===job.fecha&&OS.d.turno===job.turno)setTimeout(()=>osCargar(job.fecha,job.turno,job.parte),50);continue}
       if(Object.values(items).some(x=>x.estado==="NC"))osAvisarNC(job); /* v272 */
       await ordIdb.del("outbox",key);if(await osParche(job.fecha,job.turno,d=>{if(d.est[job.parte]==="pendiente")d.est[job.parte]="enviado"}))toca=true}
   }catch(e){ok=false;OS.err=e;if(e.code==="clave"){OS.msg=e.message;render()}}
-  finally{OS.syncing=false;await osContar();if(toca&&OS.d&&!OS.saving)render();else osPintar()}
+  finally{OS.syncing=false;await osContar();if(ok&&!OS.nPend&&OS.msgEnv){if(OS.msg===OS.msgEnv)OS.msg="";OS.msgEnv="";toca=true} /* v301 */
+    if(toca&&OS.d&&!OS.saving)render();else osPintar()}
   return ok}
 /* v272: pide la notificación de los «No cumple» (el servidor de Terreno revisa el registro en Lechería con la clave de la sala) */
 function osAvisarNC(job){try{fetch(WORKER+"/ord/aviso",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({k:OS.clave,fecha:job.fecha,turno:job.turno,parte:job.parte})}).catch(()=>{})}catch(e){}}
@@ -436,7 +482,7 @@ document.addEventListener("change",async e=>{if(!ORD_SALA||!OS.d)return;const t=
   try{const et=ORD_FOTOS[k]?" · "+(ORD_FOTOS[k].et[fi]||"").replace(/ \(.*\)$/,""):"";
     const blob=await osComprimir(file,`${OS.sala?OS.sala.nombre:""} · ${fmtD(OS.d.fecha)} ${OS.d.turno} · ítem ${k[0]}${ordNro(k,osKeys(k[0]))}${et} · ${ordHora()}`),id=ordRid();
     await ordIdb.put("fotos",id,blob);const it=OS.d.items[k];osPonerFoto(it,fi,{fotoLocal:id});OS.d.mod[OS.d.parte]=true;await osGuardarBorrador();osItem(k)}
-  catch(err){toast("No se pudo procesar la foto. Intenta de nuevo.");osItem(k)}});
+  catch(err){console.error(err);toast(err&&err.type==="error"?"No se pudo procesar la foto: el teléfono no pudo abrirla. Tómala de nuevo.":`No se pudo procesar la foto. Tómala de nuevo. Código: ${osCausa(err).cod}.`,5000);osItem(k)}}); /* v301: con la causa */
 
 /* ======================= Panel de Ordeña (vista «ord», con cuenta Microsoft) ======================= */
 const ORD_YO_K="pdh-ord-yo";
@@ -1107,5 +1153,5 @@ async function ordClick(A,b){const d=b.dataset||{};
   if(A==="odnQrRep"){await ordQrReemplazar(ordSalaDe(d.s));return true}
   if(A==="odnSalaAdd"){await ordSalaAgregar();return true}
   return false}
-window.MODV=window.MODV||{};window.MODV["ordena"]="300";
+window.MODV=window.MODV||{};window.MODV["ordena"]="301";
 window.MOD_ORDENA=true;
