@@ -97,7 +97,7 @@ const ordMedEnvio=(k,m)=>ORD_MED[k]==="horas"?Object.assign({horas:ordHoras(m.ho
 /* v302: tira de antibiótico (B6). El teléfono lee la foto (modulos/tiras.js); el resultado va en it.tira { kit, res, pos, posible, raz, por
    ("app" o "persona"), app (lo que leyó la app, si lo marcó una persona), antes ("pos": una foto anterior salió positiva), intentos }.
    Desde ORD_TIRA_DESDE es obligatorio: sin la foto y el resultado no se envía «Después de ordeñar» (servidor de Lechería: TIRA_DESDE). */
-const ORD_TIRA="B6",ORD_TIRA_DESDE="2026-12-28";
+const ORD_TIRA="B6",ORD_TIRA_DESDE="9999-12-31"; /* sin fecha: Benja dice cuándo parte (22-12-2026); la misma en TIRA_DESDE de Lechería */
 const ORD_TIRA_KIT={twin:"Twinsensor",tri:"Trisensor"},ORD_TIRA_LIN={twin:["T","B"],tri:["T","S","B"]},ORD_TIRA_NOM={T:"tetraciclinas",S:"sulfas",B:"betalactámicos"};
 const ordTiraPide=(k,f,it)=>k===ORD_TIRA&&(String(f||"")>=ORD_TIRA_DESDE||!!(it&&it.tira));
 const ordTiraA=L=>{const N=(L||[]).map(x=>ORD_TIRA_NOM[x]||x),u=N.pop();return N.length?N.join(", ")+(/^[iy]/i.test(u)?" e ":" y ")+u:u||""};
