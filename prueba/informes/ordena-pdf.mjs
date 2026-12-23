@@ -63,9 +63,6 @@ const ordEsHoras=m=>!!m&&typeof m==="object"&&"horas" in m;
 const ordGenDia=m=>{const h=ordHoras(m&&m.horas),i=ordHoras(m&&m.inicio);return h!==null&&i!==null?Math.round((h-i)*10)/10:null};
 const ordMedTxt=m=>!m?"":ordEsHoras(m)||"kwh" in m?`Horómetro ${ordHorasTxt(ordHoras(m.horas))}${ordKwh(m.kwh)!==null?` · medidor ${ordKwhTxt(ordKwh(m.kwh))}`:""}${ordGenDia(m)!==null?` · ${ordHorasTxt(ordGenDia(m))} en el día (desde ${ordHorasTxt(ordHoras(m.inicio))})`:""}${ordKwhDia(m)!==null?` · ${ordKwhTxt(ordKwhDia(m))} en el día`:""}`:ordMedTxtT(m);
 const ordMedCorto=m=>!m?"":ordEsHoras(m)?(ordGenDia(m)!==null?ordHorasTxt(ordGenDia(m))+" en el día"+(ordKwhDia(m)!==null?" · "+ordKwhTxt(ordKwhDia(m)):""):ordHoras(m.horas)!==null?ordHorasTxt(ordHoras(m.horas))+(ordKwh(m.kwh)!==null?" · "+ordKwhTxt(ordKwh(m.kwh)):""):""):ordMedOk(m)?ordGrados(ordDif(m)):"";
-const ORD_TIRA_KIT={twin:"Twinsensor",tri:"Trisensor"},ORD_TIRA_LIN={twin:["T","B"],tri:["T","S","B"]},ORD_TIRA_NOM={T:"tetraciclinas",S:"sulfas",B:"betalactámicos"};
-const ordTiraA=L=>{const N=(L||[]).map(x=>ORD_TIRA_NOM[x]||x),u=N.pop();return N.length?N.join(", ")+(/^[iy]/i.test(u)?" e ":" y ")+u:u||""};
-const ordTiraTxt=t=>!t||!ORD_TIRA_KIT[t.kit]?"":`Tira ${ORD_TIRA_KIT[t.kit]}: ${t.res==="pos"?`${t.posible?"posible positiva":"positiva"} a ${ordTiraA(t.pos)}`:"negativa"} (${t.por==="persona"?`marcada a mano; ${t.app==="pos"?"la app leyó positiva":t.app==="neg"?"la app leyó negativa":"la app no la pudo leer"}`:"leída por la app"}${t.antes==="pos"&&t.app!=="pos"?"; una foto anterior salió positiva":""})`;
 const ordTxt=k=>ORD_SECC.find(s=>s.k===k[0]).items[+k.slice(1)-1];
 const ORD_PARTE={A:"Antes de ordeñar",B:"Después de ordeñar"},ORD_PC={A:"Antes",B:"Después"};
 const ORD_SLOTS=[["AM","A"],["AM","B"],["PM","A"],["PM","B"]];
@@ -191,7 +188,7 @@ async function ordPdfDoc(jsPDF,f,Dd,op){op=op||{};const uno=op.uno||null,d=new j
       chk(28);d.setFont("helvetica","bold");d.setFontSize(10);d.setFillColor(242,245,248); /* la franja no queda sola al pie */d.rect(L,y,W,6.5,"F");d.text(ORD_PARTE[g.k]+" · "+g.t.replace(/^[AB]\.\s*/,""),L+2,y+4.6);y+=10.5;thead();
       K.forEach((k,i)=>{const a=R.AM&&R.AM.items[k],b=R.PM&&R.PM.items[k];
         d.setFontSize(8.3);const tl=d.splitTextToSize(ordTxt(k),cols[1].w-3);
-        const extra=[];[["AM",a],["PM",b]].forEach(([t,it])=>{if(!it)return;const m=ordMedCorto(it.medida)?ordMedTxt(it.medida):"";if(it.obs)extra.push(`${t}: ${it.obs}`);if(m)extra.push(`${t}: ${m}`);if(ordTiraTxt(it.tira))extra.push(`${t}: ${ordTiraTxt(it.tira)}`)}); /* v302: tira */
+        const extra=[];[["AM",a],["PM",b]].forEach(([t,it])=>{if(!it)return;const m=ordMedCorto(it.medida)?ordMedTxt(it.medida):"";if(it.obs)extra.push(`${t}: ${it.obs}`);if(m)extra.push(`${t}: ${m}`)});
         const ol=extra.length?d.splitTextToSize(extra.join(" · "),cols[1].w-3):[];
         const h=Math.max(6,tl.length*3.6+ol.length*3.3+2.4);if(y+h>282){nueva();thead()}
         d.setDrawColor(225);d.line(L,y+h,L+W,y+h);d.setDrawColor(0);
@@ -217,4 +214,4 @@ async function ordPdfDoc(jsPDF,f,Dd,op){op=op||{};const uno=op.uno||null,d=new j
   const n=d.getNumberOfPages();
   for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});if(op.pie)d.text(op.pie,L,289);d.setTextColor(0)}
   return d}
-export { ORD_DESDE, ORD_GEN_MIN, ORD_GEN_RES, ORD_KEYS, ORD_N269, ORD_NUEVOS, ORD_NUEVOS_DESDE, ORD_PARTE, ORD_PC, ORD_QUITADOS, ORD_QUITADOS_DESDE, ORD_QUITADOS_K, ORD_SECC, ORD_SLOTS, ORD_SOLO, ORD_TIRA_KIT, ORD_TIRA_LIN, ORD_TIRA_NOM, ordAdd, ordAplica, ordCumpl, ordDatosDiaDe, ordDif, ordEsHoras, ordFD, ordGenDatosDe, ordGenDia, ordGenFilaDe, ordGenPdfDoc, ordGenRangoTxt, ordGenViernes, ordGrados, ordHoras, ordHorasTxt, ordKwh, ordKwhDia, ordKwhTxt, ordMedCorto, ordMedOk, ordMedTxt, ordMedTxtT, ordNum, ordP2, ordPF, ordPct, ordPdfDoc, ordSec, ordSecF, ordSlotDe, ordTiraA, ordTiraTxt, ordTxt, ordYmd, osDiaTxt };
+export { ORD_DESDE, ORD_GEN_MIN, ORD_GEN_RES, ORD_KEYS, ORD_N269, ORD_NUEVOS, ORD_NUEVOS_DESDE, ORD_PARTE, ORD_PC, ORD_QUITADOS, ORD_QUITADOS_DESDE, ORD_QUITADOS_K, ORD_SECC, ORD_SLOTS, ORD_SOLO, ordAdd, ordAplica, ordCumpl, ordDatosDiaDe, ordDif, ordEsHoras, ordFD, ordGenDatosDe, ordGenDia, ordGenFilaDe, ordGenPdfDoc, ordGenRangoTxt, ordGenViernes, ordGrados, ordHoras, ordHorasTxt, ordKwh, ordKwhDia, ordKwhTxt, ordMedCorto, ordMedOk, ordMedTxt, ordMedTxtT, ordNum, ordP2, ordPF, ordPct, ordPdfDoc, ordSec, ordSecF, ordSlotDe, ordTxt, ordYmd, osDiaTxt };

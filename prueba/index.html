@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5MJ0YGRqjKMwZaGwrWsq5zjM5dcGCxzHBgh4DvI/fKE=' 'sha256-eENNsB7sARFJUBu8h/9ktdH3JfGzElA332LucHh+CmY=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0oiunyZ4ZZJy/3e7eE9vCWHVd6XsYM48eAuRATgeg9U=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Prueba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=302">
+<link rel="stylesheet" href="estilos.css?v=303">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="302";
+const APP_VER="303";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -625,7 +625,7 @@ function quitarRegistro(col,id){const ek=rkey(col,id);
 /* deja en el registro abierto (mismo objeto) la versión combinada */
 function reemplazarEnSitio(a,datos){const d=JSON.parse(JSON.stringify(datos));for(const k of Object.keys(a))if(!(k in d)&&!["id","_col","_etag"].includes(k))delete a[k];Object.assign(a,d);
   if(rdv===a&&rdd){rdd=a.docs&&a.docs[rdd.k]||null;if(view==="rdd"&&!rdd)view="rdv"}}
-const VISTAS_COL={visitas:["cl","clp","clv","clrk","clhub","launch"],rendiciones:["rd","rdv","rdd","rdm","rdkm","launch"],conteos:["cb","cbb","cbv","launch"],actas:["home","edit","axl","axe","launch"]};
+const VISTAS_COL={visitas:["cl","clp","clv","clrk","clhub","launch"],rendiciones:["rd","rdant","rdv","rdd","rdm","rdkm","launch"],conteos:["cb","cbb","cbv","launch"],actas:["home","edit","axl","axe","launch"]};
 async function aplicarSubida(col,id,a,stamp,res){const ek=rkey(col,id);
   if(res.eliminado){quitarRegistro(col,id);delete LOCAL[id];await localDel(id);toast(`${nombreRegistro(col,a)} se eliminó en otro teléfono. Tus cambios se guardaron en OneDrive, en la carpeta «_conflictos».`);
     if(VISTAS_COL[col].includes(view))render();return}
@@ -1002,7 +1002,7 @@ const TB_RAIZ={launch:1,rd:1,clhub:1,cl:1,axhub:1,cb:1,stock:1,ord:1};
 function tbModDe(v){
   if(v==="launch")return"inicio";
   if(v==="ord")return"ord"; /* v268 */
-  if(["rd","rdv","rdd","rdm","rdcol","fdl","rdkm"].includes(v))return"rd";
+  if(["rd","rdv","rdd","rdm","rdcol","rdant","fdl","rdkm"].includes(v))return"rd";
   if(["clhub","cl","clp","clv","clcat","clrk"].includes(v))return"cl";
   if(["axhub","axl","axe","home","edit"].includes(v))return"ax";
   if(["cb","cbb","cbv"].includes(v))return"cb";
@@ -1847,6 +1847,7 @@ function renderPantalla(){
   else if(view==="jefr")app.innerHTML=renderJefR(); /* v254: resumen para jefaturas */
   else if(view==="ord")app.innerHTML=renderORD(); /* v268: Ordeña */
   else if(view==="rdcol")app.innerHTML=renderRDCol();
+  else if(view==="rdant")app.innerHTML=renderRDAnt(); /* v303 */
   else if(view==="cb")app.innerHTML=renderCB();
   else if(view==="cbb")app.innerHTML=renderCBBod();
   else if(view==="cbv"){if(!cbv){view="cbb";app.innerHTML=renderCBBod()}else app.innerHTML=renderCBV()}
@@ -3640,7 +3641,7 @@ async function pushAviso(m){
 }
 /* al tocar una notificación con la app abierta, el service worker pide abrir la rendición */
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{const d=e.data||{};if(d.tipo!=="abrir"||!d.url)return;
-  try{const sp=new URL(d.url,location.href).searchParams;if(sp.get("tira")){Promise.resolve(flush()).catch(()=>{}).then(()=>location.assign(d.url));return} /* v302 */const id=sp.get("rd"),tab=sp.get("rdtab"),ordt=sp.get("ord");if(ordt&&typeof ordAbrir==="function"&&typeof ordYo==="function"&&ordYo()){ordAbrir(ordt)}else if(tab){ /* v272: ?ord= abre Ordeña */sessionStorage.setItem(ABRIR_TAB_K,tab);abrirEnlace(false)}else if(id){sessionStorage.setItem(ABRIR_K,id);abrirEnlace(false)}else if(view!=="launch"&&typeof go==="function"&&PWA)go("launch")}catch(x){}});
+  try{const sp=new URL(d.url,location.href).searchParams,id=sp.get("rd"),tab=sp.get("rdtab"),ordt=sp.get("ord");if(ordt&&typeof ordAbrir==="function"&&typeof ordYo==="function"&&ordYo()){ordAbrir(ordt)}else if(tab){ /* v272: ?ord= abre Ordeña */sessionStorage.setItem(ABRIR_TAB_K,tab);abrirEnlace(false)}else if(id){sessionStorage.setItem(ABRIR_K,id);abrirEnlace(false)}else if(view!=="launch"&&typeof go==="function"&&PWA)go("launch")}catch(x){}});
 /* v102: «v84: agenda de recordatorios» está en modulos/rendiciones.js */
 /* ---------- v85: la app se muda a la organización Puduhue (puduhue.github.io/puduhue-terreno) ----------
    Los datos están en OneDrive y no cambian. En la dirección antigua, la app primero sube lo pendiente de este equipo,
@@ -4042,7 +4043,6 @@ async function recoverFotos(){
   status();schedSync(800);
 }
 async function init(){
-  if(typeof atLinkArranque==="function"&&atLinkArranque())return; /* v302: link del aviso de la tira de antibiótico (?tira=), sin cuenta */
   if(typeof ordSalaArranque==="function"&&ordSalaArranque("url"))return; /* v268: QR de una sala de ordeña (?k=): check list sin cuenta */
   render();
   await IDB.open();
@@ -4065,7 +4065,7 @@ async function init(){
       for(const id of Object.keys(LOCAL)){const l=LOCAL[id];if(l._col!=="rendiciones")continue;n[id]=l} /* v131: lo pendiente se combina al subir */
       DELQ.forEach(id=>{if(id.startsWith("rendiciones/"))delete n[id.slice(12)]});
       let rAbierto=false;if(rdv){const r=n[rdv.id];if(!r||!sinPendiente(rdv)||r===rdv||r._etag===rdv._etag)n[rdv.id]=rdv;else{rdv=r;if(!rdv.docs)rdv.docs={};if(rdd){rdd=rdv.docs[rdd.k]||null;if(view==="rdd"&&!rdd)view="rdv"}rAbierto=true}}REND=n;if(rAbierto)abiertoAlDia(["rdv","rdd"]);
-      if(loaded){if(view==="rd"||view==="launch"||view==="rdv"||view==="rdd"||view==="rdm")renderFondo();else status();abrirEnlace()}
+      if(loaded){if(view==="rd"||view==="rdant"||view==="launch"||view==="rdv"||view==="rdd"||view==="rdm")renderFondo();else status();abrirEnlace()}
     },e=>{});
     DB.collection("conteos").onSnapshot(sn=>{
       const n={};sn.docs.forEach(x=>{n[x.id]=Object.assign(JSON.parse(JSON.stringify(x.data()||{})),{id:x.id,_col:"conteos"})});
@@ -4180,16 +4180,15 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=302"></script>
-<script src="modulos/bodega.js?v=302"></script>
-<script src="modulos/rendiciones.js?v=302"></script>
-<script src="modulos/actas-entrega.js?v=302"></script>
-<script src="modulos/ordena.js?v=302"></script>
-<script src="modulos/tiras.js?v=302"></script>
-<script src="modulos/diseno.js?v=302"></script>
+<script src="modulos/checklist.js?v=303"></script>
+<script src="modulos/bodega.js?v=303"></script>
+<script src="modulos/rendiciones.js?v=303"></script>
+<script src="modulos/actas-entrega.js?v=303"></script>
+<script src="modulos/ordena.js?v=303"></script>
+<script src="modulos/diseno.js?v=303"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
-const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_TIRAS","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */
+const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
     SWREG=reg;
@@ -4208,7 +4207,7 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 /* v114: si el sitio ya usa más del 80 % del espacio que le da el navegador, se vacía la copia local de fotos ya subidas */
 setTimeout(()=>{try{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{if(e&&e.quota&&e.usage/e.quota>0.8)IDB.liberar()}).catch(()=>{})}catch(e){}},6000);
 /* v137 (M-29): index.html y módulos de versiones distintas (sin el service worker): se recarga una vez */
-function modVerRecargar(){const K="actas-recarga-mod",V=window.MODV||{},mal=["checklist","bodega","rendiciones","actas-entrega","ordena","tiras","diseno"].some(m=>V[m]!==APP_VER);
+function modVerRecargar(){const K="actas-recarga-mod",V=window.MODV||{},mal=["checklist","bodega","rendiciones","actas-entrega","ordena","diseno"].some(m=>V[m]!==APP_VER);
   try{if(!mal){sessionStorage.removeItem(K);return false}if(sessionStorage.getItem(K))return false;sessionStorage.setItem(K,"1")}catch(e){return false}
   console.warn("módulos de otra versión",V,APP_VER);(window.__recargar||(()=>location.reload()))();return true}
 if(MOD_OK&&modVerRecargar()){}else if(MOD_OK)init();else{const ap=document.getElementById("app");if(ap)ap.innerHTML="<div class=\"band\"><div class=\"in\"><b>PUDUHUE</b><span>Sin cargar</span></div></div><main class=\"wrap\" style=\"padding-top:28px\"><h2 style=\"margin:0 0 8px\">No se pudo cargar la app</h2><p style=\"margin:0 0 18px\">Falta una parte de la app en este equipo. Revisa la se\u00f1al y vuelve a intentarlo.</p><div class=\"btns\"><button class=\"btn pri\" onclick=\"location.reload()\">Reintentar</button></div></main>"}
