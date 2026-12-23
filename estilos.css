@@ -2246,10 +2246,7 @@ details>*{box-sizing:border-box}
   /* --- Stock: los cuatro filtros en una fila --- */
   body.conlat[data-pant="stock"] .skf.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
 
-  /* --- Rendiciones: «Mis rendiciones» con el fondo por rendir al lado; la rendición, con su avance (Envío › Jefatura › Contabilidad › Finnegans) al lado --- */
-  body.conlat[data-pant="rd"] .wrap:has(>.fdc){display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,384px);column-gap:24px;align-content:start}
-  body.conlat[data-pant="rd"] .wrap:has(>.fdc)>*{grid-column:1;min-width:0}
-  body.conlat[data-pant="rd"] .wrap:has(>.fdc)>.fdc{grid-column:2;grid-row:1/span 60;align-self:start;position:sticky;top:76px;margin-top:14px}
+  /* --- Rendiciones: la rendición, con su avance (Envío › Jefatura › Contabilidad › Finnegans) al lado --- */
   body.conlat[data-pant="rdv"] .wrap:has(>.rdst){display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,384px);column-gap:24px;align-content:start}
   body.conlat[data-pant="rdv"] .wrap:has(>.rdst)>*{grid-column:1;min-width:0}
   body.conlat[data-pant="rdv"] .wrap:has(>.rdst)>.rdst{grid-column:2;grid-row:1/span 60;align-self:start;position:sticky;top:76px;margin-top:14px}
@@ -2546,7 +2543,7 @@ details>*{box-sizing:border-box}
   body.conlat .xp{border-radius:6px;font-size:11.5px;padding:2px 8px;font-weight:650}
 
   /* --- Rendiciones: columna principal y panel de 340 px; «Empezar la rendición…» del ancho de la lista --- */
-  body.conlat[data-pant="rd"] .wrap:has(>.fdc),body.conlat[data-pant="rdv"] .wrap:has(>.rdst){grid-template-columns:minmax(0,1fr) 340px;column-gap:32px}
+  body.conlat[data-pant="rdv"] .wrap:has(>.rdst){grid-template-columns:minmax(0,1fr) 340px;column-gap:32px}
   body.conlat[data-pant="rd"] .wrap>.start:has(>.acc){grid-template-columns:minmax(0,1fr)!important}
   body.conlat[data-pant="rd"] .start>.acc{border-radius:var(--r-card)}
 
@@ -3954,3 +3951,42 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 .note.odn-eq.odn-eq-no{color:var(--ds-aviso);font-weight:var(--ds-w-semi)}
 #app .odn-gena{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ds-e2);margin-top:var(--ds-e4)}
 #app .odn-gena small{color:var(--ds-sec)}
+/* ===== v303: «Mis rendiciones» más corta: botones arriba, fondo en una tarjeta baja y filas de dos líneas ===== */
+#app .rfbt{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--ds-e2);margin:var(--ds-e4) 0 var(--ds-e3)}
+#app .rfbt.una{grid-template-columns:minmax(0,1fr)}
+#app .rfbt .ds-btn.ds-l{width:100%;padding:0 var(--ds-e3)}
+#app .rfnota{margin:0 0 var(--ds-e3)}
+#app .rflista{background:var(--ds-superficie);border:1px solid var(--ds-linea);border-radius:var(--r-card,var(--ds-r-l));overflow:hidden}
+#app .rfant,#app .rflista.rffon{margin-top:var(--ds-e3)}
+#app .rfant{margin-top:var(--ds-e5)}
+#app .rf,#app .rffon-h{position:relative;display:flex;align-items:center;gap:var(--ds-e3);width:100%;min-height:64px;padding:10px var(--ds-e3);margin:0;background:none;border:0;border-radius:0;font:inherit;color:var(--ds-tinta,var(--ink));text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#app :is(.rf,.rffon-h):active{background:var(--ds-suave)}
+@media (hover:hover){#app :is(.rf,.rffon-h):hover{background:color-mix(in srgb,var(--ds-suave) 60%,transparent)}}
+#app .rflista>.rf+.rf::before,#app .rffon-h+.rf::before{content:"";position:absolute;left:60px;right:0;top:0;border-top:1px solid var(--ds-linea)}
+#app .rffon-h+.rf::before{left:0}
+#app .rf-i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--soft);color:var(--act)}
+#app .rf-i svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#app .rf-i.ok{background:var(--b-bg);color:var(--b-ink)}#app .rf-i.obs{background:var(--m-bg);color:var(--m-ink)}#app .rf-i.bor{background:var(--r-bg);color:var(--r-ink)}#app .rf-i.rev{background:var(--ds-tonal);color:var(--ds-enlace)}
+#app .rf-x{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#app .rf-l{display:flex;align-items:center;justify-content:space-between;gap:2px var(--ds-e2);min-width:0}
+#app .rf-l+.rf-l{flex-wrap:wrap}
+#app .rf-t{flex:1;min-width:0;font-size:var(--ds-f-texto);font-weight:var(--ds-w-semi);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .rf-v{flex:none;font-size:var(--ds-f-texto);font-weight:var(--ds-w-semi);font-variant-numeric:tabular-nums}
+#app .rf-s{font-size:var(--ds-f-nota);line-height:1.4;color:var(--ds-sec)}
+#app :is(.rf,.rffon-h)>svg:last-child{flex:none}
+#app .rffon-h{padding:var(--ds-e3) var(--ds-e4)}
+#app .rffon-t{font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi);color:var(--ds-sec)}
+#app .rffon-n{font-size:26px;font-weight:700;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#app .rffon-h.fav .rffon-n{color:var(--act)}
+#app .rffon-a{font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi)}#app .rffon-a.aa{color:var(--ds-aviso)}#app .rffon-a.rr{color:var(--ds-peligro)}
+#app .rffon-t.una{font-size:var(--ds-f-texto);color:var(--ds-tinta)}
+#app .rffon-m svg{width:16px;height:16px}
+#app .rffon-m{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi);color:var(--ds-enlace)}
+#app .rfmes{margin-top:var(--ds-e4)}
+#app .rfmes summary{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-e3);min-height:44px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+#app .rfmes summary::-webkit-details-marker{display:none}
+#app .rfmes summary::before{content:"";flex:none;width:8px;height:8px;margin:0 4px;border-right:2px solid var(--ds-sec);border-bottom:2px solid var(--ds-sec);transform:rotate(-45deg);transition:transform .15s}
+#app .rfmes[open] summary::before{transform:rotate(45deg)}
+#app .rfmes summary b{flex:1;font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
+#app .rfmes summary span{font-size:var(--ds-f-nota);color:var(--ds-sec);font-variant-numeric:tabular-nums}
+@media (min-width:1100px){body.conlat #app .rfbt{grid-template-columns:auto auto;justify-content:start}body.conlat #app .rfbt .ds-btn.ds-l{width:auto;min-width:200px}}
