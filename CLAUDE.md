@@ -278,6 +278,15 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   otra cosa»; si es de otro fondo, pide enviarla primero. `sfElige` es la hoja de opciones, también la de `sfHoja`.
   Desde la v305, «Mis rendiciones» y «Anteriores» van de la más reciente a la más antigua (`rdNuevas`, por `creado` y N°); en «Mis
   rendiciones», antes van lo devuelto para corregir y lo que está sin enviar (`rdOrden`, `rdTurno`).
+  Desde la v306, la pestaña Contabilidad va por pasos (`rdContHTML`, prefijo `rc…`, antes de `rdPick`; Benja, 23-12-2026): «Por revisar»,
+  «Por contabilizar» y «Por pagar» (`rdContF`: rev, apr o pago; vacío abre el primero con algo), y se ve solo la lista del paso, con los
+  fondos que le tocan. `rcDatos` reparte: `rev` es lo que quien mira puede revisar y `revO` lo suyo o lo que aprobó como jefatura («Las
+  revisa otra persona»). Tres o más rendiciones de una persona van en una fila que se abre (`rcGrupos`; `RC_AB` guarda las filas abiertas),
+  la que más espera primero. «Esperan a otros» resume lo que está en jefatura, devuelto o en fondos pagados por rendir; «Consultas y Excel»
+  tiene las herramientas de antes. «Contabilizadas» (vista `rdhis`, `renderRDHis`) las muestra por el mes en que se contabilizaron, con las
+  anuladas y eliminadas al final. Al contabilizar una abierta desde ahí, abajo aparece «Siguiente» (`RC_COLA`, `rcSig`, `rcSigBar`). Las
+  acciones nuevas empiezan con «rd» (`rdRcPaso`, `rdRcAb`, `rdHis`) porque index.html solo manda a `rdClick` las que empiezan así. Ya no
+  existen `rdSinPagoCard`, `rdSinPagoHTML` ni `sfContHTML`. Estilos `.rc…` en la sección v306 de estilos.css.
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con

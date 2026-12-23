@@ -2139,18 +2139,6 @@ function rdSinPago(todas){const L=[],sd=[],C=todas.filter(r=>r.estado==="contabi
   L.sort(ord);sd.sort((a,b)=>String(a.contab&&a.contab.fecha||"").localeCompare(String(b.contab&&b.contab.fecha||"")));
   const listo=!!FD.t||!C.length; /* sin contabilizadas no hay nada que revisar */
   return{L,sd,total:L.reduce((t,x)=>t+(x.g.falta||0),0),listo,err:listo||FD.cargando?null:FD.errT||(navigator.onLine===false?"Sin señal: no se pueden revisar los pagos en Finnegans.":null)}}
-/* v210: «Pagos pendientes», primera herramienta de Contabilidad, a lo ancho (reemplaza al recuadro de la v209) */
-const RDP_ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>';
-function rdSinPagoCard(SP,F){const n=SP.L.length;
-  const sub=SP.listo?(n?`${n} sin pago · ${fmtP(SP.total)} por pagar`:"Todas tienen su pago registrado"):SP.err?`${SP.err} Toca para reintentar.`:"Revisando pagos en Finnegans…";
-  return `<button class="rdherr rdpagos${SP.err?" err":""}" data-a="${SP.err?"rdPagosReint":"rdContF"}" data-f="pago" aria-pressed="${F==="pago"}"><span class="rdherri">${RDP_ICO}</span><span class="rdpt"><span>Pagos pendientes</span><span class="rdps">${esc(sub)}</span></span>${SP.listo&&n?`<span class="rdpn" aria-label="${n} sin pago">${n}</span>`:""}<svg class="rdpv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`}
-function rdSinPagoHTML(SP){
-  if(!SP.listo)return `<h2>Contabilizadas sin pago registrado</h2><div class="empty">${SP.err?esc(SP.err):"Revisando pagos en Finnegans…"}</div>`;
-  return `<h2>Contabilizadas sin pago registrado<span class="cnt">${SP.L.length}</span></h2>
-    <p class="note">En Finnegans todavía no hay una orden de pago que cubra el asiento. El monto es lo que falta pagar. No entran las que se descontaron del fondo por rendir.</p>
-    <div class="btns"><button class="btn pri" data-a="rdPagosXlsx" style="flex:1" ${SP.L.length||SP.sd.length?"":"disabled"}>Excel de pagos pendientes</button></div>
-    <div class="list">${SP.L.map(x=>rdCard(x.r,"cont")).join("")||`<div class="empty">Todas las rendiciones contabilizadas tienen su pago registrado.</div>`}</div>
-    ${SP.sd.length?`<details class="rdanu"><summary><b>Sin dato en Finnegans</b> (${SP.sd.length})</summary><p class="note">No se encontró su asiento en los movimientos de la persona en Finnegans (por ejemplo, contabilizadas sin número de asiento). Revísalas a mano.</p><div class="list">${SP.sd.map(r=>rdCard(r,"cont")).join("")}</div></details>`:""}`}
 function rdPagosXlsxBuild(SP){
   const wb=XLSX.utils.book_new(),H=["Fecha de contabilización","RUT","Nombre","N° de asiento","Monto por pagar","Período","Total de la rendición","Días sin pago"];
   const fila=(r,falta,d)=>[r.contab&&r.contab.fecha?fmtD(String(r.contab.fecha).slice(0,10)):"",r.persona&&r.persona.rut?rutFmt(r.persona.rut):"",r.persona&&r.persona.nombre||"",r.contab&&r.contab.asiento||"",falta,periodoTxt(r.periodo),totalRend(r),d==null?"":d];
@@ -2180,32 +2168,7 @@ function renderRD(){
     const otras=equipo.filter(r=>!pj.includes(r)).sort((a,b)=>String(b.periodo).localeCompare(String(a.periodo))).slice(0,30);
     body=`${sfJ.length?`<h2>Fondos por aprobar<span class="cnt">${sfJ.length}</span></h2><div class="list">${sfJ.map(f=>sfCard(f,"jef")).join("")}</div>`:""}<h2>Esperando tu aprobación<span class="cnt">${pj.length}</span></h2><div class="list">${pj.sort(porEnvio).map(r=>rdCard(r,"jef")).join("")||`<div class="empty">No hay rendiciones esperando tu aprobación.</div>`}</div>${otras.length?`<h2>Tu equipo</h2><div class="list">${otras.map(r=>rdCard(r,"jef")).join("")}</div>`:""}<p class="note">Revisa que cada gasto corresponda al trabajo. Después de tu aprobación, Contabilidad revisa la imputación contable.</p>`;
   }else if(rdTab==="cont"){
-    rdOrgsAuto();if(todas.some(r=>r.estado==="contabilizada"))fdAutoT(); /* v185: para marcar las que siguen sin pago */
-    const sinJ=todas.filter(r=>r.estado==="enviada"&&sinJefatura(r)).sort(porEnvio),rev=todas.filter(r=>r.estado==="revcont").sort(porEnvio),apr=todas.filter(r=>r.estado==="aprobada").sort(porEnvio),enJ=todas.filter(r=>r.estado==="enviada"&&!sinJefatura(r)).sort(porEnvio),obs=todas.filter(r=>r.estado==="observada"&&r.enviada).sort((a,b)=>String(rdDesde(a)).localeCompare(String(rdDesde(b))));
-    const cont=todas.filter(r=>r.estado==="contabilizada").sort((a,b)=>String(b.contab&&b.contab.fecha||"").localeCompare(String(a.contab&&a.contab.fecha||""))).slice(0,20);
-    const listas=apr.filter(r=>!r.exportada&&!rdAsiento(r).bloq),esperan=listas.filter(r=>rdAsiento(r).pend),nExp=apr.filter(r=>r.exportada).length; /* v133 (A-07) */
-    /* proveedores y personas que faltan en Finnegans, de todas las rendiciones en curso */
-    const porCrear={};todas.filter(r=>["enviada","revcont","aprobada"].includes(r.estado)).forEach(r=>rdAsiento(r).al.filter(a=>a.n==="p").forEach(a=>{const k=normRut(a.rut);const x=porCrear[k]=porCrear[k]||{rut:a.rut,nombre:a.nombre,tipo:a.tipo,quien:new Set()};x.quien.add(r.persona&&r.persona.nombre||"")}));
-    const PC=Object.values(porCrear).sort((a,b)=>cmpEs(a.nombre,b.nombre));
-    /* v199: resumen arriba («3 en jefatura · 1 devuelta · 2 por revisar · 4 por contabilizar»); al tocar uno se filtra la lista */
-    const F=rdContF,ve=k=>!F||F===k;
-    const fEJ=sfTodos().filter(f=>f.estado==="enviada").length,fPC=sfTodos().filter(sfPuedeContab).length; /* v296: los fondos cuentan en «En jefatura» y «Por contabilizar» */
-    const RES=[["jef",enJ.length+fEJ,"En jefatura"],["dev",obs.length,obs.length===1?"Devuelta":"Devueltas"],["rev",rev.length+sinJ.length,"Por revisar"],["apr",apr.length+fPC,"Por contabilizar"]];
-    const cel=([k,n,t])=>`<button class="rdcr${n?"":" cero"}" data-a="rdContF" data-f="${k}" aria-pressed="${F===k}"><b>${n}</b><span>${t}</span></button>`;
-    const resHTML=`<section class="rdcres" aria-label="Rendiciones enviadas, por paso"><div class="rdcg"><p class="rdcgh">Esperan a otros</p><div class="rdcgl">${RES.slice(0,2).map(cel).join("")}</div></div><div class="rdcg acc"><p class="rdcgh">Contabilidad</p><div class="rdcgl">${RES.slice(2).map(cel).join("")}</div></div></section>${F?`<p class="rdcfil">Solo «${esc((RES.find(x=>x[0]===F)||[])[2]||"").toLowerCase()}» · <button class="lnk" data-a="rdContF" data-f="">Ver todas</button></p>`:""}`;
-    const SP=rdSinPago(todas); /* v209 */
-    body=`${resHTML}${sfContHTML(F)}${!MAE?`<div class="info netbox"><b>Faltan los maestros contables.</b> Cárgalos en «Maestros contables» para validar cuentas, productos y proveedores, y para que cada persona tenga su jefatura.</div>`:""}
-    <nav class="rdherrs" aria-label="Herramientas de Contabilidad">${rdSinPagoCard(SP,F)}${RDCT.map(([a,ico,t])=>`<button class="rdherr" data-a="${a}"${a==="rdXlsxMes"?` data-p="${periodoActual()}"`:""}><span class="rdherri">${ico}</span><span>${t}</span></button>`).join("")}</nav>
-    ${PC.length&&(ve("rev")||F==="apr")?`<h2>Por crear en Finnegans<span class="cnt">${PC.length}</span></h2><div class="info" style="border-left:5px solid var(--act)">Créalos en Finnegans con este RUT; la app los detecta sola. Mientras tanto se pueden aprobar, pero su Excel espera.<ul>${PC.map(x=>`<li><b>${esc(x.nombre)}</b> · RUT ${esc(x.rut)} · ${esc(x.tipo)} · rendición de ${esc([...x.quien].filter(Boolean).join(", "))}</li>`).join("")}</ul></div><div class="btns"><button class="btn" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}>${ORGS_TRAYENDO?"Consultando Finnegans…":"Ya los creé: revisar en Finnegans"}</button></div>`:""}
-    ${F==="pago"?rdSinPagoHTML(SP):""}
-    ${ve("rev")?`<h2>Revisión contable<span class="cnt">${rev.length}</span></h2><div class="list">${rev.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones esperando revisión contable.</div>`}</div>`:""}
-    ${sinJ.length&&ve("rev")?`<h2>Sin jefatura asignada<span class="cnt">${sinJ.length}</span></h2><p class="note">Quien rinde no tiene jefatura en la lista de colaboradores. Asígnala en <button class="lnk" data-a="rdCol">Colaboradores y aprobadores</button>: la rendición pasa sola a esa jefatura, con su aviso. Si no tiene jefatura (por ejemplo, gerencia), elige «Sin jefatura».</p><div class="list">${sinJ.map(r=>rdCard(r,"cont")).join("")}</div>`:""}
-    ${ve("apr")?`<h2>Aprobadas, por contabilizar<span class="cnt">${apr.length}</span></h2>
-    ${apr.length?`<div class="btns"><button class="btn pri" data-a="rdImpTodas" ${listas.length?"":"disabled"} style="flex:1">Excel para FinnegansGO (${listas.length} ${listas.length===1?"asiento":"asientos"})</button></div>${nExp?`<p class="note">${nExp} ${nExp===1?"ya se exportó y no entra":"ya se exportaron y no entran"} en este Excel. Para descargar una de nuevo, ábrela.</p>`:""}${esperan.length?`<p class="note">${esperan.length} ${esperan.length===1?"espera":"esperan"} un proveedor o persona por crear en Finnegans; al descargar, la app revisa Finnegans y deja fuera solo ${esperan.length===1?"esa":"esas"} si todavía falta.</p>`:""}${apr.some(r=>r.exportada)?`<div class="btns"><button class="btn" data-a="rdContabTodas">Marcar las exportadas como contabilizadas</button></div>`:""}`:""}
-    <div class="list">${apr.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones aprobadas pendientes.</div>`}</div>`:""}
-    ${(enJ.length&&!F)||F==="jef"?`<h2>En revisión de jefatura<span class="cnt">${enJ.length}</span></h2><div class="list">${enJ.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones esperando a su jefatura.</div>`}</div>`:""}
-    ${(obs.length&&!F)||F==="dev"?`<h2>Devueltas para corregir<span class="cnt">${obs.length}</span></h2><p class="note">Esperan que quien rinde corrija lo pedido y la reenvíe.</p><div class="list">${obs.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones devueltas.</div>`}</div>`:""}
-    ${F?"":`${cont.length?`<h2>Contabilizadas recientes</h2><div class="list">${cont.map(r=>rdCard(r,"cont")).join("")}</div>`:""}${(A=>A.length?`<details class="rdanu"><summary><b>Anuladas y eliminadas</b> (${A.length})</summary><p class="note">Rendiciones que alguien eliminó o que Contabilidad anuló. No cuentan en las listas, en el fondo por rendir ni en el Excel. Abre una para ver el motivo o restaurarla.</p><div class="list">${A.map(r=>rdCard(r,"cont")).join("")}</div></details>`:"")(rendVals().filter(r=>r&&r.anulada&&docsDe(r).length).sort((a,b)=>String(b.anulada.fecha||"").localeCompare(String(a.anulada.fecha||""))).slice(0,30))}${rdRevisionHTML()}`}`;
+    body=rdContHTML(todas); /* v306 */
   }else{
     body=rdMiasHTML(); /* v303 */
   }
@@ -2214,7 +2177,7 @@ function renderRD(){
 /* v303: «Mis rendiciones». Benja (23-12-2026): «creo que es mucho, ¿o no? El botón para empezar a rendir queda muy abajo […] y las de
    noviembre se empiezan a acumular». Orden: qué hacer (botones), el fondo en una tarjeta baja, el mes en curso, lo de meses
    anteriores que no ha terminado y, al final, la puerta a «Anteriores» (lo terminado, por mes). */
-let RD_ANT=""; /* id de lo que se abrió desde «Anteriores»: al volver, se vuelve ahí */
+let RD_ANTV="rdant",RD_ANT=""; /* id de lo que se abrió desde «Anteriores»: al volver, se vuelve ahí */
 const RD_ICO_HIST=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5V9h4.5"/><path d="M12 8v4.3l3 1.8"/></svg>`;
 const RD_ICO_MAS=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
 /* terminada: contabilizada y sin un reembolso por pagar */
@@ -2321,12 +2284,11 @@ function rdRevisionDatos(){
     chk("cuentas",t.cp,"cuenta de producción");if(t.ca!==t.cp)chk("cuentas",t.ca,"cuenta de Administración");chk("productos",t.pp,"producto de producción");if(t.pa!==t.pp)chk("productos",t.pa,"producto de Administración");chk("partidas",t.parp,"partida de producción");if(t.para!==t.parp)chk("partidas",t.para,"partida de Administración")});
   return out;
 }
-function rdRevisionHTML(){
-  if(!esContab())return"";const L=rdRevisionDatos(),nb=L.filter(x=>x.n==="b").length;
+function rdRevisionHTML(L){
   const grupos=[...new Set(L.map(x=>x.g))];
-  return `<details class="rvd"${nb?" open":""}><summary><b>Revisión de datos</b> · ${nb?`${nb} por corregir`:"sin problemas"}${L.length-nb?` · ${L.length-nb} ${L.length-nb===1?"aviso":"avisos"}`:""}</summary>
+  return `<div class="rvd">
     ${L.length?grupos.map(g=>`<h3>${esc(g)}</h3><ul>${L.filter(x=>x.g===g).sort((a,b)=>({b:0,r:1,i:2}[a.n])-({b:0,r:1,i:2}[b.n])).map(x=>`<li class="rv-${x.n}">${x.id?`<button class="lnk" data-a="rdAbrir" data-id="${esc(x.id)}">${esc(x.m)}</button>`:esc(x.m)}</li>`).join("")}</ul>`).join(""):`<p class="note">Todo en orden: la lista de colaboradores, el catálogo y las rendiciones en curso no tienen problemas.</p>`}
-    <p class="note">La lista de colaboradores se corrige en <button class="lnk" data-a="rdCol">Colaboradores y aprobadores</button>. El catálogo de tipos de gasto se corrige en el Excel y se vuelve a cargar en <b>Maestros contables</b>.</p></details>`;
+    <p class="note">La lista de colaboradores se corrige en <button class="lnk" data-a="rdCol">Colaboradores y aprobadores</button>. El catálogo de tipos de gasto se corrige en el Excel y se vuelve a cargar en <b>Maestros contables</b>.</p></div>`;
 }
 function rdDocCard(r,d){
   const P=problemasDoc2(r,d),probs=P.b;const le=d.lectura||{};const cat=gastoDe(d),centro=centroDoc(r,d);
@@ -2452,7 +2414,7 @@ function renderRDV(){
   const resR=accRes(fmtP(totalRend(r)),`${D.length} ${D.length===1?"documento":"documentos"}${inc&&edit?` · <em>faltan datos en ${inc}</em>`:(jef||con)?`${(n=>n?` · ${n} ${n===1?"revisado":"revisados"}`:"")(D.filter(d=>d.estadoRev==="ok").length)}${obs?` · ${obs} por corregir`:""}`:""}`);
   const barra=edit&&D.length?accBar("rdbar",resR,`<button class="btn" data-a="rdGuardarBorr"><span class="rd-lg">${r.estado==="observada"?"Guardar y salir":"Guardar borrador"}</span><span class="rd-ct">Guardar</span></button><button class="btn pri" data-a="rdEnviar" ${inc?"disabled":""}><span class="rd-lg">${r.estado==="observada"?"Reenviar":"Enviar a aprobación"}</span><span class="rd-ct">${r.estado==="observada"?"Reenviar":"Enviar"}</span></button>`)
     :jef?accBar("rdbar",resR,`<button class="btn" data-a="rdDevolver">Devolver${obs?` (${obs})`:""}</button><button class="btn pri" data-a="rdAprobarJef">Aprobar</button>`)
-    :con?accBar("rdbar",resR,`<button class="btn" data-a="rdDevolver">Devolver${obs?` (${obs})`:""}</button><button class="btn pri" data-a="rdAprobarCont" ${A&&A.bloq?"disabled":""}>Aprobar imputación</button>`):"";
+    :con?accBar("rdbar",resR,`<button class="btn" data-a="rdDevolver">Devolver${obs?` (${obs})`:""}</button><button class="btn pri" data-a="rdAprobarCont" ${A&&A.bloq?"disabled":""}>Aprobar imputación</button>`):rcSigBar(r); /* v306 */
   const perSel=con?`<select id="rdPer" data-rdr="persona"><option value="">${esc(r.persona&&r.persona.nombre||"Elegir…")}${r.persona&&r.persona.rut?"":" (sin RUT)"}</option>${colabs().slice().sort((a,b)=>cmpEs(a.nombre,b.nombre)).map(x=>`<option value="${esc(x.rut)}" ${r.persona&&normRut(r.persona.rut)===normRut(x.rut)?"selected":""}>${esc(x.nombre)} · ${esc(x.rut)}</option>`).join("")}</select>`:"";
   const asi=A?`<h2>Asiento contable</h2>
     <div class="lx-sync sks ${A.bloq?"no":"ok"}"><div class="lx-syncl"><span class="lx-synct">${A.debe===A.haber?`DEBE = HABER = ${fmtP(A.debe)}${A.bloq?"":" ✓"}`:`Descuadre: debe ${fmtP(A.debe)} · haber ${fmtP(A.haber)}`}</span><span class="lx-syncs">Fecha ${esc(A.fecha)} · ${esc(A.desc)}</span></div></div>
@@ -2571,6 +2533,87 @@ const RDCT_XLS=RDCT_SVG('<rect x="4" y="4" width="16" height="16" rx="2"/><path 
 const RDCT=[["rdMae",RDCT_SVG('<path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/>'),"Maestros contables"],
   ["fdl",RDCT_SVG('<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/><path d="M6 6l9-3 1.5 3"/>'),"Fondos por rendir"],
   ["rdXlsxMes",RDCT_XLS,"Excel del mes"],["rdXlsxRango",RDCT_XLS,"Excel de rendiciones"]];
+/* v306: Contabilidad. Tres pasos arriba (Por revisar, Por contabilizar, Por pagar) y abajo solo la lista del paso elegido, juntada por
+   persona; lo que espera a otros y las herramientas, después; lo ya contabilizado, por mes, en su propia pantalla (rdhis). */
+const RC_AB=new Set(); /* lo que está desplegado: se conserva al actualizar la pantalla */
+const rcIni=n=>{const p=String(n||"").trim().split(/\s+/).filter(Boolean);return((p[0]||"?")[0]+(p[1]?p[1][0]:"")).toUpperCase()};
+const rcNom=r=>String(r.persona&&r.persona.nombre||"").replace(/\s+/g," ").trim()||"Sin nombre";
+const rcKey=r=>normRut(r.persona&&r.persona.rut)||rcNom(r).toLowerCase();
+const rcAv=n=>`<span class="rf-i rcav" aria-hidden="true">${esc(rcIni(n))}</span>`;
+const rcEspera=(h,tarde)=>h?` · <span class="${tarde?"rctar":""}">${esc(h)}</span>`:"";
+/* qué le falta a una rendición: rojo lo que hay que corregir, ámbar lo que se puede seguir, verde la que está lista */
+function rcEst(r){
+  if(r.estado==="enviada"&&sinJefatura(r))return["Sin jefatura","mal"];
+  if(r.estado!=="revcont"&&r.estado!=="aprobada")return null;
+  const A=rdAsiento(r);
+  return A.bloq?[`${A.bloq} por corregir`,"mal"]:A.pend?[`${A.pend} por crear`,"av"]:r.estado==="aprobada"&&r.exportada?["Exportada","info"]:A.al.length?[`${A.al.length} por revisar`,"av"]:["Lista","ok"]}
+const rcChev=ab=>`<span class="rcch${ab?" ab":""}" aria-hidden="true">${ICO.arrow}</span>`;
+function rcFila(r,o={}){const n=docsDe(r).length,e=o.est!==undefined?o.est:rcEst(r),nro=o.corta?"":(r.n||1)>1||o.dentro?`N°${r.n||1}`:"",dias=o.dias||haceDias(rdDesde2(r)),tarde=rdDiasEspera(r)>=3,
+    mes=r.periodo===periodoActual()?"":rdTituloCorto(Object.assign({},r,{n:1})); /* el mes, solo si no es el actual */
+  const t=o.dentro?rdQue(r):rcNom(r),D=docsDe(r),s=[o.pre||"",o.corta||o.dentro&&o.mismoMes?"":mes,nro,o.corta?"":o.dentro&&n===1&&D[0].fecha?fdF(D[0].fecha):n===1?"1 doc.":`${n} docs`].filter(Boolean).join(" · ")+(D.some(d=>d.moneda&&+d.montoMoneda>0)?" · en dólares":"");
+  return `<button type="button" class="rf${o.dentro?" rcin":""}" data-a="rdAbrir" data-id="${esc(r.id)}">${o.dentro?"":rcAv(rcNom(r))}<span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(t)}</b><b class="rf-v">${o.v||fmtP(totalRend(r))}</b></span><span class="rf-l"><span class="rf-s">${esc(s)}${o.sinEspera?"":rcEspera(dias,tarde)}${esc(rfSubir(r))}</span>${e?dsEstado(e[0],e[1]):""}</span></span>${ICO.arrow}</button>`}
+/* las de una misma persona, juntas: 18 boletas sueltas de una persona son una fila */
+function rcGrupos(L,pre,o={}){const G=new Map();L.forEach(r=>{const k=rcKey(r);if(!G.has(k))G.set(k,[]);G.get(k).push(r)});
+  return [...G].map(([k,R])=>{if(R.length<3)return R.map(r=>rcFila(r,o)).join("");
+    const id=pre+k,ab=RC_AB.has(id),E=R.map(rcEst),m=E.filter(e=>e&&e[1]==="mal").length,a=E.filter(e=>e&&e[1]==="av").length,est=m?[`${m} por corregir`,"mal"]:a?[`${a} con avisos`,"av"]:E.every(e=>e&&e[1]==="ok")?["Listas","ok"]:null;
+    const viejo=R.reduce((x,r)=>rdDiasEspera(r)>rdDiasEspera(x)?r:x,R[0]),mm=new Set(R.map(r=>r.periodo)).size===1;
+    return `<button type="button" class="rf" data-a="rdRcAb" data-k="${esc(id)}" aria-expanded="${ab}">${rcAv(rcNom(R[0]))}<span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(rcNom(R[0]))}</b><b class="rf-v">${fmtP(R.reduce((s,r)=>s+totalRend(r),0))}</b></span><span class="rf-l"><span class="rf-s">${R.length} rendiciones${mm&&R[0].periodo!==periodoActual()?` · ${esc(rdTituloCorto(Object.assign({},R[0],{n:1})))}`:""}${rcEspera(haceDias(rdDesde2(viejo)),rdDiasEspera(viejo)>=3)}</span>${est?dsEstado(est[0],est[1]):""}</span></span>${rcChev(ab)}</button>${ab?`<div class="rcsub">${R.map(r=>rcFila(r,Object.assign({},o,{dentro:1,mismoMes:mm}))).join("")}</div>`:""}`}).join("")}
+const rcFondo=(f,s,v,est,tarde)=>`<button type="button" class="rf" data-a="rdAbrir" data-id="${esc(f.id)}"><span class="rf-i rev" aria-hidden="true">${SF_ICO}</span><span class="rf-x"><span class="rf-l"><b class="rf-t">${esc((f.persona&&f.persona.nombre)||"")}</b><b class="rf-v">${v}</b></span><span class="rf-l"><span class="rf-s">Fondo · ${esc(sfMotivo(f))}${s?` · ${esc(s)}`:""}</span>${est?dsEstado(est[0],est[1]):""}</span></span>${ICO.arrow}</button>`;
+/* una fila que se despliega (avisos de arriba, «Esperan a otros» y «Revisión de datos») */
+const rcDesp=(k,cls,ico,t,s,est,cont)=>{const ab=RC_AB.has(k);return `<button type="button" class="rf" data-a="rdRcAb" data-k="${k}" aria-expanded="${ab}"><span class="rf-i ${cls}" aria-hidden="true">${ico}</span><span class="rf-x"><b class="rf-t">${esc(t)}</b>${s?`<span class="rf-s">${esc(s)}</span>`:""}</span>${est?dsEstado(est[0],est[1]):""}${rcChev(ab)}</button>${ab?`<div class="rcsub">${cont()}</div>`:""}`};
+const rcTool=(a,ico,t,s,x="",est)=>`<button type="button" class="rf" data-a="${a}"${x}><span class="rf-i" aria-hidden="true">${ico}</span><span class="rf-x"><b class="rf-t">${esc(t)}</b>${s?`<span class="rf-s">${esc(s)}</span>`:""}</span>${est?dsEstado(est[0],est[1]):""}${ICO.arrow}</button>`;
+const RC_AVI=RDCT_SVG('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5"/><path d="M12 17.2v.1"/>'),RC_REL=RDCT_SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),RC_VUE=RDCT_SVG('<path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>'),RC_DAT=RDCT_SVG('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.3 11.2l1.9 1.9 3.4-3.7"/>');
+/* lo que hay en cada paso, en el orden en que llegó (lo que más espera, primero) */
+function rcDatos(todas){const llego=(a,b)=>String(rdDesde2(a)||"").localeCompare(String(rdDesde2(b)||""))||cmpEs(rcNom(a),rcNom(b))||(a.n||1)-(b.n||1),de=e=>todas.filter(r=>r.estado===e).sort(llego),env=de("enviada"),F=sfTodos();
+  const rv=de("revcont"),otra=r=>!puedeContab(r);
+  return{rev:rv.filter(r=>!otra(r)),revO:rv.filter(otra),sinJ:env.filter(sinJefatura),enJ:env.filter(r=>!sinJefatura(r)),apr:de("aprobada"),obs:de("observada").filter(r=>r.enviada),
+    fJ:F.filter(f=>f.estado==="enviada"),fC:F.filter(sfPuedeContab),fP:F.filter(sfPorPagar),fS:F.filter(f=>sfPagado(f)&&!sfCerrado(f)),SP:rdSinPago(todas)}}
+/* rev es lo que puede revisar quien mira; revO, lo suyo o lo que aprobó como jefatura: lo revisa otra persona de Contabilidad */
+const rcNRev=D=>D.rev.length+D.sinJ.length,rcNApr=D=>D.apr.length+D.fC.length;
+function rdContHTML(todas){
+  rdOrgsAuto();if(todas.some(r=>r.estado==="contabilizada"))fdAutoT();
+  const D=rcDatos(todas),SP=D.SP,nR=rcNRev(D),nA=rcNApr(D),nP=SP.L.length+D.fP.length;if(D.fP.length)setTimeout(()=>sfPagosAuto(),0);
+  const F=["rev","apr","pago"].includes(rdContF)?rdContF:nR?"rev":nA?"apr":nP?"pago":"rev";
+  const paso=(k,n,t)=>`<button type="button" class="rcp${n===0?" cero":""}" data-a="rdRcPaso" data-f="${k}" aria-pressed="${F===k}"><b>${n==null?"…":n}</b><span>${t}</span></button>`;
+  const per=L=>new Set(L.map(rcKey)).size,suma=L=>L.reduce((s,r)=>s+totalRend(r),0),lista=h=>h?`<div class="rflista">${h}</div>`:"";
+  /* lo que falta crear en Finnegans, de las que están en curso */
+  const PCm={};[...D.enJ,...D.sinJ,...D.rev,...D.revO,...D.apr].forEach(r=>rdAsiento(r).al.filter(a=>a.n==="p").forEach(a=>{const k=normRut(a.rut),x=PCm[k]=PCm[k]||{rut:a.rut,nombre:a.nombre,tipo:a.tipo,quien:new Set()};x.quien.add(rcNom(r))}));
+  const PC=Object.values(PCm).sort((a,b)=>cmpEs(a.nombre,b.nombre));
+  const avisos=`${!MAE?`<div class="info netbox"><b>Faltan los maestros contables.</b> Cárgalos en «Maestros contables» para validar cuentas, productos y proveedores, y para que cada persona tenga su jefatura.</div>`:""}${F!=="pago"&&(PC.length||(D.sinJ.length&&F==="rev"))?`<div class="rflista rcavi">${D.sinJ.length&&F==="rev"?rcDesp("avi-j","obs",RC_AVI,`${D.sinJ.length} sin jefatura asignada`,"Esperan hasta que se les asigne una",null,()=>`<p class="note">Quien rinde no tiene jefatura en la lista de colaboradores. Asígnala en <button class="lnk" data-a="rdCol">Colaboradores y aprobadores</button>: la rendición pasa sola a esa jefatura, con su aviso. Si no tiene jefatura (por ejemplo, gerencia), elige «Sin jefatura».</p>`):""}${PC.length?rcDesp("avi-c","obs",RC_AVI,`${PC.length} por crear en Finnegans`,"Su asiento espera hasta crearlos",null,()=>`<ul class="rcul">${PC.map(x=>`<li><b>${esc(x.nombre)}</b><span>RUT ${esc(x.rut)} · ${esc(x.tipo)} · rendición de ${esc([...x.quien].filter(Boolean).join(", "))}</span></li>`).join("")}</ul><div class="btns"><button class="btn" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}>${ORGS_TRAYENDO?"Consultando Finnegans…":"Ya los creé: revisar en Finnegans"}</button></div>`):""}</div>`:""}`;
+  let cuerpo="";
+  if(F==="rev"){const L=[...D.sinJ,...D.rev],v=L[0]?L.reduce((x,r)=>rdDiasEspera(r)>rdDiasEspera(x)?r:x,L[0]):null;
+    cuerpo=`${L.length?`<p class="rclead"><b>${fmtP(suma(L))}</b> de ${per(L)} ${per(L)===1?"persona":"personas"}${v&&rdDiasEspera(v)?` · desde ${esc(haceDias(rdDesde2(v)))}`:""}</p>`:""}${avisos}${lista(rcGrupos(L,"rev-"))||`<div class="empty">Nada por revisar. Aquí llegan las rendiciones que aprueba cada jefatura.</div>`}`}
+  else if(F==="apr"){const listas=D.apr.filter(r=>!r.exportada&&!rdAsiento(r).bloq),esperan=listas.filter(r=>rdAsiento(r).pend),nExp=D.apr.filter(r=>r.exportada).length;
+    cuerpo=`${D.apr.length||D.fC.length?`<p class="rclead"><b>${fmtP(suma(D.apr)+D.fC.reduce((s,f)=>s+sfMonto(f),0))}</b> · ábrelas para contabilizarlas en FinnegansGO, o descarga el Excel</p>`:""}${avisos}
+    ${D.apr.length?`<div class="btns"><button class="btn pri" data-a="rdImpTodas" ${listas.length?"":"disabled"} style="flex:1">Excel para FinnegansGO (${listas.length} ${listas.length===1?"asiento":"asientos"})</button></div>${nExp||esperan.length?`<p class="note">${[nExp?`${nExp} ya ${nExp===1?"exportada, no entra":"exportadas, no entran"} (para descargar una de nuevo, ábrela)`:"",esperan.length?`${esperan.length} ${esperan.length===1?"espera":"esperan"} un proveedor: se revisa en Finnegans al descargar`:""].filter(Boolean).join(" · ")}.</p>`:""}`:""}
+    ${lista(D.fC.map(f=>rcFondo(f,"",fmtP(sfMonto(f)),["Elegir partida","av"])).join("")+rcGrupos(D.apr,"apr-"))||`<div class="empty">Nada por contabilizar. Aquí quedan las que apruebas y todavía no tienen asiento.</div>`}${nExp?`<div class="btns"><button class="btn" data-a="rdContabTodas">Marcar las exportadas como contabilizadas</button></div>`:""}`}
+  else cuerpo=`${!SP.listo?`<div class="empty">${SP.err?`${esc(SP.err)} <button class="lnk" data-a="rdPagosReint">Reintentar</button>`:"Revisando pagos en Finnegans…"}</div>`:`${nP?`<p class="rclead"><b>${fmtP(SP.total+D.fP.reduce((s,f)=>s+sfMonto(f),0))}</b> ya contabilizados, sin orden de pago en Finnegans</p>`:""}
+    ${SP.L.length||SP.sd.length?`<div class="btns"><button class="btn pri" data-a="rdPagosXlsx" style="flex:1">Excel de pagos pendientes</button></div>`:""}`}${D.fP.length?`<p class="note">Los fondos se pagan en la nómina: la app ve la orden de pago en Finnegans y los marca pagados sola.</p>`:""}
+    ${lista(D.fP.map(f=>rcFondo(f,"",fmtP(sfMonto(f)))).join("")+(SP.listo?SP.L.map(x=>rcFila(x.r,{est:null,corta:1,v:fmtP(x.g.falta||0),dias:haceDias(x.r.contab&&x.r.contab.fecha),pre:x.r.contab&&x.r.contab.asiento||""})).join(""):""))||(SP.listo?`<div class="empty">Todo tiene su pago registrado.</div>`:"")}
+    ${SP.listo&&SP.sd.length?lista(rcDesp("sd","",RC_DAT,`${SP.sd.length} sin dato en Finnegans`,"No se encontró su asiento: revísalas a mano",null,()=>SP.sd.map(r=>rcFila(r,{dentro:0,est:null,sinEspera:1})).join(""))):""}`;
+  /* esperan a otros */
+  const nE=D.enJ.length+D.fJ.length,otros=lista(`${nE?rcDesp("o-jef","rev",RC_REL,"En jefatura",`${nE} por ${fmtP(suma(D.enJ)+D.fJ.reduce((s,f)=>s+sfMonto(f),0))}`,null,()=>D.fJ.map(f=>rcFondo(f,`espera a ${(f.jefatura&&f.jefatura.nombre)||"la jefatura"}`,fmtP(sfMonto(f)))).join("")+D.enJ.map(r=>rcFila(r,{est:null,pre:`Espera a ${(r.jefatura&&r.jefatura.nombre)||rdJefNombre(r)||"la jefatura"}`,dias:haceDias(r.enviada)})).join("")+`<p class="note">Si la jefatura no responde a un fondo, ábrelo y recházalo con el motivo.</p>`):""}${D.revO.length?rcDesp("o-rev","rev",RC_DAT,"Las revisa otra persona",`${D.revO.length} por ${fmtP(suma(D.revO))} · ${D.revO.every(esPropia)?"son tuyas":"tuyas o aprobadas por ti"}`,null,()=>D.revO.map(r=>rcFila(r)).join("")):""}${D.obs.length?rcDesp("o-dev","bor",RC_VUE,D.obs.length===1?"Devuelta para corregir":"Devueltas para corregir",`${D.obs.length} por ${fmtP(suma(D.obs))}`,null,()=>D.obs.map(r=>rcFila(r,{est:null})).join("")):""}${D.fS.length?rcDesp("o-fon","",SF_ICO,"Fondos pagados, por rendir",`${D.fS.length} con ${fmtP(D.fS.reduce((s,f)=>s+Math.max(0,sfQueda(f)),0))} sin rendir`,null,()=>D.fS.map(f=>rcFondo(f,`de ${fmtP(sfMonto(f))}`,fmtP(Math.max(0,sfQueda(f))))).join("")):""}`);
+  const RV=rdRevisionDatos(),nb=RV.filter(x=>x.n==="b").length,ico=a=>(RDCT.find(x=>x[0]===a)||[])[1]||"";
+  const tools=lista(rcTool("rdHis",RD_ICO_HIST,"Contabilizadas","Por mes, con su asiento y su pago")+rcTool("fdl",ico("fdl"),"Fondos por rendir","Saldo de cada persona en Finnegans")+rcTool("rdXlsxMes",ico("rdXlsxMes"),"Excel del mes",periodoTxt(periodoActual()),` data-p="${periodoActual()}"`)+rcTool("rdXlsxRango",ico("rdXlsxRango"),"Excel de rendiciones","Entre las fechas que elijas")+rcTool("rdMae",ico("rdMae"),"Maestros contables","Cuentas, proveedores y colaboradores")+rcDesp("rvd","",RC_DAT,"Revisión de datos",nb?"Listas y catálogo":RV.length?`Sin errores · ${RV.length} ${RV.length===1?"aviso":"avisos"}`:"Sin problemas",nb?[`${nb} por corregir`,"mal"]:null,()=>rdRevisionHTML(RV)));
+  return `<div class="rcg"><div class="rcq"><div class="rcps" role="group" aria-label="Por hacer en Contabilidad">${paso("rev",nR,"Por revisar")}${paso("apr",nA,"Por contabilizar")}${paso("pago",SP.listo?nP:null,"Por pagar")}</div>${cuerpo}</div>
+    <div class="rcl">${otros?`<h2>Esperan a otros</h2>${otros}`:""}<h2>Consultas y Excel</h2>${tools}</div></div>`}
+/* contabilizadas, por el mes en que se contabilizaron, y las anuladas */
+function renderRDHis(){const C=rendVals().filter(r=>r.estado==="contabilizada"&&!r.anulada),G={},f=r=>String(r.contab&&r.contab.fecha||"").slice(0,10);
+  C.forEach(r=>{const k=f(r).slice(0,7)||"sin";(G[k]=G[k]||[]).push(r)});
+  const K=Object.keys(G).sort().reverse(),A=rendVals().filter(r=>r&&r.anulada&&docsDe(r).length).sort((a,b)=>String(b.anulada.fecha||"").localeCompare(String(a.anulada.fecha||"")));
+  const est=r=>{const g=fdPago(r);return rdFaltaPago(r)?["Falta el pago","av"]:g&&g.e==="ok"?["Pago registrado","ok"]:g&&g.e?["Del fondo","info"]:null};
+  const fila=r=>rcFila(r,{est:est(r),corta:1,pre:r.contab&&r.contab.asiento||"Sin N° de asiento",dias:f(r)?fdF(f(r)):""}).replace("rctar","");
+  const mes=(k,t,L,v,filas)=>{const id="his-"+k,ab=RC_AB.has(id);return `<div class="rcmes"><button type="button" class="rcmesb" data-a="rdRcAb" data-k="${id}" aria-expanded="${ab}"><b>${esc(t)}</b><span>${L.length} · ${v}</span>${rcChev(ab)}</button>${ab?`<div class="rflista">${filas()}</div>`:""}</div>`};
+  if(!RC_AB.has("his")){RC_AB.add("his");if(K[0])RC_AB.add("his-"+K[0])}
+  return band("Contabilizadas","fdVolver","Rendiciones")+`<main class="wrap"><div class="pendslot">${slotHTML()}</div><h1>Contabilizadas</h1><p class="lead">Por el mes en que se contabilizaron.</p>
+    ${K.map(k=>{const L=G[k].sort((a,b)=>f(b).localeCompare(f(a))||cmpEs(rcNom(a),rcNom(b)));return mes(k,k==="sin"?"Sin fecha":periodoTxt(k),L,fmtP(L.reduce((s,r)=>s+totalRend(r),0)),()=>L.map(fila).join(""))}).join("")||`<div class="empty">Todavía no hay rendiciones contabilizadas.</div>`}
+    ${A.length?mes("anu","Anuladas y eliminadas",A,"ábrelas para ver el motivo o restaurarlas",()=>A.slice(0,60).map(r=>rcFila(r,{est:[r.anulada.eliminada?"Eliminada":"Anulada",""],dias:fmtD(r.anulada.fecha)}).replace("rctar","")).join("")):""}</main>`}
+/* después de contabilizar una, la siguiente sin volver a la lista: primero las que faltan contabilizar y después las que faltan revisar;
+   en cada paso, primero las de la misma persona. Solo si se abrió desde Contabilidad y se contabilizó ahora (RC_COLA) */
+let RC_COLA="";
+const rcSig=r=>{const D=rcDatos(rendVals().filter(x=>!x.anulada)),k=rcKey(r),apr=D.apr.filter(x=>x.id!==r.id),L=apr.length?apr:D.rev;return{n:L.length,paso:apr.length?"por contabilizar":"por revisar",r:L.find(x=>rcKey(x)===k)||L[0]||null}};
+function rcSigBar(r){if(!RC_COLA||RC_COLA!==r.id||r.estado!=="contabilizada"||!esContab())return"";const S=rcSig(r);if(!S.r)return"";
+  return accBar("rdbar",accRes(`${S.n===1?"Queda 1":`Quedan ${S.n}`} ${S.paso}`,`Sigue ${esc(rcNom(S.r))}${(S.r.n||1)>1?` · N°${S.r.n}`:""}`),`<button class="btn pri" data-a="rdAbrir" data-id="${esc(S.r.id)}">Siguiente</button>`)}
 function rdPick(f){IA_PK=null;
   const ops=opcionesPick(f),sug=sugeridosPick(f).filter(x=>ops.some(o=>o.v===x.v)),actual=f==="centro"?centroDoc(rdv,rdd):(gastoDe(rdd)||{}).id,tit=f==="centro"?"Centro de costo":"Tipo de gasto";
   const m=document.createElement("div");m.className="modal";
@@ -2929,12 +2972,14 @@ async function rdClick(A,b){
   if(A==="rdRecProbar"){rdRecProbar();return true}
   if(A==="rdVerPdf"){if(rdd&&rdv)await rdAbrirPdf(rdv,rdd);return true}
   if(A==="rdAnt"){await flush();go("rdant");window.scrollTo(0,0);return true} /* v303 */
-  if(A==="rd"&&view==="rdv"&&rdv&&rdv.id===RD_ANT){await flush();rdv=null;rdd=null;go("rdant");return true}
-  if(A==="rd"){RD_ANT="";await flush();rdv=null;rdd=null;await rdPurgarVacias();if(rendVals().some(r=>!r.anulada&&puedeJefatura(r))||sfPorAprobar().length)rdTab="jef";go("rd");return true} /* v207: lo que espera su aprobación, primero */
+  if(A==="rd"&&view==="rdv"&&rdv&&rdv.id===RD_ANT){await flush();rdv=null;rdd=null;go(RD_ANTV);return true}
+  if(A==="rd"){const deCont=!!RC_COLA&&(view==="rdv"||view==="rdd");RD_ANT="";RC_COLA="";await flush();rdv=null;rdd=null;await rdPurgarVacias();if(deCont)rdTab="cont";else if(rendVals().some(r=>!r.anulada&&puedeJefatura(r))||sfPorAprobar().length)rdTab="jef";go("rd");return true} /* v207: lo que espera su aprobación, primero; v306: desde Contabilidad se vuelve a Contabilidad */
   if(A==="rdTab"){rdTab=b.dataset.t;rdContF="";render();return true}
   if(A==="rdPagosXlsx"){await rdPagosXlsx();return true} /* v209 */
   if(A==="rdPagosReint"){FD.errT=null;FD.intentoT=1;fdTraer(true,false,true);return true}
-  if(A==="rdContF"){const f=b.dataset.f||"";rdContF=rdContF===f?"":f;render();return true} /* v199 */
+  if(A==="rdRcPaso"){rdContF=b.dataset.f||"";render();return true} /* v306 */
+  if(A==="rdRcAb"){const k=b.dataset.k;RC_AB.has(k)?RC_AB.delete(k):RC_AB.add(k);render();const o=[...document.querySelectorAll("[data-a=rdRcAb]")].find(x=>x.dataset.k===k);if(o)o.focus({preventScroll:true});return true}
+  if(A==="rdHis"){await flush();go("rdhis");window.scrollTo(0,0);return true}
   if(A==="rdMae"){go("rdm");return true}
   if(A==="rdPick"){if(rdv&&rdd&&!rdRO(rdv))rdPick(b.dataset.f);return true}
   if(A==="rdUsarRut"){if(rdv&&rdd&&!rdRO(rdv))rdSetCampo("rut",b.dataset.v);return true}
@@ -2950,7 +2995,7 @@ async function rdClick(A,b){
     let r=rdAbiertaDe(p,c);if(!r){const n=rdSiguienteN(p,c);r=nuevaRend(p,c);if(n>1)r.n=n;if(n>1)toast(`Rendición N°${n} de ${periodoTxt(p).toLowerCase()} creada.`)}rdv=r;go("rdv");
     if(sfDebePreguntar(r))setTimeout(async()=>{if(rdv!==r)return;const x=await sfHoja(r);if(x!==null&&rdv===r){r.fondoId=x;if(Object.keys(r.docs||{}).length)rdTouch();render()}},350); /* v291 */
     return true}
-  if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;RD_ANT=view==="rdant"?r.id:"";rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
+  if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;RD_ANT=view==="rdant"||view==="rdhis"?r.id:"";if(RD_ANT)RD_ANTV=view;RC_COLA=((view==="rd"&&rdTab==="cont")||(view==="rdv"&&RC_COLA))&&["enviada","revcont","aprobada"].includes(r.estado)?r.id:""; /* v306 */rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
   if(A==="rdAbrirDoc"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};const d=rdv.docs[b.dataset.k];RD_ELIGE=null;rdd=d||null;go(d?"rdd":"rdv");return true} /* v257: desde el resumen, directo al documento */
   if(A==="rdDoc"){const d=rdv&&rdv.docs[b.dataset.k];if(!d)return true;RD_ELIGE=null;rdd=d;go("rdd");return true}
   if(A==="rdTopeDia"){if(rdv)colHoja(rdv,b.dataset.f);return true} /* v298 */
@@ -3893,15 +3938,6 @@ function sfCard(f,ctx){const pag=sfPagado(f),abierto=pag&&!sfCerrado(f),nom=ctx&
   return `<button class="bod rdc sfrow" data-a="rdAbrir" data-id="${esc(f.id)}"><span class="rdc-i ${sfRechazado(f)?"bor":pag?"ok":"rev"}" aria-hidden="true">${SF_ICO}</span><span class="rdc-x"><span class="bodn">${nom?esc(nom)+" · ":""}${esc(sfMotivo(f))}</span><span class="bodm">Fondo de ${fmtP(sfMonto(f))} · pedido el ${esc(fmtD(sfFecha(f)))}</span>${abierto?sfBarra(f):""}<span class="bodc rdc-e">${dsEstado(sfEstadoTxt(f),sfEstTipo(f))}</span></span><b class="rdc-v">${fmtP(abierto?Math.max(0,sfQueda(f)):sfMonto(f))}</b>${ICO.arrow}</button>`}
 
 /* Contabilidad: por contabilizar, por pagar, pagados con saldo y los que esperan a la jefatura */
-function sfContHTML(F){if(!esContab()||(F&&F!=="apr"&&F!=="jef"))return ""; /* v296: con un cuadro elegido, solo los fondos que cuenta ese cuadro */
-  const T=sfTodos(),pc=F==="jef"?[]:T.filter(sfPuedeContab),pp=F?[]:T.filter(sfPorPagar),ab=F?[]:T.filter(f=>sfPagado(f)&&!sfCerrado(f)),ej=F==="apr"?[]:T.filter(f=>f.estado==="enviada");
-  if(!pc.length&&!pp.length&&!ab.length&&!ej.length)return "";
-  if(pp.length)setTimeout(()=>sfPagosAuto(),0);
-  const lista=L=>`<div class="list">${L.map(f=>sfCard(f,"cont")).join("")}</div>`;
-  return `${pc.length?`<h2>Fondos por contabilizar<span class="cnt">${pc.length}</span></h2>${lista(pc)}<p class="note">Ábrelos, elige la partida y contabilízalos en FinnegansGO (o con el Excel), como una rendición.</p>`:""}
-    ${pp.length?`<h2>Fondos contabilizados, por pagar<span class="cnt">${pp.length}</span></h2>${lista(pp)}<p class="note">Se pagan en la nómina. La app ve la orden de pago en Finnegans (cuenta 210205) y los marca pagados sola.</p>`:""}
-    ${ab.length?`<details class="rdanu"><summary><b>Fondos pagados, con saldo por rendir</b> (${ab.length})</summary>${lista(ab)}</details>`:""}
-    ${ej.length?F==="jef"?`<h2>Fondos esperando a la jefatura<span class="cnt">${ej.length}</span></h2>${lista(ej)}<p class="note">Si la jefatura no responde, ábrelo y recházalo con el motivo.</p>`:`<details class="rdanu"><summary><b>Fondos esperando a la jefatura</b> (${ej.length})</summary>${lista(ej)}</details>`:""}`}
 /* seguimiento: Pedido, Jefatura, Contabilidad, Pagado */
 function sfPasosHTML(f){
   const e=f.estado,dev=sfRechazado(f),rc=f.rechazoPor==="cont",dj=dev&&f.devueltaEn==="enviada"&&!rc,dc=dev&&(f.devueltaEn==="revcont"||f.devueltaEn==="contabilizada"||rc),conJ=!!(f.jefatura&&f.jefatura.correo),ct=sfContab(f),pag=sfPagado(f);
@@ -4164,4 +4200,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="305"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="306"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
