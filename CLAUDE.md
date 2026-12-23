@@ -270,6 +270,12 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   «Anteriores», que abre la vista `rdant` (`renderRDAnt`): lo terminado (`rdTerminada`: contabilizado y sin pago pendiente) por mes, con
   su total, y los fondos cerrados. Lo que se abre desde ahí vuelve ahí (`RD_ANT`). Ya no existen `fdCuentaHTML` ni `sfMisHTML`. «Por
   aprobar» y «Contabilidad» siguen con `rdCard` y `sfCard`. Estilos `.rf…` en la sección v303 de estilos.css.
+  Desde la v304, a quien pidió un fondo, el que está pagado y con saldo (`sfPorRendir`) le dice «Falta rendir» o «Faltan $X de $Y»
+  (`sfMioTxt`, en la fila y arriba en la pantalla del fondo); Contabilidad sigue viendo «Pagado» (`sfEstadoTxt`). La pantalla del fondo
+  tiene abajo «Rendir este fondo» (acción `rdSfRendir`, `sfRendirEste`): sigue la rendición sin enviar que ya usa el fondo (`sfAbierta`,
+  de cualquier mes; «Seguir la rendición» o «Corregir la rendición») o empieza la del mes con `fondoId` puesto, sin preguntar. Sigue
+  habiendo una sola sin enviar por mes y persona: si la abierta tiene documentos y no tiene fondo, pregunta «Es de este fondo» o «Es de
+  otra cosa»; si es de otro fondo, pide enviarla primero. `sfElige` es la hoja de opciones, también la de `sfHoja`.
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
