@@ -2252,8 +2252,12 @@ function rdFondoHTML(){
     :k.porRendir<-0.5?[fdFavorTu(k)==="te deben"?"Te deben":"A tu favor",fmtP(-k.porRendir),fdFavorTxt(k)]:["Estás al día","",k.enTram>0.5&&k.saldo>0.5?`Los ${fmtP(k.saldo)} que tenías sin rendir ya están en revisión.`:"No tienes fondos por rendir."];
   const al=n&&k.porRendir>0.5?`${k.dias} días sin rendir`:"",bo=k.enBorr>0.5&&k.porRendir>0.5?`En tu rendición sin enviar hay ${fmtP(k.enBorr)}.`:"";
   return `<section class="rflista rffon" aria-label="${esc(fdTituloFondo(k))}"><button type="button" class="rffon-h${k.porRendir<-0.5?" fav":""}" data-a="fdMov" data-k="${esc(normRut(c.rut))}"><span class="rf-x"><span class="rf-l"><span class="rffon-t${una?" una":""}">${T[0]}</span><span class="rffon-m">Movimientos${ICO.arrow}</span></span>${T[1]?`<b class="rffon-n">${T[1]}</b>`:""}${al?`<span class="rffon-a ${n}">${al}</span>`:""}${T[2]||bo?`<span class="rf-s">${[T[2],bo].filter(Boolean).join(" ")}</span>`:""}</span></button>${filas}</section>`}
+/* v305: de la más reciente a la más antigua (por cuándo se empezó; si es igual, por N°); antes, lo devuelto para corregir y lo que está sin enviar */
+const rdNuevas=(a,b)=>String(b.creado||"").localeCompare(String(a.creado||""))||(b.n||1)-(a.n||1);
+const rdTurno=r=>r.estado==="observada"?0:r.estado==="borrador"?1:2;
+const rdOrden=(a,b)=>rdTurno(a)-rdTurno(b)||String(b.periodo).localeCompare(String(a.periodo))||rdNuevas(a,b);
 function rdMiasHTML(){
-  const p=periodoActual(),cs=colabsDeCuenta(),M=misRend(),act=M.filter(r=>r.periodo===p).sort((a,b)=>(rdEditable(b)-rdEditable(a))||(a.n||1)-(b.n||1)),ant=M.filter(r=>r.periodo!==p),viv=ant.filter(r=>!rdTerminada(r)),ter=ant.filter(rdTerminada);
+  const p=periodoActual(),cs=colabsDeCuenta(),M=misRend(),act=M.filter(r=>r.periodo===p).sort(rdOrden),ant=M.filter(r=>r.periodo!==p),viv=ant.filter(r=>!rdTerminada(r)).sort(rdOrden),ter=ant.filter(rdTerminada);
   const falta=cs.length>1?cs.some(c=>!act.some(r=>normRut(r.persona&&r.persona.rut)===normRut(c.rut)&&rdEditable(r))):!act.some(rdEditable);
   const bor=falta?null:act.find(rdEditable),pide=typeof sfQuienes==="function"&&sfQuienes().length>0,cer=typeof sfTodos==="function"?sfTodos().filter(f=>esMiaR(f)&&sfCerrado(f)):[];
   const bot=`<div class="rfbt${pide?"":" una"}">${bor?`<button type="button" class="ds-btn ds-pri ds-l" data-a="rdAbrir" data-id="${esc(bor.id)}"><span>${bor.estado==="observada"?"Corregir la rendición":"Seguir la rendición"}</span></button>`:`<button type="button" class="ds-btn ds-pri ds-l" data-a="rdNueva" data-p="${esc(p)}">${RD_ICO_MAS}<span>Nueva rendición</span></button>`}${pide?dsBtn("Pedir fondo",{a:"rdSfPedir",tam:"l"}):""}</div>`;
@@ -2271,7 +2275,7 @@ function renderRDAnt(){
   const G={};ter.forEach(r=>{(G[r.periodo]=G[r.periodo]||[]).push(r)});const K=Object.keys(G).sort().reverse();
   const mes=(t,n,v,filas,ab)=>`<details class="rfmes"${ab?" open":""}><summary><b>${esc(t)}</b><span>${n} · ${v}</span></summary><div class="rflista">${filas}</div></details>`;
   return band("Anteriores","rd","Rendiciones")+`<main class="wrap"><div class="pendslot">${slotHTML()}</div><h1>Anteriores</h1><p class="lead">Rendiciones terminadas de otros meses y fondos cerrados.</p>
-    ${K.map((k,i)=>{const L=G[k].sort((a,b)=>(a.n||1)-(b.n||1));return mes(periodoTxt(k),L.length,fmtP(L.reduce((s,r)=>s+totalRend(r),0)),L.map(r=>rdFila(r,{nros:L.length>1})).join(""),i===0)}).join("")}
+    ${K.map((k,i)=>{const L=G[k].sort(rdNuevas);return mes(periodoTxt(k),L.length,fmtP(L.reduce((s,r)=>s+totalRend(r),0)),L.map(r=>rdFila(r,{nros:L.length>1})).join(""),i===0)}).join("")}
     ${cer.length?mes("Fondos cerrados",cer.length,fmtP(cer.reduce((s,f)=>s+sfMonto(f),0)),cer.map(sfFila).join(""),!K.length):""}
     ${K.length||cer.length?"":`<div class="empty">Todavía no hay rendiciones terminadas de otros meses.</div>`}</main>`}
 /* v227: plazo para enviar la rendición del mes a aprobación (noviembre 2026: el 25; desde diciembre 2026: el 20; antes, fin de mes) */
@@ -4160,4 +4164,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="304"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="305"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
