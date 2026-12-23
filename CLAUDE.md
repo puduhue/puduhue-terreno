@@ -276,6 +276,8 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   de cualquier mes; «Seguir la rendición» o «Corregir la rendición») o empieza la del mes con `fondoId` puesto, sin preguntar. Sigue
   habiendo una sola sin enviar por mes y persona: si la abierta tiene documentos y no tiene fondo, pregunta «Es de este fondo» o «Es de
   otra cosa»; si es de otro fondo, pide enviarla primero. `sfElige` es la hoja de opciones, también la de `sfHoja`.
+  Desde la v305, «Mis rendiciones» y «Anteriores» van de la más reciente a la más antigua (`rdNuevas`, por `creado` y N°); en «Mis
+  rendiciones», antes van lo devuelto para corregir y lo que está sin enviar (`rdOrden`, `rdTurno`).
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
