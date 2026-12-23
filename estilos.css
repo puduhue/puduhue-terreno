@@ -3980,6 +3980,7 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 #app .rcul{list-style:none;display:grid;gap:var(--ds-e3)}#app .rcul li{display:grid;gap:2px;font-size:var(--ds-f-texto)}#app .rcul span{font-size:var(--ds-f-nota);color:var(--ds-sec)}
 #app .rcsub>.rvd{margin:0;padding:var(--ds-e1) var(--ds-e4) var(--ds-e3);border:0;border-radius:0;background:none}
 #app .rf>.ds-estado{flex:none}
+#app .rcnada{box-sizing:border-box;cursor:default}#app .rcnada:is(:hover,:active){background:none}#app .rcnada .rf-i{color:var(--ds-sec)} /* v307 */
 #app .rcmesb{display:flex;align-items:center;gap:var(--ds-e3);width:100%;min-height:48px;margin-top:var(--ds-e3);padding:0;border:0;background:none;color:var(--ds-tinta,var(--ink));font:inherit;text-align:left;cursor:pointer}
 #app .rcmesb b{flex:1;font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}#app .rcmesb span{font-size:var(--ds-f-nota);color:var(--ds-sec)}
 @media (min-width:1100px){

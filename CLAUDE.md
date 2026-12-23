@@ -287,6 +287,7 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   anuladas y eliminadas al final. Al contabilizar una abierta desde ahí, abajo aparece «Siguiente» (`RC_COLA`, `rcSig`, `rcSigBar`). Las
   acciones nuevas empiezan con «rd» (`rdRcPaso`, `rdRcAb`, `rdHis`) porque index.html solo manda a `rdClick` las que empiezan así. Ya no
   existen `rdSinPagoCard`, `rdSinPagoHTML` ni `sfContHTML`. Estilos `.rc…` en la sección v306 de estilos.css.
+  Desde la v307, la fila «En jefatura» de «Esperan a otros» está siempre; sin nada esperando dice «Ninguna por ahora» (`rcNada`).
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
