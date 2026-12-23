@@ -367,7 +367,7 @@ p.lead{margin:0 0 18px;color:var(--muted)}
 .rdflujo{display:grid;gap:6px;margin:12px 0;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:14.5px}
 .rdpaso{display:flex;gap:10px;align-items:flex-start;color:var(--muted)}.rdpaso b{color:var(--ink)}.rdpaso .rdpn{width:18px;flex:none;text-align:center;font-weight:700}.rdpaso.ok .rdpn{color:var(--b-ink)}
 .rvd{margin:22px 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 14px}
-.rvd summary{cursor:pointer;padding:4px 0}.rvd h3{font-size:15px;margin:12px 0 4px}.rvd ul{margin:0;padding-left:20px}.rvd li{margin:4px 0;font-size:14.5px}
+.rvd h3{font-size:15px;margin:12px 0 4px}.rvd ul{margin:0;padding-left:20px}.rvd li{margin:4px 0;font-size:14.5px}
 .rvd li.rv-b::marker{color:var(--m-ink)}.rvd li.rv-r::marker{color:var(--r-ink)}.rvd li.rv-i::marker{color:var(--muted)}
 .asc{display:none;flex-direction:column;gap:10px;margin:10px 0}
 .ascl{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px}
@@ -2275,23 +2275,6 @@ details>*{box-sizing:border-box}
 /* ---------- v186: «Te pagaron el reembolso» en el Inicio ---------- */
 .ifdx.ok>i{background:var(--sm-v)}
 /* v199: pestaña Contabilidad de Rendiciones: resumen del flujo con filtros arriba y qué falta en cada rendición */
-.rdcres{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);margin:14px 0 8px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
-.rdcg{display:flex;flex-direction:column;min-width:0}
-.rdcg.acc{background:var(--soft);border-left:1px solid var(--line)}
-.rdcgh{margin:0;padding:9px 12px 0;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-.rdcg.acc .rdcgh{color:var(--act)}
-.rdcgl{display:grid;grid-template-columns:repeat(2,minmax(min-content,1fr));flex:1}
-.rdcr{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:6px 12px 12px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.rdcr b{font-size:26px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
-.rdcr span{font-size:12.5px;text-wrap:balance;line-height:1.2;font-weight:600;color:var(--muted)}
-.rdcg.acc .rdcr b{color:var(--act)}
-.rdcg.acc .rdcr span{color:var(--ink)}
-.rdcr.cero b{color:var(--muted)!important;font-weight:700}
-.rdcr::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:transparent}
-.rdcr[aria-pressed="true"]::after{background:var(--act)}
-.rdcr[aria-pressed="true"] span{color:var(--ink);font-weight:800}
-.rdcr:active{opacity:.6}
-.rdcfil{margin:0 0 6px;font-size:13.5px;color:var(--muted)}
 /* herramientas de Contabilidad: una fila compacta (en el teléfono se desliza de lado) */
 .btns.rdctools{margin-top:6px;gap:8px}
 .btns.rdctools .btn{padding:8px 14px;font-size:14px;white-space:nowrap}
@@ -2306,7 +2289,6 @@ details>*{box-sizing:border-box}
 .rdct b{font-size:14px;line-height:1.3;font-weight:700;color:var(--ink)}
 .rdcw{font-size:13px;line-height:1.3;font-weight:500;color:var(--muted)}
 .rdcw.tarde{font-weight:700;color:var(--m-ink)}
-@media (min-width:1100px){body.conlat .rdcr:hover b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}}
 /* v200: revisión visual (Benja: «dale una revisada a toda la visual de la app, tanto móvil como pc»). Solo el computador
    (con el menú de la izquierda); el teléfono no cambia. */
 @media (min-width:1100px){
@@ -2338,14 +2320,6 @@ details>*{box-sizing:border-box}
 .pkiac b{color:var(--ink)}
 .pkit.pktop{border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act);background:var(--soft)}
 /* v204: herramientas de Contabilidad en cuadrícula (antes una fila que se desplazaba hacia el lado y escondía botones) */
-.rdherrs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
-@media (min-width:760px){.rdherrs{grid-template-columns:repeat(4,1fr)}}
-.rdherr{display:flex;align-items:center;gap:10px;min-height:58px;padding:10px 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;font:inherit;font-size:14px;font-weight:600;line-height:1.25;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.rdherr:active{transform:scale(.98)}
-.rdherr:focus-visible{outline:2px solid var(--act);outline-offset:2px}
-.rdherr .rdherri{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--act)}
-.rdherr .rdherri svg{width:20px;height:20px}
-@media (hover:hover){.rdherr:hover{border-color:var(--act)}}
 .fdesp{margin:10px 0 0;color:var(--muted);font-size:14px;text-align:center}
 
 /* v205: ranking de cumplimiento del check list (pantalla «clrk») */
@@ -2451,13 +2425,6 @@ details>*{box-sizing:border-box}
 .rdcpago .btn{flex:none}
 
 /* v210: «Pagos pendientes», primera herramienta de Contabilidad, a lo ancho */
-.rdherr.rdpagos{grid-column:1/-1;text-align:left}
-.rdpt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.rdps{font-size:13px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rdpagos.err .rdps{color:var(--m-ink);white-space:normal}
-.rdpn{flex:none;min-width:24px;height:24px;border-radius:12px;padding:0 7px;display:grid;place-items:center;background:var(--sm-r);color:var(--card);font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
-.rdpv{flex:none;width:20px;height:20px;fill:none;stroke:var(--act);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.rdpagos[aria-pressed="true"]{border-color:var(--act);box-shadow:inset 0 -3px 0 var(--act)}
 
 /* v211: interruptor «Contabilidad revisa sus propias rendiciones» */
 .fdcfg.rdauto .fdsw:disabled{opacity:.55;cursor:default}
@@ -2531,7 +2498,7 @@ details>*{box-sizing:border-box}
   body.conlat .filt .fb[aria-pressed="true"]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--act)}
 
   /* --- tarjetas, listas y avisos: esquinas de 12 px, borde fino, sin sombra --- */
-  body.conlat .big,body.conlat .list,body.conlat .fdc,body.conlat .rdprl,body.conlat .card,body.conlat .admsec>.box,body.conlat .ifd,body.conlat .lx-hoy,body.conlat .rdst,body.conlat .smlist,body.conlat .rdcres{border-radius:var(--r-card)!important;box-shadow:none}
+  body.conlat .big,body.conlat .list,body.conlat .fdc,body.conlat .rdprl,body.conlat .card,body.conlat .admsec>.box,body.conlat .ifd,body.conlat .lx-hoy,body.conlat .rdst,body.conlat .smlist{border-radius:var(--r-card)!important;box-shadow:none}
   body.conlat .tip,body.conlat .info,body.conlat .note.box{border-radius:10px}
   body.conlat .list>.bod,body.conlat .list>button,body.conlat .rdprl>button{transition:background-color .12s}
   body.conlat .list>.bod:hover,body.conlat .list>button:hover,body.conlat .rdprl>button:hover,body.conlat .lx-hoy button:hover{background:color-mix(in srgb,var(--act) 5%,var(--card))}
@@ -3624,23 +3591,21 @@ h2{font-size:var(--ds-f-seccion)}
 #app .big strong{font-size:var(--ds-f-fila)}
 #app .big>span{font-size:var(--ds-f-nota)}
 /* --- Rendiciones: lista, «Por resolver», Contabilidad --- */
-#app :is(.rdprh,.rdcgh){font-size:var(--ds-f-etiqueta)}
+#app .rdprh{font-size:var(--ds-f-etiqueta)}
 #app .rdpri .rdpro{border-radius:var(--ds-r-s)}
 #app .bod .rdc-v{font-size:var(--ds-f-fila)}
 #app .rdct b{font-size:var(--ds-f-texto)}
-#app .rdct .rdcw,#app .rdpt .rdps{font-weight:var(--ds-w-normal)}
-#app .rdcres,#app .rdst,#app .rdherr{border-radius:var(--ds-r-m)}
-#app .rdherr .rdherri{border-radius:var(--ds-r-s)}
+#app .rdct .rdcw{font-weight:var(--ds-w-normal)}
+#app .rdst{border-radius:var(--ds-r-m)}
 #app .rdst .rdsf{font-size:var(--ds-f-texto)}
 /* --- la rendición y el documento --- */
 #app .rdx .rdt{font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
-#app .rdx .rdm,#app :is(.rdcr,.rr)>span{font-size:var(--ds-f-nota)}
+#app .rdx .rdm,#app .rr>span{font-size:var(--ds-f-nota)}
 #app .rdok{border-radius:var(--ds-r-m)}
 #app .rdok .rdok-et{font-size:var(--ds-f-texto)}
 #app .rdok .rdok-v{font-size:var(--ds-f-texto);font-weight:var(--ds-w-semi)}
 #app .rdok :is(.rdok-meta,.rdok-lap),#app .rdok-mas .lnk{font-size:var(--ds-f-nota)}
 #app :is(.rv-b,.rv-i),#app :is(.rv-b,.rv-r) .lnk{font-size:var(--ds-f-texto)}
-#app .rvd summary{font-size:var(--ds-f-fila)}
 #app .rdmf b{font-size:var(--ds-f-fila)}
 #app .rdmf .hint{font-size:var(--ds-f-nota)}
 /* --- fondo por rendir --- */
@@ -3677,8 +3642,8 @@ h2{font-size:var(--ds-f-seccion)}
 #app .lx-sync.sks{border-radius:var(--ds-r-m)}
 #app .lx-sync .lx-synct{font-size:var(--ds-f-fila)}
 #app :is(.p-act,.p-pend,.p-ok,.p-dev) small{font-size:var(--ds-f-etiqueta)}
-#app .rdmf>span,#app .rdok-mas>span,#app .rdpt>span:not(.rdps),#app .smsep>span{font-size:var(--ds-f-nota)}
-#app .rdherr>span,#app .rdok-av>span{font-size:var(--ds-f-texto)}
+#app .rdmf>span,#app .rdok-mas>span,#app .smsep>span{font-size:var(--ds-f-nota)}
+#app .rdok-av>span{font-size:var(--ds-f-texto)}
 @media (min-width:1100px){body.conlat #app .top .bar .back:not([data-a="launch"]){font-size:var(--ds-f-texto)}} /* en el teléfono, en la primera pantalla de cada módulo, «volver» es solo la flecha (letra 0) */
 /* --- cifras de Fondos por rendir (como la tarjeta de cifras: la principal de 32 px, las demás de 26) y tiempos del Resumen --- */
 #app .smres.fdres>div>b{font-size:var(--ds-f-titulo)}
@@ -3919,10 +3884,7 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 /* Rendiciones con letra grande en el teléfono (revisión del 17-12-2026; ya pasaba en la v294): nada se corta ni se sale */
 @media (max-width:759px){
   html.letra-gr #rdbar .rd-lg{display:none}html.letra-gr #rdbar .rd-ct{display:inline}
-  html.letra-gr #app .rdherrs{grid-template-columns:minmax(0,1fr)}
   html.letra-gr #app .rdc .rdc-i{display:none}
-  html.letra-gr #app .rdcres{grid-template-columns:minmax(0,1fr)}
-  html.letra-gr #app .rdcg.acc{border-left:0;border-top:1px solid var(--line)}
   html.letra-gr .rdsteps b{font-size:calc(13px / var(--letra,1))}
   html.letra-gr .rdsteps small{font-size:calc(11.5px / var(--letra,1));overflow-wrap:normal}
 }
@@ -3990,3 +3952,38 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 #app .rfmes summary b{flex:1;font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}
 #app .rfmes summary span{font-size:var(--ds-f-nota);color:var(--ds-sec);font-variant-numeric:tabular-nums}
 @media (min-width:1100px){body.conlat #app .rfbt{grid-template-columns:auto auto;justify-content:start}body.conlat #app .rfbt .ds-btn.ds-l{width:auto;min-width:200px}}
+
+/* ===== v306: Contabilidad por pasos ===== */
+#app .rcps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:var(--ds-e4) 0 0;background:var(--ds-superficie);border:1px solid var(--ds-linea);border-radius:var(--r-card,var(--ds-r-l));overflow:hidden}
+#app .rcp{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:72px;padding:var(--ds-e3);border:0;border-radius:0;background:none;color:var(--ds-tinta,var(--ink));font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#app .rcp+.rcp{border-left:1px solid var(--ds-linea)}
+#app .rcp b{font-size:26px;font-weight:700;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#app .rcp span{font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi);line-height:1.25;color:var(--ds-sec)}
+#app .rcp.cero b{color:var(--ds-sec)}
+#app .rcp[aria-pressed="true"]{background:var(--ds-tonal)}
+#app .rcp[aria-pressed="true"] :is(b,span){color:var(--ds-enlace)}
+#app .rcp[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ds-enlace)}
+#app .rclead{margin:var(--ds-e4) 0 var(--ds-e3);font-size:var(--ds-f-nota);line-height:1.4;color:var(--ds-sec)}
+#app .rclead b{color:var(--ds-tinta,var(--ink));font-size:var(--ds-f-texto)}
+#app .rf-i.obs{width:36px;margin:0;padding:0;border:0;border-radius:50%} /* la regla general .obs lo descentraba */
+#app .rcavi{margin-bottom:var(--ds-e3)}
+#app .rcq>.rflista+.rflista,#app .rcq>.btns+.rflista{margin-top:var(--ds-e3)}
+#app .rcav{font-size:var(--ds-f-nota);font-weight:var(--ds-w-semi)}
+#app .rctar{color:var(--ds-peligro);font-weight:var(--ds-w-semi)}
+#app .rcch{flex:none;display:inline-grid;transform:rotate(90deg);transition:transform .15s}#app .rcch.ab{transform:rotate(-90deg)}
+@media (prefers-reduced-motion:reduce){#app .rcch{transition:none}}
+#app .rcsub{background:color-mix(in srgb,var(--ds-suave) 55%,transparent);border-top:1px solid var(--ds-linea)}
+#app .rcsub+.rf{border-top:1px solid var(--ds-linea)}
+#app .rcsub>.rf{padding-left:60px}#app .rcsub>.rf:has(>.rf-i){padding-left:var(--ds-e3)}
+#app .rcsub>.rf+.rf::before{content:"";position:absolute;left:60px;right:0;top:0;border-top:1px solid var(--ds-linea)}
+#app .rcsub>:is(.note,.btns,.rcul){margin:0;padding:var(--ds-e3) var(--ds-e4)}
+#app .rcul{list-style:none;display:grid;gap:var(--ds-e3)}#app .rcul li{display:grid;gap:2px;font-size:var(--ds-f-texto)}#app .rcul span{font-size:var(--ds-f-nota);color:var(--ds-sec)}
+#app .rcsub>.rvd{margin:0;padding:var(--ds-e1) var(--ds-e4) var(--ds-e3);border:0;border-radius:0;background:none}
+#app .rf>.ds-estado{flex:none}
+#app .rcmesb{display:flex;align-items:center;gap:var(--ds-e3);width:100%;min-height:48px;margin-top:var(--ds-e3);padding:0;border:0;background:none;color:var(--ds-tinta,var(--ink));font:inherit;text-align:left;cursor:pointer}
+#app .rcmesb b{flex:1;font-size:var(--ds-f-fila);font-weight:var(--ds-w-semi)}#app .rcmesb span{font-size:var(--ds-f-nota);color:var(--ds-sec)}
+@media (min-width:1100px){
+  body.conlat #app .rcg{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,372px);column-gap:var(--ds-e6,24px);align-items:start}
+  body.conlat #app .rcl>h2:first-child{margin-top:var(--ds-e4)}
+  body.conlat #app .rcp{padding:var(--ds-e3) var(--ds-e4)}
+}
