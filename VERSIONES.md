@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 305 | 2026-12-23 | [3d40897](https://github.com/puduhue/puduhue-terreno/tree/3d40897) | «Mis rendiciones»: las del mes, y las de cada mes en «Anteriores», van de la más reciente a la más antigua; arriba siguen las que hay que corregir y la que está sin enviar. |
 | 304 | 2026-12-23 | [f554056](https://github.com/puduhue/puduhue-terreno/tree/f554056) | Rendiciones: a quien pidió un fondo, el que está pagado y con saldo le dice «Falta rendir» o «Faltan $X de $Y» (antes, «Pagado»), y al abrirlo tiene «Rendir este fondo», que empieza la rendición con ese fondo ya elegido o sigue la que ya lo usa. |
 | 303 | 2026-12-23 | [7151da4](https://github.com/puduhue/puduhue-terreno/tree/7151da4) | «Mis rendiciones» más corta: «Nueva rendición» y «Pedir fondo» quedan arriba, junto a lo que hay por resolver; el fondo por rendir va en una tarjeta pequeña con su detalle al tocarla; se listan las rendiciones del mes y las de meses anteriores sin terminar, y las demás están en «Anteriores». La v302 está reservada y no se ha publicado. |
 | 301 | 2026-12-22 | [00ea8b5](https://github.com/puduhue/puduhue-terreno/tree/00ea8b5) | Ordeña: si el teléfono de la sala corta la conexión con su memoria o no tiene espacio, la app se recupera sola y el control se envía igual; los avisos dicen la causa y un código (antes, «No se pudo guardar. Intenta de nuevo.»). Un control de más de 7 días sin enviar ya no bloquea los siguientes. |
