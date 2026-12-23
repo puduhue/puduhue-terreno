@@ -116,15 +116,6 @@ function fdFavorTxt(k){const d=fdDeuda(k),tu=k.tram&&k.tram.length>1?"tus rendic
   if(d.pagar>0.5&&d.rev<=0.5)return"Lo que rendiste ya está contabilizado. Falta el pago del reembolso.";
   if(d.pagar<=0.5)return `Gastaste más de lo que te entregaron. Se te paga cuando Contabilidad contabilice ${tu}.`;
   return `Falta el pago de ${fmtP(d.pagar)}, que ya está contabilizado. Los otros ${fmtP(d.rev)} se pagan cuando Contabilidad contabilice ${tu}.`}
-/* v283: con algo en revisión, la tarjeta muestra la cuenta. Benja (15-12-2026), con la tarjeta de una persona: «No entendieron esto».
-   Con fondo: lo que tiene sin rendir menos lo enviado. Con saldo a favor en Finnegans (contabilizado, falta el pago): se suma. */
-function fdCuentaHTML(k){
-  if(k.enTram<=0.5)return"";
-  const env=k.tram.length>1?"Rendiciones enviadas, en revisión":"Rendición enviada, en revisión";
-  const fila=(t,v,c)=>`<div${c?` class="${c}"`:""}><dt>${t}</dt><dd>${v}</dd></div>`;
-  const res=k.porRendir>0.5?fila("Te queda por rendir",fmtP(k.porRendir),"fdlt"):k.porRendir<-0.5?fila("A tu favor",fmtP(-k.porRendir),"fdlt"):fila("Quedas al día",fmtP(0),"fdlt");
-  if(k.saldo<-0.5)return `<dl class="fdl">${fila("Ya contabilizado, falta el pago",fmtP(-k.saldo))}${fila(env,fmtP(k.enTram))}${res}</dl>`;
-  return `<dl class="fdl">${fila("Fondo que tienes sin rendir",fmtP(Math.max(0,k.saldo)))}${fila(env,"−"+fmtP(k.enTram))}${res}</dl>`}
 function fdPersonaDe(rut){const n=normRut(rut);if(!n)return null;
   const de=D=>D&&Array.isArray(D.personas)?D.personas.find(x=>normRut(x.rut)===n)||null:null;
   const mio=colabsDeCuenta().some(c=>normRut(c.rut)===n);
@@ -171,18 +162,7 @@ function fdTarjeta(){
   if(!cs.some(per))return `<section class="fdc" aria-label="Fondo por rendir"><div class="fdh"><b>${cs.length>1?"Fondos por rendir":"Tu fondo por rendir"}</b></div><p class="fdn">${esc(D.aviso||"Todavía no hay datos de tu fondo en Finnegans.")} Si crees que es un error, avísale a Contabilidad.</p></section>`;
   if(cs.length>1)return `<section class="fdc" aria-label="Fondos por rendir"><div class="fdh"><b>Fondos por rendir</b></div>
     <div class="fdvar">${cs.map(c=>{const k=fdCalc(per(c)||{rut:c.rut,nombre:c.nombre,movs:[]}),n=fdNivel(k);return `<button class="fdvr" data-a="fdMov" data-k="${esc(normRut(c.rut))}"><span>${esc(c.nombre)}${k.dias>=FD_DIAS_A&&k.porRendir>0?`<small class="${esc(n)}">${k.dias} días sin rendir</small>`:""}</span><b class="${k.porRendir<-0.5?"fav":""}">${k.porRendir<-0.5?(fdFavorCorto(k)==="por pagar"?"Por pagar ":"A favor ")+fmtP(-k.porRendir):fmtP(Math.max(0,k.porRendir))}</b>${ICO.arrow}</button>`}).join("")}</div><div class="fdpie">${pie}</div></section>`;
-  const c=cs.find(per)||cs[0],p=per(c),k=fdCalc(p),n=fdNivel(k);
-  /* v283: arriba del número, qué es; debajo, por qué */
-  const big=k.porRendir>0.5?`<div class="fdm"><span class="fdme">Te queda por rendir</span><b>${fmtP(k.porRendir)}</b></div>`
-    :k.porRendir<-0.5?`<div class="fdm fav"><span class="fdme">${fdFavorTu(k)==="te deben"?"Te deben":"A tu favor"}</span><b>${fmtP(-k.porRendir)}</b><span class="fdmx">${fdFavorTxt(k)}</span></div>`
-    :`<div class="fdm ok"><b>Estás al día</b><span>no tienes fondos por rendir</span></div>`;
-  const tit=fdTituloFondo(k); /* v170; v172: misma regla en el Inicio */
-  return `<section class="fdc" aria-label="${tit}"><div class="fdh"><b>${tit}</b></div>
-    ${big}
-    ${fdCuentaHTML(k)}
-    ${k.porRendir>0.5&&(k.ultRend||k.viejo)?`<p class="fdal ${n}">${n?`<b>${k.dias} días sin rendir:</b> `:""}${k.ultRend?`${n?"tu":"Tu"} última rendición fue el ${fdF(k.ultRend,1)}${n?".":` (${haceDias(k.ultRend)}).`}`:`${n?"recibiste":"Recibiste"} el fondo el ${fdF(k.viejo,1)} y todavía no hay rendiciones.`}</p>`:""}
-    ${k.enBorr>0.5&&k.porRendir>0.5?`<p class="fdn">En tu rendición sin enviar hay ${fmtP(k.enBorr)}${k.porRendir-k.enBorr>0.5?`; al enviarla te quedarían ${fmtP(k.porRendir-k.enBorr)} por rendir`:k.porRendir-k.enBorr<-0.5?`, ${fmtP(k.enBorr-k.porRendir)} más que tu saldo`:"; con eso quedas al día"}.</p>`:""}
-    <div class="fdpie"><span>${k.ent?`Último fondo: <b>${fmtP(num(k.ent.m))}</b> el ${fdF(k.ent.f)}`:"Sin fondos entregados en el período"}${pie}</span><button class="btn" data-a="fdMov" data-k="${esc(normRut(c.rut))}">Movimientos</button></div></section>`;
+  return ""; /* v303: una sola persona, en rdFondoHTML */
 }
 /* ---- Movimientos de una persona (hoja) ---- */
 function fdMov(key,deTodos){
@@ -2227,16 +2207,73 @@ function renderRD(){
     ${(obs.length&&!F)||F==="dev"?`<h2>Devueltas para corregir<span class="cnt">${obs.length}</span></h2><p class="note">Esperan que quien rinde corrija lo pedido y la reenvíe.</p><div class="list">${obs.map(r=>rdCard(r,"cont")).join("")||`<div class="empty">No hay rendiciones devueltas.</div>`}</div>`:""}
     ${F?"":`${cont.length?`<h2>Contabilizadas recientes</h2><div class="list">${cont.map(r=>rdCard(r,"cont")).join("")}</div>`:""}${(A=>A.length?`<details class="rdanu"><summary><b>Anuladas y eliminadas</b> (${A.length})</summary><p class="note">Rendiciones que alguien eliminó o que Contabilidad anuló. No cuentan en las listas, en el fondo por rendir ni en el Excel. Abre una para ver el motivo o restaurarla.</p><div class="list">${A.map(r=>rdCard(r,"cont")).join("")}</div></details>`:"")(rendVals().filter(r=>r&&r.anulada&&docsDe(r).length).sort((a,b)=>String(b.anulada.fecha||"").localeCompare(String(a.anulada.fecha||""))).slice(0,30))}${rdRevisionHTML()}`}`;
   }else{
-    const p=periodoActual(),cs=colabsDeCuenta(),act=misRend().filter(r=>r.periodo===p),ant=misRend().filter(r=>r.periodo!==p);
-    const falta=cs.length>1?cs.some(c=>!act.some(r=>normRut(r.persona&&r.persona.rut)===normRut(c.rut)&&rdEditable(r))):!act.some(rdEditable);
-    body=`${rdPlazoTipHTML()}${rdRecordatoriosHTML()}${fdTarjeta()}${sfMisHTML()}<h2>${esc(periodoTxt(p))}</h2>${act.length?`<div class="list">${act.map(r=>rdCard(r)).join("")}</div>`:""}
-    ${falta?`<div class="start" style="grid-template-columns:1fr${act.length?";margin-top:10px":""}"><button class="big ent acc" data-a="rdNueva" data-p="${esc(p)}"><strong>${act.length?`Empezar otra rendición de ${esc(periodoTxt(p).toLowerCase())}`:`Empezar la rendición de ${esc(periodoTxt(p).toLowerCase())}`}</strong><span>${act.length&&cs.length<=1?"La que ya enviaste sigue su revisión; los documentos nuevos van en una rendición aparte (N°"+rdSiguienteN(p,cs[0]||null)+").":cs.length>1?"Esta cuenta la usan varias personas: la app te preguntará quién rinde.":"Foto de cada boleta o factura; la app lee los datos"}</span></button></div>`:""}
-    ${ant.length?`<h2>Anteriores</h2><div class="list">${ant.map(r=>rdCard(r)).join("")}</div>`:""}
-    ${colabs().length&&!cs.length?`<p class="note">Tu cuenta no está en la lista de colaboradores de Contabilidad. Puedes rendir igual: Contabilidad asignará tu RUT y revisará la rendición.</p>`:""}
-    ${disTip("rdlee","Las boletas se leen solas cuando hay señal. Sin señal puedes fotografiarlas igual: se leen después.")}`;
+    body=rdMiasHTML(); /* v303 */
   }
   return head+`<main class="wrap"><div class="pendslot">${slotHTML()}</div><h1>Rendiciones</h1>${tabs}${pushInvitaHTML()}${body}</main>`;
 }
+/* v303: «Mis rendiciones». Benja (23-12-2026): «creo que es mucho, ¿o no? El botón para empezar a rendir queda muy abajo […] y las de
+   noviembre se empiezan a acumular». Orden: qué hacer (botones), el fondo en una tarjeta baja, el mes en curso, lo de meses
+   anteriores que no ha terminado y, al final, la puerta a «Anteriores» (lo terminado, por mes). */
+let RD_ANT=""; /* id de lo que se abrió desde «Anteriores»: al volver, se vuelve ahí */
+const RD_ICO_HIST=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5V9h4.5"/><path d="M12 8v4.3l3 1.8"/></svg>`;
+const RD_ICO_MAS=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+/* terminada: contabilizada y sin un reembolso por pagar */
+const rdFaltaPago=r=>{const g=r.estado==="contabilizada"?fdPago(r):null;return !!g&&g.e==="pend"&&!sfEspera(r)}; /* la que cubre un fondo no espera un pago */
+const rdTerminada=r=>r.estado==="contabilizada"&&!rdFaltaPago(r);
+/* qué se rindió: el primer comercio y cuántos más */
+const rdEmi=t=>{t=String(t||"").replace(/\s+/g," ").trim();if(t.length>5&&t===t.toUpperCase())t=t.toLowerCase().replace(/(^|[\s(\/.-])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|E) (?=\S)/g,m=>m.toLowerCase());
+  return t.replace(/[\s,]+(s\.?\s?a\.?|spa|s\.p\.a\.?|ltda\.?|limitada|e\.?i\.?r\.?l\.?)$/i,"")}; /* sin mayúsculas sostenidas ni «S.A.», «SpA» o «Ltda.» al final */
+function rdQue(r){const L=[...new Set(docsDe(r).slice().sort((a,b)=>String(a.creado||"").localeCompare(String(b.creado||""))).map(d=>rdEmi(d.emisor)).filter(Boolean))];
+  if(L.length)return L[0]+(L.length>1?` y ${L.length-1} más`:"");
+  const n=docsDe(r).length;return n?(n===1?"1 documento":`${n} documentos`):"Sin documentos"}
+/* estado en pocas palabras: rojo solo si hay que corregir algo */
+function rdEstMio(r){const e=r.estado||"borrador",g=e==="contabilizada"?fdPago(r):null;
+  if(e==="borrador")return["Sin enviar","av"];if(e==="observada")return["Devuelta para corregir","mal"];
+  if(e==="enviada")return[sinJefatura(r)?"En Contabilidad":"En tu jefatura","info"];if(e==="revcont")return["En revisión contable","info"];if(e==="aprobada")return["Por contabilizar","info"];
+  if(rdFaltaPago(r))return["Falta el pago","av"];if(g&&g.e==="ok")return["Pago registrado","ok"];return["Contabilizada","ok"]}
+/* lo que falta por subir se sigue viendo en la fila */
+const rfSubir=r=>(x=>x.includes("xp ok")?"":" · "+x.replace(/<[^>]+>/g,""))(chipSync(r));
+const rfFila=(ico,cls,id,t,s,est,v)=>`<button type="button" class="rf" data-a="rdAbrir" data-id="${esc(id)}"><span class="rf-i ${cls}" aria-hidden="true">${ico}</span><span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(t)}</b><b class="rf-v">${v}</b></span><span class="rf-l"><span class="rf-s">${esc(s)}</span>${dsEstado(est[0],est[1])}</span></span>${ICO.arrow}</button>`;
+function rdFila(r,o={}){const D1=docsDe(r),n=D1.length,varias=colabsDeCuenta().length>1&&r.persona?` · ${r.persona.nombre}`:"",inc=rdEditable(r)?docsDe(r).filter(d=>!docCompleto(r,d)).length:0,
+    ico=(disRdIco(r).match(/<svg[\s\S]*<\/svg>/)||[""])[0],cls=(disRdIco(r).match(/rdc-i (\w+)/)||["",""])[1];
+  const nro=o.mes?rdTituloCorto(r):o.nros||(r.n||1)>1?`N°${r.n||1}`:"";
+  return rfFila(ico,cls,r.id,rdQue(r),[nro,n===1&&D1[0].fecha?fdF(D1[0].fecha):`${n} ${n===1?"documento":"documentos"}`].filter(Boolean).join(" · ")+(inc?` · ${inc} por completar`:"")+rfSubir(r)+varias,rdEstMio(r),fmtP(totalRend(r)))}
+function sfFila(f){const ab=sfPagado(f)&&!sfCerrado(f);return rfFila(SF_ICO,sfRechazado(f)?"bor":sfPagado(f)?"ok":"rev",f.id,sfMotivo(f),`Pedido el ${fmtD(sfFecha(f))}${ab&&Math.max(0,sfQueda(f))<sfMonto(f)-0.5?` · fondo de ${fmtP(sfMonto(f))}`:""}${rfSubir(f)}`,[sfEstadoTxt(f),sfEstTipo(f)==="av"?"info":sfEstTipo(f)],fmtP(ab?Math.max(0,sfQueda(f)):sfMonto(f)))}
+/* la tarjeta del fondo: cuánto queda y por qué, en tres líneas; se toca para ver los movimientos. Debajo, los fondos abiertos */
+function rdFondoHTML(){
+  const M=typeof sfTodos==="function"?sfTodos().filter(esMiaR).sort((a,b)=>String(b.creado||"").localeCompare(String(a.creado||""))):[],ab=M.filter(f=>!sfCerrado(f)),filas=ab.map(sfFila).join("");
+  const suelta=()=>filas?`<h2>Fondos pedidos</h2><div class="rflista">${filas}</div>`:"";
+  const cs=colabsDeCuenta().filter(c=>c.rut);
+  if(!fdVisible()||!ME||!cs.length)return suelta();
+  fdAuto();const D=FD.p,per=c=>D&&D.personas.find(x=>normRut(x.rut)===normRut(c.rut))||null;
+  if(!D||cs.length>1||!cs.some(per))return fdTarjeta()+suelta(); /* cargando, sin datos o varias personas: como antes */
+  const c=cs.find(per),k=fdCalc(per(c)),n=fdNivel(k),una=!(k.porRendir>0.5||k.porRendir<-0.5);
+  const T=k.porRendir>0.5?["Te queda por rendir",fmtP(k.porRendir),k.enTram>0.5?`De ${fmtP(Math.max(0,k.saldo))} sin rendir, ${fmtP(k.enTram)} ya están en revisión.`:""]
+    :k.porRendir<-0.5?[fdFavorTu(k)==="te deben"?"Te deben":"A tu favor",fmtP(-k.porRendir),fdFavorTxt(k)]:["Estás al día","",k.enTram>0.5&&k.saldo>0.5?`Los ${fmtP(k.saldo)} que tenías sin rendir ya están en revisión.`:"No tienes fondos por rendir."];
+  const al=n&&k.porRendir>0.5?`${k.dias} días sin rendir`:"",bo=k.enBorr>0.5&&k.porRendir>0.5?`En tu rendición sin enviar hay ${fmtP(k.enBorr)}.`:"";
+  return `<section class="rflista rffon" aria-label="${esc(fdTituloFondo(k))}"><button type="button" class="rffon-h${k.porRendir<-0.5?" fav":""}" data-a="fdMov" data-k="${esc(normRut(c.rut))}"><span class="rf-x"><span class="rf-l"><span class="rffon-t${una?" una":""}">${T[0]}</span><span class="rffon-m">Movimientos${ICO.arrow}</span></span>${T[1]?`<b class="rffon-n">${T[1]}</b>`:""}${al?`<span class="rffon-a ${n}">${al}</span>`:""}${T[2]||bo?`<span class="rf-s">${[T[2],bo].filter(Boolean).join(" ")}</span>`:""}</span></button>${filas}</section>`}
+function rdMiasHTML(){
+  const p=periodoActual(),cs=colabsDeCuenta(),M=misRend(),act=M.filter(r=>r.periodo===p).sort((a,b)=>(rdEditable(b)-rdEditable(a))||(a.n||1)-(b.n||1)),ant=M.filter(r=>r.periodo!==p),viv=ant.filter(r=>!rdTerminada(r)),ter=ant.filter(rdTerminada);
+  const falta=cs.length>1?cs.some(c=>!act.some(r=>normRut(r.persona&&r.persona.rut)===normRut(c.rut)&&rdEditable(r))):!act.some(rdEditable);
+  const bor=falta?null:act.find(rdEditable),pide=typeof sfQuienes==="function"&&sfQuienes().length>0,cer=typeof sfTodos==="function"?sfTodos().filter(f=>esMiaR(f)&&sfCerrado(f)):[];
+  const bot=`<div class="rfbt${pide?"":" una"}">${bor?`<button type="button" class="ds-btn ds-pri ds-l" data-a="rdAbrir" data-id="${esc(bor.id)}"><span>${bor.estado==="observada"?"Corregir la rendición":"Seguir la rendición"}</span></button>`:`<button type="button" class="ds-btn ds-pri ds-l" data-a="rdNueva" data-p="${esc(p)}">${RD_ICO_MAS}<span>Nueva rendición</span></button>`}${pide?dsBtn("Pedir fondo",{a:"rdSfPedir",tam:"l"}):""}</div>`;
+  const nota=cs.length>1&&falta?"Esta cuenta la usan varias personas: la app te preguntará quién rinde.":!act.length?"Una foto de cada boleta o factura; la app lee los datos.":"";
+  const nT=[ter.length?`${ter.length} ${ter.length===1?"rendición":"rendiciones"}`:"",cer.length?`${cer.length} ${cer.length===1?"fondo cerrado":"fondos cerrados"}`:""].filter(Boolean).join(" y ");
+  return `${bot}${nota?`<p class="note rfnota">${nota}</p>`:""}${rdRecordatoriosHTML()}${rdPlazoTipHTML()}${rdFondoHTML()}
+    ${act.length?`<h2>${esc(periodoTxt(p))}</h2><div class="rflista">${act.map(r=>rdFila(r,{nros:act.length>1})).join("")}</div>`:""}
+    ${viv.length?`<h2>De meses anteriores, sin terminar</h2><div class="rflista">${viv.map(r=>rdFila(r,{mes:1})).join("")}</div>`:""}
+    ${nT?`<div class="rflista rfant"><button type="button" class="rf" data-a="rdAnt"><span class="rf-i" aria-hidden="true">${RD_ICO_HIST}</span><span class="rf-x"><b class="rf-t">Anteriores</b><span class="rf-s">${nT}</span></span>${ICO.arrow}</button></div>`:""}
+    ${colabs().length&&!cs.length?`<p class="note">Tu cuenta no está en la lista de colaboradores de Contabilidad. Puedes rendir igual: Contabilidad asignará tu RUT y revisará la rendición.</p>`:""}
+    ${disTip("rdlee","Las boletas se leen solas cuando hay señal. Sin señal puedes fotografiarlas igual: se leen después.")}`}
+/* «Anteriores»: rendiciones terminadas de otros meses, por mes (el último abierto), y los fondos cerrados */
+function renderRDAnt(){
+  const p=periodoActual(),ter=misRend().filter(r=>r.periodo!==p&&rdTerminada(r)),cer=typeof sfTodos==="function"?sfTodos().filter(f=>esMiaR(f)&&sfCerrado(f)).sort((a,b)=>String(sfFecha(b)).localeCompare(String(sfFecha(a)))):[];
+  const G={};ter.forEach(r=>{(G[r.periodo]=G[r.periodo]||[]).push(r)});const K=Object.keys(G).sort().reverse();
+  const mes=(t,n,v,filas,ab)=>`<details class="rfmes"${ab?" open":""}><summary><b>${esc(t)}</b><span>${n} · ${v}</span></summary><div class="rflista">${filas}</div></details>`;
+  return band("Anteriores","rd","Rendiciones")+`<main class="wrap"><div class="pendslot">${slotHTML()}</div><h1>Anteriores</h1><p class="lead">Rendiciones terminadas de otros meses y fondos cerrados.</p>
+    ${K.map((k,i)=>{const L=G[k].sort((a,b)=>(a.n||1)-(b.n||1));return mes(periodoTxt(k),L.length,fmtP(L.reduce((s,r)=>s+totalRend(r),0)),L.map(r=>rdFila(r,{nros:L.length>1})).join(""),i===0)}).join("")}
+    ${cer.length?mes("Fondos cerrados",cer.length,fmtP(cer.reduce((s,f)=>s+sfMonto(f),0)),cer.map(sfFila).join(""),!K.length):""}
+    ${K.length||cer.length?"":`<div class="empty">Todavía no hay rendiciones terminadas de otros meses.</div>`}</main>`}
 /* v227: plazo para enviar la rendición del mes a aprobación (noviembre 2026: el 25; desde diciembre 2026: el 20; antes, fin de mes) */
 const RD_PLAZO_DEF=20,RD_PLAZO_ESP={"2026-11":25},RD_PLAZO_DESDE="2026-11";
 const rdPlazoDia=p=>{const [y,m]=String(p).split("-").map(Number);return p<RD_PLAZO_DESDE?new Date(y,m,0).getDate():(RD_PLAZO_ESP[p]||RD_PLAZO_DEF)};
@@ -2887,7 +2924,9 @@ async function rdClick(A,b){
   if(A==="rdRecVer"){rdRecVer();return true}
   if(A==="rdRecProbar"){rdRecProbar();return true}
   if(A==="rdVerPdf"){if(rdd&&rdv)await rdAbrirPdf(rdv,rdd);return true}
-  if(A==="rd"){await flush();rdv=null;rdd=null;await rdPurgarVacias();if(rendVals().some(r=>!r.anulada&&puedeJefatura(r))||sfPorAprobar().length)rdTab="jef";go("rd");return true} /* v207: lo que espera su aprobación, primero */
+  if(A==="rdAnt"){await flush();go("rdant");window.scrollTo(0,0);return true} /* v303 */
+  if(A==="rd"&&view==="rdv"&&rdv&&rdv.id===RD_ANT){await flush();rdv=null;rdd=null;go("rdant");return true}
+  if(A==="rd"){RD_ANT="";await flush();rdv=null;rdd=null;await rdPurgarVacias();if(rendVals().some(r=>!r.anulada&&puedeJefatura(r))||sfPorAprobar().length)rdTab="jef";go("rd");return true} /* v207: lo que espera su aprobación, primero */
   if(A==="rdTab"){rdTab=b.dataset.t;rdContF="";render();return true}
   if(A==="rdPagosXlsx"){await rdPagosXlsx();return true} /* v209 */
   if(A==="rdPagosReint"){FD.errT=null;FD.intentoT=1;fdTraer(true,false,true);return true}
@@ -2907,7 +2946,7 @@ async function rdClick(A,b){
     let r=rdAbiertaDe(p,c);if(!r){const n=rdSiguienteN(p,c);r=nuevaRend(p,c);if(n>1)r.n=n;if(n>1)toast(`Rendición N°${n} de ${periodoTxt(p).toLowerCase()} creada.`)}rdv=r;go("rdv");
     if(sfDebePreguntar(r))setTimeout(async()=>{if(rdv!==r)return;const x=await sfHoja(r);if(x!==null&&rdv===r){r.fondoId=x;if(Object.keys(r.docs||{}).length)rdTouch();render()}},350); /* v291 */
     return true}
-  if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
+  if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;RD_ANT=view==="rdant"?r.id:"";rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
   if(A==="rdAbrirDoc"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};const d=rdv.docs[b.dataset.k];RD_ELIGE=null;rdd=d||null;go(d?"rdd":"rdv");return true} /* v257: desde el resumen, directo al documento */
   if(A==="rdDoc"){const d=rdv&&rdv.docs[b.dataset.k];if(!d)return true;RD_ELIGE=null;rdd=d;go("rdd");return true}
   if(A==="rdTopeDia"){if(rdv)colHoja(rdv,b.dataset.f);return true} /* v298 */
@@ -3845,16 +3884,7 @@ function sfBarra(f,esta,tot0){const m=sfMonto(f)||1,tot=tot0!=null?tot0:sfRendid
   return `<span class="sfbar" role="img" aria-label="Rendido ${fmtP(tot)} de ${fmtP(sfMonto(f))}"><i style="width:${pa.toFixed(1)}%"></i>${pe>0?`<i class="b" style="width:${pe.toFixed(1)}%"></i>`:""}</span>`}
 function sfCard(f,ctx){const pag=sfPagado(f),abierto=pag&&!sfCerrado(f),nom=ctx&&!esMiaR(f)?(f.persona&&f.persona.nombre)||"":"";
   return `<button class="bod rdc sfrow" data-a="rdAbrir" data-id="${esc(f.id)}"><span class="rdc-i ${sfRechazado(f)?"bor":pag?"ok":"rev"}" aria-hidden="true">${SF_ICO}</span><span class="rdc-x"><span class="bodn">${nom?esc(nom)+" · ":""}${esc(sfMotivo(f))}</span><span class="bodm">Fondo de ${fmtP(sfMonto(f))} · pedido el ${esc(fmtD(sfFecha(f)))}</span>${abierto?sfBarra(f):""}<span class="bodc rdc-e">${dsEstado(sfEstadoTxt(f),sfEstTipo(f))}</span></span><b class="rdc-v">${fmtP(abierto?Math.max(0,sfQueda(f)):sfMonto(f))}</b>${ICO.arrow}</button>`}
-/* «Mis rendiciones»: los fondos pedidos y el botón para pedir otro */
-function sfMisHTML(){const qs=sfQuienes(),M=sfTodos().filter(esMiaR).sort((a,b)=>String(b.creado||"").localeCompare(String(a.creado||"")));
-  const act=M.filter(f=>!sfCerrado(f)),cer=M.filter(sfCerrado);
-  if(!qs.length&&!M.length)return "";
-  const q=act.filter(sfPagado).reduce((s,f)=>s+Math.max(0,sfQueda(f)),0);
-  return `<h2>Fondos pedidos${act.length?`<span class="cnt">${act.length}</span>`:""}</h2>
-    ${act.length?`${q>0.5?`<p class="note">Te queda por rendir <b>${fmtP(q)}</b> de estos fondos. Al rendir, la app te pregunta de qué fondo son los gastos.</p>`:""}<div class="list">${act.map(f=>sfCard(f)).join("")}</div>`
-      :qs.length?`<p class="note">Si necesitas plata para un gasto del trabajo, pide un fondo: lo aprueba tu jefatura y lo paga Contabilidad.</p>`:""}
-    ${qs.length?`<div class="btns"><button class="btn pri" data-a="rdSfPedir">Pedir fondo</button></div>`:""}
-    ${cer.length?`<details class="rdanu"><summary><b>Fondos cerrados</b> (${cer.length})</summary><div class="list">${cer.slice(0,20).map(f=>sfCard(f)).join("")}</div></details>`:""}`}
+
 /* Contabilidad: por contabilizar, por pagar, pagados con saldo y los que esperan a la jefatura */
 function sfContHTML(F){if(!esContab()||(F&&F!=="apr"&&F!=="jef"))return ""; /* v296: con un cuadro elegido, solo los fondos que cuenta ese cuadro */
   const T=sfTodos(),pc=F==="jef"?[]:T.filter(sfPuedeContab),pp=F?[]:T.filter(sfPorPagar),ab=F?[]:T.filter(f=>sfPagado(f)&&!sfCerrado(f)),ej=F==="apr"?[]:T.filter(f=>f.estado==="enviada");
@@ -4103,4 +4133,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="301"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="303"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

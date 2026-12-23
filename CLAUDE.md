@@ -262,6 +262,14 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   La tarjeta del fondo por rendir no cuenta el asiento de un fondo sin pagar (`fdEsAsFondo`, `fdFondoPend`; servidor `esAsientoFondo`).
   Desde la v297, `sfPagosAuto` también reconoce un pago igual a la suma de dos o más fondos por pagar de la misma persona, pedidos antes
   del pago (la nómina pagó tres fondos en una transferencia); los marca pagados juntos (`pago.junto` con los ids).
+  Desde la v303, «Mis rendiciones» es más corta (`rdMiasHTML`, antes de `rdPlazoTipHTML`; Benja, 23-12-2026): primero los botones
+  «Nueva rendición» (o «Seguir la rendición» / «Corregir la rendición») y «Pedir fondo»; después una tarjeta baja con el fondo de Finnegans
+  y los fondos pedidos abiertos (`rdFondoHTML`; con varias personas en la cuenta, cargando o sin datos sigue `fdTarjeta`), que abre
+  «Movimientos»; el mes en curso en filas de dos líneas (`rdFila`, `sfFila`, `rfFila`: comercio con `rdQue` y `rdEmi`, monto, estado con
+  `rdEstMio`, rojo solo si hay que corregir, y lo que falta por subir, `rfSubir`); «De meses anteriores, sin terminar» y la fila
+  «Anteriores», que abre la vista `rdant` (`renderRDAnt`): lo terminado (`rdTerminada`: contabilizado y sin pago pendiente) por mes, con
+  su total, y los fondos cerrados. Lo que se abre desde ahí vuelve ahí (`RD_ANT`). Ya no existen `fdCuentaHTML` ni `sfMisHTML`. «Por
+  aprobar» y «Contabilidad» siguen con `rdCard` y `sfCard`. Estilos `.rf…` en la sección v303 de estilos.css.
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
