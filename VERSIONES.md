@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 308 | 2026-12-28 | [eda2119](https://github.com/puduhue/puduhue-terreno/tree/eda2119) | Check list: el hallazgo abierto de un punto que se retiró del check list ya no cuenta como abierto; sigue en la visita, su informe y el Excel («Punto retirado»). |
 | 307 | 2026-12-23 | [f1c7e7d](https://github.com/puduhue/puduhue-terreno/tree/f1c7e7d) | Rendiciones, Contabilidad: la fila «En jefatura» está siempre a la vista; si no hay nada esperando, dice «Ninguna por ahora». |
 | 306 | 2026-12-23 | [6c212be](https://github.com/puduhue/puduhue-terreno/tree/6c212be) | Rendiciones, pestaña Contabilidad por pasos: «Por revisar», «Por contabilizar» y «Por pagar», con solo la lista del paso elegido, lo que más espera primero y una fila por persona; «Contabilizadas» en su propia pantalla y «Siguiente» después de contabilizar. |
 | 305 | 2026-12-23 | [3d40897](https://github.com/puduhue/puduhue-terreno/tree/3d40897) | «Mis rendiciones»: las del mes, y las de cada mes en «Anteriores», van de la más reciente a la más antigua; arriba siguen las que hay que corregir y la que está sin enviar. |
