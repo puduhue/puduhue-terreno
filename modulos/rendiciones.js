@@ -508,7 +508,7 @@ const rdcValor=(r,d,f)=>String(f==="centro"?centroDoc(r,d)||"":f==="gasto"?(gast
 /* ¿quien rinde ya cambió el dato que pidió corregir quien revisó? */
 const rdcCorregido=(r,d)=>d.estadoRev==="obs"&&!!d.obsCampo&&d.obsValor!=null&&rdcValor(r,d,d.obsCampo)!==String(d.obsValor);
 function rdcItems(r,d,P,o){o=o||{};const L=[];
-  if(!o.sinFalta)P.b.forEach(m=>{const c=campoDeMsg(m);L.push({c:RDC_DATO[c]?c:"",m,t:"falta"})});
+  if(!o.sinFalta)P.b.filter(m=>!(o.sinDup&&esDupTodo(m))).forEach(m=>{const c=campoDeMsg(m); /* v309: en la ficha, el duplicado va en su línea (dupBandaHTML) */L.push({c:RDC_DATO[c]?c:"",m,t:"falta"})});
   if(o.cont)(imputar(r,d).al||[]).filter(a=>a.n==="b"&&!P.b.includes(a.m)).forEach(a=>{const c=/tipo de gasto/i.test(a.m)?"rdGa":campoDeMsg(a.m);L.push({c:RDC_DATO[c]?c:"",m:a.m,t:"cont"})});
   P.a.filter(m=>esNoBolMsg(m)||esNumMsg(m)||esMonMsg(m)||esTotManMsg(m)).forEach(m=>L.push({c:esNoBolMsg(m)?"rdTd":esNumMsg(m)?"rdFol":"rdTot",m,t:"aviso"})); /* v202; v203: dólares */
   if(d.estadoRev==="obs"&&!o.sinPedido)L.push({c:RDC_DE_CAMPO[d.obsCampo]||"",m:d.obsRev||"Revisa este documento. Mira el comentario de la rendición.",t:"pedido",ok:rdcCorregido(r,d)});
@@ -1430,8 +1430,8 @@ async function rdDupSrvRevisar(r,forzar){
   if(!docs.length){DUPSRV[r.id]={h,t:Date.now(),res:{}};return}
   let j=null;try{j=await Promise.race([odPedir("/od/rend/dups",{rid:r.id,docs}),new Promise((_,no)=>setTimeout(()=>no({code:"tiempo"}),8000))])}catch(e){return} /* sin señal o sin servidor: no bloquea */
   const res=(j&&j.dups)||{},antes=(ya&&ya.res)||{};DUPSRV[r.id]={h,t:Date.now(),res};
-  const nuevos=Object.keys(res).filter(k=>r.docs&&r.docs[k]&&!r.docs[k].noDup2&&(res[k].seguro?!(antes[k]&&antes[k].seguro):!antes[k])).sort((a,b)=>(res[b].seguro?1:0)-(res[a].seguro?1:0));
-  if(nuevos.length&&editaPersona(r)&&rdv&&rdv.id===r.id&&/^rd[vd]$/.test(view)){setTimeout(()=>dupModal(r,nuevos[0]),50)} /* v233: ventana */
+  const nuevos=Object.keys(res).filter(k=>r.docs&&r.docs[k]&&!(dupResp(r.docs[k])&&!res[k].seguro)&&(res[k].seguro?!(antes[k]&&antes[k].seguro):!antes[k])).sort((a,b)=>(res[b].seguro?1:0)-(res[a].seguro?1:0));
+  if(nuevos.length&&editaPersona(r)&&rdv&&rdv.id===r.id&&/^rd[vd]$/.test(view)){setTimeout(()=>dupAvisar(r,nuevos[0]),50)} /* v233: ventana; v309: la hoja única */
   else if(nuevos.length&&editaPersona(r))toast(nuevos.length===1?`${(r.docs[nuevos[0]].emisor||"Documento")}: ${dupQuienC(res[nuevos[0]])}.`:`${nuevos.length} documentos ya están rendidos.`,6000); /* v233: corto */
   if(rdv&&rdv.id===r.id&&/^rd[vd]$/.test(view)&&JSON.stringify(res)!==JSON.stringify(antes))render();
   dupIARevisar(r)} /* v235 */
@@ -1468,46 +1468,86 @@ const dupCorto=m=>{let q=/^Documento duplicado: ya lo rindió (.+?)(?: el (\d\d-
   if(/^Documento duplicado: esta boleta o factura \(mismo RUT y número\) ya está en tu rendición/.test(m))return "Ya está en otra rendición tuya";if(/^Documento duplicado: .*dos veces en esta misma rendición/.test(m))return "Está dos veces en esta rendición";
   if(/^Posible repetido|^Posible duplicado: en esta rendición/.test(m))return "Está dos veces en esta rendición";if(/^Posible duplicado: hay uno igual en otra rendición tuya/.test(m))return "¿Igual a uno de otra rendición tuya?";if(/otra rendición tuya/.test(m))return "Ya está en otra rendición tuya";return msgCorto(m)};
 function dupBoxHTML(r){const edit=editaPersona(r),S=[],P=[];
-  docsDe(r).forEach(d=>{const pb=problemasDoc2(r,d),seg=pb.b.concat(pb.a).find(m=>/^Documento duplicado/.test(m)); /* v235: también como aviso */
-    if(seg&&!(d.noDup2&&d.noDup2.rev)){S.push({d,m:seg});return}const p=pb.b.concat(pb.a).find(m=>/^Posible (duplicado|repetido)/.test(m));if(p&&!d.noDup2)P.push({d,m:p})}); /* v249 */
-  const rv=!edit&&dupRevPuede(r),noEs=k=>rv?`<button class="btn" data-a="rdDupOtro" data-k="${esc(k)}">No es duplicado</button>`:"";
+  docsDe(r).forEach(d=>{const pb=problemasDoc2(r,d),M=pb.b.concat(pb.a),seg=M.find(m=>/^Documento duplicado/.test(m));
+    if(seg&&!(d.noDup2&&d.noDup2.rev)){S.push({d,m:seg});return}const p=M.find(m=>/^Posible (duplicado|repetido)/.test(m));if(p&&!dupResp(d))P.push({d,m:p})});
   if(!S.length&&!P.length)return"";
-  const ver=k=>`<button class="btn" data-a="rdDoc" data-k="${esc(k)}">Ver</button>`;
-  const cmp=d=>dupOtroDoc(r,d)?`<button class="btn" data-a="rdDupComp" data-k="${esc(d.k)}">Comparar</button>`:""; /* v234 */
-  const li=(x,bt)=>`<li><div class="dupi"><b>${esc(x.d.emisor||"Documento")}${x.d.folio?` · N° ${esc(x.d.folio)}`:""}</b><span>${x.d.fecha?fmtD(x.d.fecha):"Sin fecha"} · ${fmtDoc(x.d)}</span><small>${esc(dupCorto(x.m))}</small></div><div class="dupb">${bt}${cmp(x.d)||ver(x.d.k)}</div></li>`;
+  const li=x=>{const o=dupInfo(r,x.d);return `<li><button type="button" class="dupf" data-a="${o?"rdDupComp":"rdDoc"}" data-k="${esc(x.d.k)}"><span><b>${esc(dupNombre(x.d.emisor)||"Documento")} · ${fmtDoc(x.d)}</b><small>${o?dupNw(dupLinea(o,x.d)):esc(dupCorto(x.m))}</small></span><em>${o?"Comparar":"Ver"}</em></button></li>`};
+  const n=S.length,q=P.length;
   return `<section class="dupbox" role="alert" aria-label="Documentos duplicados">
-    ${S.length?`<h3>${ICO_ALERTA}<span>${S.length===1?"1 ya rendido":S.length+" ya rendidos"}</span></h3><p>${edit?"Elimínalos para poder enviar.":"Quien rinde debe eliminarlos."}</p>
-      <ul>${S.map(x=>li(x,edit?`<button class="btn dupdel" data-a="rdDelDoc" data-k="${esc(x.d.k)}">Eliminar</button>`:!/mismo RUT/.test(x.m)&&!((DUPSRV[r.id]&&DUPSRV[r.id].res&&DUPSRV[r.id].res[x.d.k]||{}).seguro)?noEs(x.d.k):"")).join("")}</ul>`:""}
-    ${P.length?`<h3>${ICO_ALERTA}<span>${P.length===1?"1 posible duplicado":P.length+" posibles duplicados"}</span></h3><p>${edit?"Mira la foto: ¿es el mismo?":rv?"Compara las fotos. Si son distintos, toca «No es duplicado»; si es el mismo, quítalo desde «Comparar».":"Compara las fotos."}</p>
-      <ul>${P.map(x=>li(x,edit?`<button class="btn dupdel" data-a="rdDelDoc" data-k="${esc(x.d.k)}">Eliminar</button><button class="btn" data-a="rdDupOtro" data-k="${esc(x.d.k)}">Es otro</button>`:noEs(x.d.k))).join("")}</ul>`:""}
+    ${n?`<h3>${ICO_ALERTA}<span>${n===1?"1 documento ya rendido":n+" documentos ya rendidos"}</span></h3><p>${edit?(n===1?"Elimínalo para poder enviar.":"Elimínalos para poder enviar."):"Quien rinde debe eliminar"+(n===1?"lo.":"los.")}</p><ul>${S.map(li).join("")}</ul>`:""}
+    ${q?`<h3>${ICO_ALERTA}<span>${q===1?"1 posible duplicado":q+" posibles duplicados"}</span></h3><ul>${P.map(li).join("")}</ul>`:""}
   </section>`}
-/* ventana al detectar un duplicado (en vez del aviso que desaparece) */
-function dupModal(r,k){const d=r&&r.docs&&r.docs[k],s=d&&dupSrvDe(r,d);if(!s||document.querySelector(".dupmodal"))return;
-  const det=`${esc(d.emisor||"Documento")} · ${fmtDoc(d)}`;
-  const m=document.createElement("div");m.className="modal dupmodal";
-  m.innerHTML=s.seguro?`<div class="sheet dupsh" role="alertdialog" aria-modal="true" aria-label="Documento ya rendido"><h3>${ICO_ALERTA}<span>Ya rendido</span></h3><p>${det}</p>
-      <p class="dupq">${esc(dupQuienC(s).replace(/^y/,"Y"))}.</p>
-      <div class="btns col"><button class="btn dupdel" data-m="del">Eliminar</button><button class="btn" data-m="ver">Ver foto</button></div></div>`
-    :`<div class="sheet dupsh" role="alertdialog" aria-modal="true" aria-label="Posible duplicado"><h3>${ICO_ALERTA}<span>¿Es el mismo?</span></h3><p>${det}</p>
-      <p class="dupq">${esc(s.mia?"Hay uno igual en otra rendición tuya":`${s.persona||"Otra persona"} rindió uno igual${dupDM(s)?" el "+dupDM(s):""}`)} (mismo día y monto).</p>
-      <div class="btns col"><button class="btn dupdel" data-m="del">Sí, eliminar</button><button class="btn" data-m="otro">No, es otro</button><button class="btn" data-m="ver">Ver foto</button></div></div>`;
-  document.body.appendChild(m);document.body.style.overflow="hidden";const cerrar=()=>{m.remove();document.body.style.overflow=""};
-  m.addEventListener("click",async e=>{e.stopPropagation();const a=e.target.closest("[data-m]"),v=a&&a.dataset.m;if(!v&&e.target!==m)return;cerrar();if(!v||rdv!==r)return;
-    if(v==="del")await rdClick("rdDelDoc",{dataset:{k}});else if(v==="otro")dupOtro(r,d);else if(v==="ver"){rdd=d;go("rdd")}})}
-/* v234: las dos fotos lado a lado */
-function dupComp(r,k){const d=r&&r.docs&&r.docs[k],y=d&&dupOtroDoc(r,d);if(!y||document.querySelector(".dupmodal"))return;
-  const ed=editaPersona(r),qu=!ed&&esContab()&&!r.anulada&&r.estado!=="contabilizada"; /* v235 */
-  const col=(x,t)=>{const src=x.foto?fotoSrc(x.foto):"";return `<div class="dupc"><small>${t}</small>
-    <button type="button" class="th${src?"":" miss"}" data-m="ver" data-ref="${esc(x.foto||"")}"${!src&&x.foto?` data-thref="${esc(x.foto)}"`:""} aria-label="Ver la foto en grande">${src?`<img src="${esc(src)}" alt="">`:x.foto?"Cargando…":"Sin foto"}</button>
-    <b>${esc(x.emisor||"Sin comercio")}</b><span>${x.fecha?fmtD(x.fecha):"Sin fecha"}${x.horaDoc?" · "+esc(x.horaDoc):""}</span><span>${fmtDoc(x)} · ${x.folio?"N° "+esc(x.folio):"sin N°"}</span>
-    ${ed&&r.docs[x.k]===x?`<button class="btn dupdel" data-m="del" data-k="${esc(x.k)}">Eliminar este</button>`:qu&&r.docs[x.k]===x?`<button class="btn dupdel" data-m="quitar" data-k="${esc(x.k)}">Quitar (repetido)</button>`:""}</div>`};
-  const m=document.createElement("div");m.className="modal dupmodal";
-  m.innerHTML=`<div class="sheet dupsh dupcsh" role="alertdialog" aria-modal="true" aria-label="Comparar documentos"><h3>${ICO_ALERTA}<span>¿Es el mismo?</span></h3>
-    <p>Mira el N°, la hora y el monto en las dos fotos.</p>${r.docs[y.k]===y?dupIATxt(dupIADe(r,d,{rid:r.id,k:y.k})):""}<div class="dupcmp">${col(d,"Este")}${col(y,"El otro")}</div>
-    <div class="btns col">${(ed||dupRevPuede(r))&&!d.noDup2?`<button class="btn" data-m="otro">Son distintos</button>`:""}<button class="btn" data-m="cerrar">Cerrar</button></div></div>`; /* v249: también quien revisa */
-  document.body.appendChild(m);document.body.style.overflow="hidden";const cerrar=()=>{m.remove();document.body.style.overflow=""};
-  m.addEventListener("click",async e=>{e.stopPropagation();const a=e.target.closest("[data-m]"),v=a&&a.dataset.m;if(!v&&e.target!==m)return;cerrar();if(!v||rdv!==r)return;
-    if(v==="del")await rdClick("rdDelDoc",{dataset:{k:a.dataset.k}});else if(v==="quitar")await dupQuitar(r,a.dataset.k,a.dataset.k===d.k?y.k:d.k);else if(v==="otro")dupOtro(r,d);else if(v==="ver"&&a.dataset.ref)verFoto(a.dataset.ref)})}
+/* ---------- v309: un solo aviso, con la comparación adentro ---------- */
+const DUP_SUS={factura:"Esta factura ya está rendida",boleta:"Esta boleta ya está rendida",boleta_honorarios:"Esta boleta ya está rendida",peaje:"Este peaje ya está rendido"};
+const dupYa=d=>DUP_SUS[d.tipo]||"Este documento ya está rendido",dupPreg=d=>d.tipo==="peaje"?"¿Es el mismo peaje?":"¿Es la misma compra?",dupG=d=>d.tipo==="peaje"?"o":"a"; /* «compra»: una foto puede ser la boleta y la otra el comprobante de la tarjeta */
+const dupNw=t=>esc(t).replace(/\d\d-\d\d/g,"<span class=\"dupnw\">$&</span>"); /* la fecha no se corta en dos líneas */
+const esDupTodo=m=>/^(Documento duplicado|Posible duplicado|Posible repetido)/.test(m);
+/* el documento de la otra persona, que entrega el servidor (v243.15). Queda solo en la memoria: no se guarda en el teléfono */
+const DUPDOC={};const dupDocK=(r,d,s)=>`${r.id}|${d.k}|${s.rid}|${s.k}`;
+async function dupTraer(r,d,s,sigue){const c=dupDocK(r,d,s);if(DUPDOC[c]&&DUPDOC[c].doc)return DUPDOC[c].doc;const esp=ms=>new Promise(x=>setTimeout(x,ms));
+  if(navigator.onLine===false||typeof odPedir!=="function"||!editaPersona(r))return null;
+  for(let i=0;i<8&&sigue();i++){let j=null;try{j=await odPedir("/od/rend/dupver",{rid:r.id,k:d.k})}catch(e){if(!(e&&(e.code==="network"||e.status===409)))return null}
+    if(j&&j.doc){if(j.rid2!==s.rid||j.k2!==s.k)return null;const y=Object.assign({},j.doc,{k:s.k,foto:j.foto?"d:"+c:""});DUPDOC[c]={doc:y};
+      if(j.foto&&!FOTO[y.foto])(async()=>{try{const q=await srvFetch("/od/rend/dupver",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rid:r.id,k:d.k,foto:true})});if(!q.ok)throw{code:"not_found"};const b=await q.blob();if(!/^image\//.test(b.type)||!b.size)throw{code:"not_found"};FOTO[y.foto]=URL.createObjectURL(b)}catch(e){LOST[y.foto]=true}refrescarRef(y.foto)})();
+      return y}
+    await esp(2500)} /* la rendición todavía va en camino al servidor */
+  return null}
+const dupResp=d=>!!(d.noDup2||d.noDup); /* ya contestó: vale para el aviso del teléfono y el del servidor */
+/* con cuál choca: la misma rendición, otra que esté en el teléfono o lo que dice el servidor */
+function dupInfo(r,d){if(!r||!d||!(num(d.total)>0))return null;const s=dupSrvDe(r,d);let otra=null,y=null,seg=false;
+  if(d.rut&&d.folio){const fd=folioNorm(d.folio),ig=y=>y!==d&&esNC(y)===esNC(d)&&y.rut&&y.folio&&normRut(y.rut)===normRut(d.rut)&&folioNorm(y.folio)===fd&&(num(y.total)===num(d.total)||String(y.fecha||"")===String(d.fecha||""))&&docAntes(y,d);
+    for(const x of [r,...rendVals().filter(x=>x&&x.id!==r.id&&!x.anulada)]){y=Object.values(x.docs||{}).find(ig);if(y){otra=x;seg=true;break}}}
+  if(!y){const x=rdDupDe(r,d);if(x){otra=x.otra;y=x.y}}
+  if(!y){y=dupIntDe(r,d);if(y)otra=r}
+  if(s&&(!y||(s.seguro&&!seg))){otra=REND[s.rid]||null;y=otra&&otra.docs&&otra.docs[s.k]||(DUPDOC[dupDocK(r,d,s)]||{}).doc||null;seg=!!s.seguro}
+  else if(!y)return null;
+  const misma=otra===r,mia=!misma&&(s&&!otra?!!s.mia:otra?(rid=>rid(otra)?rid(otra)===rid(r):!!otra.cuenta&&otra.cuenta===r.cuenta)(x=>normRut((x.persona||{}).rut||"")):false);
+  const nom=otra?(otra.persona&&otra.persona.nombre)||quien(otra.creadoPor):s&&s.persona,cu=otra?String(kpiEnvio1(otra)||y&&y.creado||"").slice(0,10):s&&s.cuando||"";
+  const ia=y&&misma?dupIADe(r,d,{rid:r.id,k:y.k}):s?dupIADe(r,d,s):null;
+  return{r,s,seg:seg||!!(ia&&ia.mismo===true),dura:seg,y,otra,misma,mia,quien:nom||"otra persona",dm:dupDM({cuando:cu}),mes:periodoTxt(otra?otra.periodo:s&&s.periodo||"").toLowerCase().replace(/ de \d{4}$/,""),ia}}
+const dupLinea=(o,d,tit)=>{const g=dupG(d),dl=esMiaR(o.r)?"tu":"su",ya=tit?"":"Ya ",el=t=>tit?t[0].toUpperCase()+t.slice(1):t;
+  if(o.misma)return `${o.seg?"Está dos veces":`Hay otr${g} igual`} en esta rendición`;
+  if(o.mia)return o.seg?`${ya}${el("está")} en ${dl} rendición de ${o.mes}`:`Hay un${g==="a"?"a":"o"} igual en ${dl} rendición de ${o.mes}`;
+  return o.seg?`${ya}${el(g==="a"?"la":"lo")} rindió ${o.quien}${o.dm?" el "+o.dm:""}`:`${o.quien} rindió un${g==="a"?"a":"o"} igual${o.dm?" el "+o.dm:""}`};
+/* las filas de la comparación: valor de cada una y si son iguales */
+function dupFilas(d,y){const F=[["N°",d.folio||"",y.folio||"",(a,b)=>folioNorm(a)===folioNorm(b)],["Fecha",d.fecha?fmtD(d.fecha):"",y.fecha?fmtD(y.fecha):""],["Hora",d.horaDoc||"",y.horaDoc||""],["Total",fmtDoc(d),fmtDoc(y)]];
+  return F.filter(f=>f[1]||f[2]).map(([t,a,b,ig])=>{const e=!a||!b?"":(ig?ig(a,b):a===b)?"ig":"di";
+    return `<div class="dupv-r${e==="di"?" di":""}"><span>${esc(a||"—")}</span><b>${t}${e?`<i aria-label="${e==="ig"?"igual":"distinto"}">${e==="ig"?"=":"≠"}</i>`:""}</b><span>${esc(b||"—")}</span></div>`}).join("")}
+const DUP_LUPA=`<svg class="dupv-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/></svg>`;
+function dupVer(r,k,o0){const d=r&&(o0&&o0.d||r.docs&&r.docs[k]),o=o0||(d&&dupInfo(r,d));if(!o||document.querySelector(".dupmodal"))return;
+  let y=o.y;const ed=!o.solo&&editaPersona(r),qu=!o.solo&&!ed&&esContab()&&!r.anulada&&r.estado!=="contabilizada",rv=!o.solo&&!ed&&dupRevPuede(r),g=dupG(d),la=g==="a"?"La":"El";
+  const pn=n=>primerNombre(n||"")||"la otra persona",mio=o.t1||(o.misma?(g==="a"?"Esta":"Este"):ed?`${la} tuy${g}`:`${la} de `+pn((r.persona||{}).nombre)),suya=o.t2||(o.misma||o.mia?`${la} otr${g}`:`${la} de `+pn(o.quien));
+  const tit=o.tit||(o.seg?dupYa(d):dupPreg(d)),sub=o.sub||dupLinea(o,d,true)+".";
+  const foto=(x,t,m)=>{const src=x&&x.foto?fotoSrc(x.foto):"";return `<figure><button type="button" class="th${src?"":" miss"}" data-m="modo" data-v="${m}"${x&&x.foto&&!src?` data-thref="${esc(x.foto)}"`:""} aria-label="Agrandar la foto: ${esc(t)}">${src?`<img src="${esc(src)}" alt="">`:x&&x.foto?"Cargando…":"Sin foto"}</button>${DUP_LUPA}<figcaption>${esc(t)}</figcaption></figure>`};
+  const B=[];if(ed){B.push(`<button class="btn dupdel" data-m="del">${o.seg?"Eliminar":"Sí, eliminar"} ${la.toLowerCase()} ${o.misma?"repetid"+g:g==="a"?"mía":"mío"}</button>`);B.push(o.seg?`<button class="btn" data-m="num">${o.dura?"El N° está mal":"Corregir los datos"}</button>`:`<button class="btn" data-m="otro">No, es otr${g}</button>`)}
+  else{if(qu&&r.docs[d.k]===d)B.push(`<button class="btn dupdel" data-m="quitar">${o.seg?"Quitarl":"Sí, quitarl"}${g}</button>`);if(rv&&!d.noDup2&&!o.dura)B.push(`<button class="btn" data-m="otro">No, es otr${g}</button>`);if(!B.length)B.push(`<button class="btn" data-m="close">Cerrar</button>`)}
+  const m=document.createElement("div");m.className="modal dupmodal";const falta=!y&&!!o.s&&ed;if(falta)y={k:"",foto:"d:"+dupDocK(r,d,o.s),fecha:d.fecha,total:d.total,tipo:d.tipo,_carga:true};
+  m.innerHTML=`<div class="sheet dupv" role="alertdialog" aria-modal="true" aria-label="${esc(tit)}"><div class="dupv-cab"><div><h3>${esc(tit)}</h3><p>${dupNw(sub)}</p></div><button type="button" class="dupv-x" data-m="close" aria-label="Cerrar">${VIS_X}</button></div>
+    <div class="dupv-p">${dsPestanas([{v:"dos",t:"Las dos"},{v:"a",t:mio},{v:"b",t:suya}],"dos","","Fotos").replace(/role="tab"/g,'role="tab" data-m="modo"')}</div>
+    <div class="dupv-f"><div class="dupv-dos">${foto(d,mio,"a")}${y?foto(y,suya,"b"):""}</div><div class="dupv-una" hidden></div></div>
+    <div class="dupv-t" aria-live="polite">${y?(y._carga?[["N°",d.folio||"—"],["Fecha",d.fecha?fmtD(d.fecha):"—"],["Hora",d.horaDoc||"—"],["Total",fmtDoc(d)]].map(f=>`<div class="dupv-r"><span>${esc(f[1])}</span><b>${f[0]}</b><span>…</span></div>`).join(""):dupFilas(d,y)):""}</div>
+    ${o.ia&&!o.dura?`<p class="dupv-ia">Revisión automática de las fotos: ${o.ia.mismo?"es el mismo comprobante":"son comprobantes distintos"}.</p>`:""}
+    <div class="btns">${B.join("")}</div></div>`;
+  document.body.appendChild(m);document.body.style.overflow="hidden";const cerrar=()=>{document.removeEventListener("keydown",tec);m.remove();document.body.style.overflow=""};
+  const dos=m.querySelector(".dupv-dos"),una=m.querySelector(".dupv-una");let modo="dos";
+  const poner=v=>{const x=v==="a"?d:y;if(v!=="dos"&&!(x&&x.foto&&fotoSrc(x.foto))){if(x&&x.foto&&!LOST[x.foto])toast("La foto todavía se está cargando.");return}modo=v;m.querySelector(".dupv").dataset.modo=v;m.querySelectorAll('.ds-pestanas [role="tab"]').forEach(t=>t.setAttribute("aria-selected",String(t.dataset.v===v)));
+    dos.hidden=v!=="dos";una.hidden=v==="dos";if(v==="dos")return;let c=una.querySelector(`[data-v="${v}"]`);[...una.children].forEach(e=>e.hidden=true);
+    if(!c){c=document.createElement("div");c.dataset.v=v;c.className="dupv-g";c.innerHTML=`<img src="${esc(fotoSrc(x.foto))}" alt="${esc(v==="a"?mio:suya)}">`;una.appendChild(c);try{hacerZoom(c.querySelector("img"))}catch(e){}}c.hidden=false}; /* cada foto conserva su zoom al alternar */
+  /* sin la otra foto (sin señal o el servidor no la entrega): solo la propia, en grande */
+  const sola=()=>{y=null;m.querySelector(".dupv-p").hidden=true;m.querySelector(".dupv-t").hidden=true;const f=dos.querySelectorAll("figure")[1];if(f)f.remove();dos.classList.add("sola");if(d.foto&&fotoSrc(d.foto)){poner("a");m.querySelector(".dupv").classList.add("una")}};
+  if(!y)sola();else if(falta)dupTraer(r,d,o.s,()=>document.body.contains(m)).then(z=>{if(!document.body.contains(m))return;if(!z){sola();return}y=z;m.querySelector(".dupv-t").innerHTML=dupFilas(d,z);if(!z.foto||LOST[z.foto]){const t=dos.querySelectorAll(".th")[1];if(t&&!t.querySelector("img")){t.removeAttribute("data-thref");t.textContent="Sin foto"}}});
+  const tec=e=>{if(!document.body.contains(m))return document.removeEventListener("keydown",tec);if(y&&!y._carga&&/^Arrow(Left|Right)$/.test(e.key)){e.preventDefault();const V=["dos","a","b"];poner(V[(V.indexOf(modo)+(e.key==="ArrowRight"?1:2))%3])}};document.addEventListener("keydown",tec);
+  m.addEventListener("click",async e=>{e.stopPropagation();const a=e.target.closest("[data-m]"),v=a&&a.dataset.m;if(v==="modo"){poner(a.dataset.v);return}if(!v&&e.target!==m)return;cerrar();if(!v||v==="close")return;
+    const R=rdv&&rdv.id===r.id?rdv:null,D=R&&R.docs&&R.docs[d.k];if(!D)return; /* si se sincronizó con la hoja abierta, la rendición es otro objeto */
+    if(v==="del")await rdClick("rdDelDoc",{dataset:{k:D.k}});else if(v==="otro")dupOtro(R,D);else if(v==="quitar")await dupQuitar(R,D.k,o.misma&&y?y.k:"");else if(v==="num"){rdd=D;go("rdd");setTimeout(()=>rdClick("rdIrDato",{dataset:{c:"rdFol"}}),60)}})}
+/* se muestra solo una vez por documento; si después resulta seguro, una vez más */
+function dupAvisar(r,k){const d=r&&r.docs&&r.docs[k];if(!d||dupResp(d)||!editaPersona(r)||!rdv||rdv.id!==r.id||!/^rd[vd]$/.test(view)||document.querySelector(".modal"))return false;
+  if(!problemasDoc2(r,d).b.concat(problemasDoc2(r,d).a).some(esDupTodo))return false; /* las fotos ya dijeron que son distintos */
+  const o=dupInfo(r,d);if(!o||(d.dupPreg&&!(o.seg&&d.dupPreg!=="seg")))return false;d.dupPreg=o.seg?"seg":true;saveRend(r,true);dupVer(r,k);return true}
+/* en la ficha: una línea que abre la comparación */
+function dupBandaHTML(r,d){const pb=problemasDoc2(r,d),M=pb.b.concat(pb.a).some(esDupTodo);if(!M)return"";const o=dupInfo(r,d);if(!o)return"";
+  const dijo=dupResp(d)&&!o.seg;if(dijo&&(editaPersona(r)||d.noDup2&&d.noDup2.rev))return""; /* quien revisa puede comparar aunque la persona haya dicho que es otra */
+  return `<button type="button" class="dupbanda${dijo?" dijo":""}" data-a="rdDupComp" data-k="${esc(d.k)}">${ICO_ALERTA}<span><b>${dijo?`${primerNombre((r.persona||{}).nombre)||"Quien rinde"} dijo que es otr${dupG(d)==="o"?"o":"a compra"}`:o.seg?dupYa(d):dupPreg(d)}</b><small>${dupNw(dupLinea(o,d,true))}</small></span><em>Comparar</em></button>`}
 /* ---------- v235: la inteligencia artificial mira las dos fotos del posible duplicado ---------- */
 const DUPIA={},DUPIA_T={};try{Object.assign(DUPIA,JSON.parse(localStorage.getItem("rd-dupia")||"{}"))}catch(e){}
 const dupIAClave=(r,d,o)=>`${r.id}|${d.k}|${o.rid}|${o.k}`;
@@ -1537,14 +1577,8 @@ function quitBoxHTML(r){const Q=quitadosDe(r);if(!Q.length)return"";const tot=Q.
   return `<section class="quitbox" aria-label="Documentos quitados por repetidos"><h3>${Q.length===1?"Se quitó 1 documento repetido":`Se quitaron ${Q.length} documentos repetidos`}</h3>
     <p>Estaban dos veces (${fmtP(tot)}). La otra copia sigue en la rendición.</p>
     <ul>${Q.map((q,i)=>`<li><div class="dupi"><b>${esc(q.doc.emisor||"Documento")}</b><span>${q.doc.fecha?fmtD(q.doc.fecha):"Sin fecha"} · ${fmtDoc(q.doc)}</span></div><div class="dupb"><button class="btn" data-a="rdQuitComp" data-i="${i}">Comparar</button></div></li>`).join("")}</ul></section>`}
-function quitComp(r,i){const q=quitadosDe(r)[i];if(!q||document.querySelector(".dupmodal"))return;const y=q.igualA&&r.docs&&r.docs[q.igualA]||null;
-  const m=document.createElement("div");m.className="modal dupmodal";
-  m.innerHTML=`<div class="sheet dupsh dupcsh" role="dialog" aria-modal="true" aria-label="Documento quitado"><h3><span>Documento quitado</span></h3>
-    <p>Estaba dos veces: se quitó una copia${q.fecha&&!isNaN(new Date(q.fecha))?` el ${(t=>fmtD(t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")))(new Date(q.fecha))}`:""}.</p>
-    <div class="dupcmp">${dupColHTML(q.doc,"Quitado")}${y?dupColHTML(y,"Sigue en la rendición"):`<div class="dupc"><small>Sigue en la rendición</small><span>No se encontró la otra copia.</span></div>`}</div>
-    <div class="btns col"><button class="btn" data-m="cerrar">Cerrar</button></div></div>`;
-  document.body.appendChild(m);document.body.style.overflow="hidden";const cerrar=()=>{m.remove();document.body.style.overflow=""};
-  m.addEventListener("click",e=>{e.stopPropagation();const a=e.target.closest("[data-m]"),v=a&&a.dataset.m;if(!v&&e.target!==m)return;cerrar();if(v==="ver"&&a.dataset.ref&&rdv===r)verFoto(a.dataset.ref)})}
+function quitComp(r,i){const q=quitadosDe(r)[i];if(!q)return;const y=q.igualA&&r.docs&&r.docs[q.igualA]||null,t=new Date(q.fecha||""),dm=isNaN(t)?"":` el ${String(t.getDate()).padStart(2,"0")}-${String(t.getMonth()+1).padStart(2,"0")}`;
+  dupVer(r,"",{solo:true,d:q.doc,y,tit:"Documento quitado",sub:`Estaba dos veces: se quitó una copia${dm}.`,t1:"La quitada",t2:"La que sigue"})} /* v309 */
 /* Contabilidad o el administrador quitan una copia repetida: queda en r.quitados y el servidor le avisa a quien rinde */
 async function dupQuitar(r,k,otro){const d=r&&r.docs&&r.docs[k];if(!d||!esContab())return;
   const si=await ask("¿Quitar este documento?",`Se quita porque está dos veces. ${(r.persona&&primerNombre(r.persona.nombre))||"Quien rinde"} recibe un aviso con las dos fotos.`,"Quitar",true);if(!si||r.docs[k]!==d)return;
@@ -1552,7 +1586,7 @@ async function dupQuitar(r,k,otro){const d=r&&r.docs&&r.docs[k];if(!d||!esContab
   delete r.docs[k];if(rdd===d)rdd=null;rdHist(r,"documento repetido quitado",`${d.emisor||"Documento"}${d.fecha?" del "+fmtD(d.fecha):""} por ${fmtP(num(d.total))}`);
   r.actualizado=new Date().toISOString();await saveRend(r,true);if(view==="rdd")go("rdv");else render();toast("Documento quitado. Se le avisa a quien rinde.")}
 const dupRevPuede=r=>rdRevisa(r)&&!r.anulada&&r.estado!=="contabilizada"; /* v249: quien revisa también decide */
-function dupOtro(r,d){if(!r||!d)return;const ed=editaPersona(r);if(!ed&&!dupRevPuede(r))return;d.noDup2=Object.assign({fecha:new Date().toISOString(),por:yo()},ed?{}:{rev:true});rdv=r;rdTouch();render();toast(ed?"Anotado: es otro gasto.":"Anotado: no es duplicado.")}
+function dupOtro(r,d){if(!r||!d)return;const ed=editaPersona(r);if(!ed&&!dupRevPuede(r))return;if(ed)d.noDup=true;d.noDup2=Object.assign({fecha:new Date().toISOString(),por:yo()},ed?{}:{rev:true});rdv=r;rdTouch();render();toast(ed?"Anotado: es otro gasto.":"Anotado: no es duplicado.")}
 const totalRend=r=>docsDe(r).reduce((s,d)=>s+valDoc(d),0); /* v230: la nota de crédito resta */
 const centroDoc=(r,d)=>{const y=ncRef(r,d);return y&&!esNC(y)?centroDoc(r,y):d.centro||PREDIO_CENTRO[d.predio]||""}; /* v230: la nota de crédito, el del documento que rebaja */
 /* v133 (M-17): N° de boleta o factura sin ceros a la izquierda ni otros signos; orden de llegada de dos documentos */
@@ -1568,6 +1602,8 @@ function rdDupPar(d,y){
   const ra=rdDupRut(d),rb=rdDupRut(y);if(ra&&rb&&ra!==rb)return false;
   const fo=f=>{const s=folioNorm(f);return /^\d{4,}$/.test(s)?s:""},fa=fo(d.folio),fb=fo(y.folio);
   if(ra&&ra===rb&&d.folio&&y.folio&&folioNorm(d.folio)===folioNorm(y.folio))return false; /* ese caso bloquea (v133) */
+  {const ha=dupHora(d),hb=dupHora(y);if(ha!=null&&hb!=null&&ha!==hb)return false; /* v309: otra hora impresa, otra compra */
+    if(folioNorm(d.folio)&&folioNorm(y.folio)&&folioNorm(d.folio)!==folioNorm(y.folio)&&!(ha!=null&&ha===hb))return false} /* v309: otro N°, otra compra */
   return (!!d.fecha&&d.fecha===y.fecha)||(!!fa&&fa===fb)}
 function rdDupDe(r,d){
   const par=y=>rdDupPar(d,y)&&docAntes(y,d);
@@ -1578,18 +1614,8 @@ const rdDupDonde=(r,x)=>x.otra===r?"en esta rendición":`en ${esMiaR(x.otra)?"tu
 /* v274: en otra rendición, quién la rindió y cuándo (primer envío o, sin enviar, cuándo se agregó el documento), como el aviso del servidor */
 const rdDupQuien=x=>{if(esMiaR(x.otra))return "hay uno igual en otra rendición tuya";const cu=String(kpiEnvio1(x.otra)||x.y.creado||"").slice(0,10);
   return `${(x.otra.persona&&x.otra.persona.nombre)||quien(x.otra.creadoPor)||"otra persona"} rindió uno igual${/^\d{4}-\d{2}-\d{2}$/.test(cu)?" el "+cu.slice(8,10)+"-"+cu.slice(5,7):""}`};
-const rdDupTxt=(r,d,x)=>`Posible duplicado: ${x.otra===r?"en esta rendición ya hay un documento de ":rdDupQuien(x)+`, en ${esMiaR(x.otra)?"la":"su"} rendición de ${periodoTxt(x.otra.periodo).toLowerCase()}: `}${x.y.emisor||"emisor sin nombre"}${x.y.fecha?` del ${fmtD(x.y.fecha)}`:""} por ${fmtP(num(x.y.total))} (mismo total y ${d.fecha&&d.fecha===x.y.fecha?"fecha":"número"}).${d.noDup?" Quien rinde indicó que es otro gasto.":" Si es el mismo gasto, elimina este documento."}`;
+const rdDupTxt=(r,d,x)=>`Posible duplicado: ${x.otra===r?"en esta rendición hay otro igual":rdDupQuien(x)} (mismo total y ${d.fecha&&d.fecha===x.y.fecha?"fecha":"número"}).${d.noDup?" Quien rinde indicó que es otro gasto.":""}`; /* v309: corto */
 const esDupMsg=m=>/^Posible duplicado:/.test(m);
-/* al terminar de leer la foto: si se parece a otro documento, preguntar una vez */
-async function rdPreguntarDup(r,d,x){
-  d.dupPreg=true;let otro=false;const h=e=>{if(e.target&&e.target.closest&&e.target.closest('.modal [data-m="no"]'))otro=true};
-  document.addEventListener("click",h,true);
-  const si=await ask("¿Documento repetido?",`Se parece a un documento que ya está ${rdDupDonde(r,x)}: ${x.y.emisor||"sin emisor"}${x.y.fecha?`, ${fmtD(x.y.fecha)}`:""}, ${fmtP(num(x.y.total))}. Si es el mismo gasto (por ejemplo, otra foto del mismo comprobante), elimínalo para no rendirlo dos veces.`,"Eliminar este",true,"","Es otro gasto");
-  document.removeEventListener("click",h,true);
-  if(si&&r.docs&&r.docs[d.k]===d&&editaPersona(r)){delete r.docs[d.k];if(rdd===d)rdd=null;r.actualizado=new Date().toISOString();await saveRend(r,true);
-    if(view==="rdd"&&rdv===r)go("rdv");else render();
-    deshacer("Documento eliminado.",async()=>{if(r.docs[d.k])return;r.docs[d.k]=d;r.actualizado=new Date().toISOString();await saveRend(r,true);render()},()=>{if(d.foto)borrarFotoRef(d.foto);rdQuitarPdf(d)});return}
-  if(otro)d.noDup=true;r.actualizado=new Date().toISOString();await saveRend(r,true);render()}
 /* v202 (Benja: «que deje enviarlo igualmente… si no, igual estamos siendo demasiado restrictivos»): «Ticket / vale» y «Otro» no
    bloquean; avisan y Contabilidad decide. «Revisa el N°»: mismo RUT y N° con otro total y otra fecha (la lectura pudo tomar otro
    número, como la dirección del local). */
@@ -1653,8 +1679,8 @@ function problemasDoc2(r,d){
   if(d.rut&&d.folio){const fd=folioNorm(d.folio),mismoN=y=>y!==d&&esNC(y)===esNC(d)&&y.rut&&y.folio&&normRut(y.rut)===normRut(d.rut)&&folioNorm(y.folio)===fd,
     igual=y=>mismoN(y)&&(num(y.total)===num(d.total)||String(y.fecha||"")===String(d.fecha||""))&&docAntes(y,d); /* v202: con otro total y otra fecha no es copia */const otra=rendVals().find(x=>x.id!==r.id&&!x.anulada&&Object.values(x.docs||{}).some(igual));
     if(otra){const quien_=otra.persona&&otra.persona.nombre||quien(otra.creadoPor)||"otra persona",mia=esMiaR(otra);
-      b.push(`Documento duplicado: esta boleta o factura (mismo RUT y número) ya está en ${mia?"tu rendición":"la rendición de "+quien_} de ${periodoTxt(otra.periodo).toLowerCase()} (${(RD_ESTADO[otra.estado]||otra.estado||"").toLowerCase()}). Debe quedar en una sola rendición: elimínala de una de las dos.`)}
-    else if(Object.values(r.docs||{}).some(igual))b.push("Documento duplicado: esta boleta o factura (mismo RUT y número) está dos veces en esta misma rendición. Elimina una.");
+      const cu=dupDM({cuando:String(kpiEnvio1(otra)||"").slice(0,10)});b.push(`Documento duplicado: ${mia?"ya está en otra rendición tuya, la de "+periodoTxt(otra.periodo).toLowerCase():`ya lo rindió ${quien_}${cu?" el "+cu:""}`}. Elimínalo para enviar (mismo RUT y número).`)}
+    else if(Object.values(r.docs||{}).some(igual))b.push("Documento duplicado: está dos veces en esta misma rendición. Elimina una (mismo RUT y número).");
     else if(rendVals().some(x=>!x.anulada&&Object.values(x.docs||{}).some(y=>mismoN(y)&&num(y.total)!==num(d.total)&&String(y.fecha||"")!==String(d.fecha||""))))a.push(`Revisa el N° ${d.folio}: otra boleta de ${d.emisor||"este comercio"} tiene el mismo N° con otro total. Puede que se haya leído otro número del papel.`)}
   /* v189: posible duplicado (mismo total y fecha, o mismo total y N°, en cualquier tipo); aviso en el más nuevo */
   {const x=rdDupDe(r,d);if(x)a.push(rdDupTxt(r,d,x))}
@@ -1662,11 +1688,11 @@ function problemasDoc2(r,d){
     if(s.seguro&&r.estado!=="aprobada"&&r.estado!=="contabilizada")b.push(`Documento duplicado: ${dupQuienC(s)}. Elimínalo para enviar.`); /* v233: corto */
     else if(!s.seguro&&(dupIADe(r,d,s)||{}).mismo===true){if(r.estado!=="aprobada"&&r.estado!=="contabilizada")b.push(`Documento duplicado: ${dupQuienC(s)}. Elimínalo para enviar.`)} /* v235: las fotos son el mismo */
     else if(!s.seguro&&(dupIADe(r,d,s)||{}).mismo!==false){const m=`Posible duplicado: ${s.mia?"hay uno igual en otra rendición tuya":`${s.persona||"otra persona"} rindió uno igual${dupDM(s)?" el "+dupDM(s):""}`}. ¿Es el mismo?`; /* v233: rojo hasta que responda */
-      if(DUP_ACT.has(r.estado||"borrador")&&!d.noDup2)b.push(m);else a.push(d.noDup2?m.replace(" ¿Es el mismo?"," Dijo que es otro gasto."):m)}}}
+      if(DUP_ACT.has(r.estado||"borrador")&&!dupResp(d))b.push(m);else a.push(dupResp(d)?m.replace(" ¿Es el mismo?"," Dijo que es otro gasto."):m)}}}
   {const y=!b.some(m=>/^Documento duplicado|^Posible duplicado/.test(m))&&!a.some(m=>/^Posible duplicado/.test(m))&&dupIntDe(r,d); /* lo que ya avisa la v189 (no peajes) sigue con su pregunta */const ia=y&&dupIADe(r,d,{rid:r.id,k:y.k}); /* v235 */
     if(ia&&ia.mismo===true){const m=`Documento duplicado: misma boleta que ${dupRef(y)}.`;if(r.estado!=="aprobada"&&r.estado!=="contabilizada")b.push(m);else a.push(m)}
     else if(y&&!(ia&&ia.mismo===false)){const m=`Posible repetido con ${dupRef(y)}. ¿Es el mismo?`; /* v233; v234: con cuál */
-    if(DUP_ACT.has(r.estado||"borrador")&&!d.noDup2)b.push(m);else a.push(d.noDup2?m.replace(" ¿Es el mismo?"," Dijo que es otro gasto."):m)}}
+    if(DUP_ACT.has(r.estado||"borrador")&&!dupResp(d))b.push(m);else a.push(dupResp(d)?m.replace(" ¿Es el mismo?"," Dijo que es otro gasto."):m)}}
   /* v133 (M-16): la lectura con IA dice que la foto no se lee o no es una boleta o factura */
   if(d.lectura&&d.lectura.estado==="ok"&&d.lectura.legible===false)a.push("La lectura automática dice que la foto no se lee bien o no parece una boleta o factura: revisa que sea la foto correcta.");
   if(d.lectura&&d.lectura.estado==="pendiente")a.push("La foto todavía no se ha leído (se lee al tener señal).");
@@ -1992,7 +2018,7 @@ async function leerDoc(r,d){
   }catch(e){d.lectura={estado:"error",msg:(e&&e.error)||"No se pudo leer el documento.",det:String((e&&(e.detalle||e.message||e.code||e.status))||"").slice(0,160),hora:new Date().toISOString()};d.lecIntentos=(d.lecIntentos||0)+1; /* v236: detalle */console.warn("lectura",e)} /* v235: intentos */
   finally{listo();delete LEYENDO[d.k];r.actualizado=new Date().toISOString();await saveRend(r);if(editaPersona(r))rdDupSrvLuego(r); /* v232: al terminar de leer la foto */if((view==="rdd"&&rdd&&rdd.k===d.k)||(view==="rdv"&&rdv&&rdv.id===r.id&&!LEYENDO_ALGUNO()))render();else rdRefreshDoc(d.k)}
   /* v189: si se parece a otro documento, preguntar una vez (solo quien rinde, mientras la puede editar) */
-  if(!d.dupPreg&&!d.noDup&&r.docs&&r.docs[d.k]===d&&editaPersona(r)){const x=rdDupDe(r,d);if(x)await rdPreguntarDup(r,d,x)}
+  if(!d.dupPreg&&!d.noDup&&r.docs&&r.docs[d.k]===d&&editaPersona(r))dupAvisar(r,d.k) /* v309 */
 }
 /* v202 (Benja: «hace tú eso de que tienen que volver a leer»): los documentos de quien rinde con «Revisa el N°» o un duplicado,
    en rendiciones en borrador o devueltas, se vuelven a leer una vez con las reglas nuevas del servidor (reglas ≥ 202) y se
@@ -2467,7 +2493,8 @@ function renderRDD(){
   return `<div class="top rddtop"><div class="in"><div class="bar" style="padding-bottom:10px"><button class="back" data-a="rdVolver">${esc(rdTituloCorto(r))}</button><div class="ttl">Documento</div>${estadoChip()}</div></div></div>
   <main class="wrap rddw${conf||fic?" conf":""}${fic?" fic":""}">
     ${rdNavHTML(r,d)}
-    ${(()=>{const rev=rdRevisa(r);if(!editP&&!rev)return"";return rdcResumenHTML(rdcItems(r,d,P,{cont:rev&&verC,sinPedido:rev,sinFalta:!(conf||fic)||conf==="leyendo"}),editP||editC,editP)})()}
+    ${dupBandaHTML(r,d)}
+    ${(()=>{const rev=rdRevisa(r);if(!editP&&!rev)return"";return rdcResumenHTML(rdcItems(r,d,P,{sinDup:true,cont:rev&&verC,sinPedido:rev,sinFalta:!(conf||fic)||conf==="leyendo"}),editP||editC,editP)})()}
     <div class="rdfoto" id="rdFotoBox">${d.foto?(fotoSrc(d.foto)?`<img src="${esc(fotoSrc(d.foto))}" alt="Documento" data-a="foto" data-ref="${esc(d.foto)}" data-k="${esc(d.k)}">`:`<div class="empty" data-rdfoto="${esc(d.foto)}" data-k="${esc(d.k)}">La foto se está cargando…</div>`) /* v258: se cambia por la foto al llegar */:`<div class="empty">Sin foto</div>`}
       ${rdPdfInfo(d)}${editP&&!esKm(d)?`<div class="btns" style="margin-top:8px">${ESCRITORIO()?`<label class="btn"><span class="icw" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg></span> ${d.foto?"Cambiar documento":"Subir documento"}<input class="vh" type="file" accept="image/*,application/pdf,.pdf" data-rdrefoto="1"></label>`:`<label class="btn"><span class="icw" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span> ${d.foto?"Tomar otra foto":"Tomar foto"}<input class="vh" type="file" accept="image/*" capture="environment" data-rdrefoto="1"></label><label class="btn"><span class="icw" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg></span> Galería<input class="vh" type="file" accept="image/*" data-rdrefoto="1"></label><label class="btn"><span class="icw" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9.5 13h5M9.5 16.5h5"/></svg></span> PDF<input class="vh" type="file" accept="application/pdf,.pdf" data-rdrefoto="1"></label>`}${d.foto&&navigator.onLine!==false?`<button class="btn" data-a="rdReleer" ${le.estado==="leyendo"?"disabled":""}>${le.estado==="leyendo"?"Leyendo…":"Volver a leer"}</button>`:""}</div>`:""}${!editP&&rdRevLee(r)&&d.foto&&navigator.onLine!==false?`<div class="btns" style="margin-top:8px"><button class="btn" data-a="rdReleer" ${le.estado==="leyendo"?"disabled":""}>${le.estado==="leyendo"?"Leyendo…":"Volver a leer"}</button></div>`:""}</div>
     ${conf?disConfHTML(r,d,P,conf):fic?disFichaHTML(r,d,P,editC):""}<div class="rdform"${conf||fic?" hidden":""}>
@@ -3011,7 +3038,7 @@ async function rdClick(A,b){
     toast(n===L.length?(n===1?"Listo: se leyó la foto.":`Listo: se leyeron las ${n} fotos.`):`Se leyeron ${n} de ${L.length}. Las otras: escribe los datos con «Corregir datos».`,6000);if(view==="rdv"&&rdv===r)render();return true}
   if(A==="rdPers"){if(rdv&&rdd)colPersHoja(rdv,rdd);return true} /* v238 */
   if(A==="rdQuitComp"){if(rdv)quitComp(rdv,+b.dataset.i);return true} /* v235 */
-  if(A==="rdDupComp"){if(rdv)dupComp(rdv,b.dataset.k);return true} /* v234 */
+  if(A==="rdDupComp"){if(rdv)dupVer(rdv,b.dataset.k);return true} /* v234 */
   if(A==="rdDupOtro"){const d=rdv&&rdv.docs[b.dataset.k];if(d)dupOtro(rdv,d);return true} /* v233 */
   if(A==="rdDelDoc"){if(!editaPersona(rdv))return true;const d=rdv.docs[b.dataset.k];if(!d)return true;/* v148: deshacer en vez de confirmar; la foto y el PDF se borran de verdad al terminar el plazo */
     const r=rdv;delete r.docs[d.k];rdd=null;rdTouch();go("rdv");
@@ -4202,4 +4229,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="308"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="309"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
