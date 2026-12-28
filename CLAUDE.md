@@ -218,6 +218,9 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   visitas` · 315 camionetas desde las actas de vehículo (v113) · 363 traspaso al check list de bodega (v58) · 402 predios (v91) ·
   457 pantalla «Check list de cumplimiento» (v113) · 580 la visita · 674 administración del catálogo · 735 acciones · 815 OneDrive ·
   867 informe PDF.
+  Desde la v308, el hallazgo abierto de un punto retirado del catálogo queda con estado «retirado» (`hallazgos0`): no cuenta como abierto
+  en ninguna pantalla ni en la hoja «Hallazgos abiertos» del Excel (en «Check list» dice «Punto retirado»), y la pantalla del predio dice
+  cuántos hay (`hzRetTxt`). Si el punto se reactiva, vuelve a contar. La firma del Excel (`xlsLista`) los incluye para que se rearme.
 - `bodega.js`: 6 `MÓDULO: Stock` · 122 `MÓDULO: Control de bodega` · 171 pantallas · 269 acciones · 345 OneDrive, Excel e informe.
 - `rendiciones.js`: 7 fondo por rendir (v94) · 192 botón «Rendir» y tarjeta (v96) · 270 lectura de boletas (v98) · 496 `MÓDULO:
   Rendiciones` (tipos de gasto, maestros, roles) · 665 avisos por correo (v78) y agenda (v84) · 823 link ?rd=, motor contable, lectura

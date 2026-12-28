@@ -409,8 +409,11 @@ function hallazgos0(predio,tipo){
     if(esHallazgo(r.e)){if(h.estado!=="abierto"){h.estado="abierto";h.desde={v:v.n,fecha:v.fecha};h.visitas=0;h.cerrado=null}h.visitas++;h.ultima={v:v.n,fecha:v.fecha,e:r.e,obs:clObs(r)};h.plan={acc:r.acc||"",resp:r.resp||"",plazo:r.plazo||""}}
     else if(h.estado==="abierto"&&r.e==="C"){h.estado="cerrado";h.cerrado={v:v.n,fecha:v.fecha,e:r.e}} /* v136 (M-08): solo «Cumple» cierra; «N/A» no */
   }));
+  /* v308: un punto retirado del catálogo no aparece en las visitas nuevas, así que su hallazgo no se podría cerrar: deja de contar como abierto */
+  Object.values(out).forEach(h=>{const c=CL_BYKEY[h.key];if(h.estado==="abierto"&&c&&c.retirado)h.estado="retirado"});
   return out;
 }
+const hzRetTxt=H=>{const n=H.filter(h=>h.estado==="retirado").length;return n?` ${n===1?"Hay 1 de un punto que ya no está en el check list: no se cuenta.":`Hay ${n} de puntos que ya no están en el check list: no se cuentan.`}`:""}; /* v308 */
 const abiertos=(predio,tipo)=>Object.values(hallazgos(predio,tipo)).filter(h=>h.estado==="abierto");
 function nuevaVisita(predio,tipo){tipo=tipo||clTipo;
   const vs=visitasDe(predio,tipo),n=(vs.length?Math.max(...vs.map(v=>v.n||0)):0)+1;
@@ -1002,8 +1005,8 @@ function renderCLPredio(){
   const nVis=hzVis.filter(h=>hzCoincide(clHzQ,hzNorm([codigo(h.it),etqIt(h.it),h.it.txt,h.plan&&h.plan.resp,h.plan&&h.plan.acc,h.ultima&&h.ultima.obs,lblE(h.ultima.e,h.it)].join(" ")))).length;
   const panelHz=ha.length?`${ha.length>8?`<div class="hzbus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="hzbus" type="search" value="${esc(clHzQ)}" placeholder="Buscar: texto, código o responsable" aria-label="Buscar hallazgo" autocomplete="off" enterkeyhint="search"></div>`:""}${ha.length>3?`<div class="hzfs" role="group" aria-label="Filtrar hallazgos">${HZ_FILTROS.filter(x=>x[0]==="todos"||cuenta(x)||x[0]===f[0]).map(x=>`<button class="hzf${x[0]==="venc"?" rr":x[0]==="sem"?" aa":""}" data-a="clHzF" data-f="${x[0]}" aria-pressed="${x[0]===f[0]}">${x[1]} <b>${cuenta(x)}</b></button>`).join("")}</div>`:""}
       ${hzVis.map(hzFilaHTML).join("")}${hzVis.length?`<div class="empty" id="hznada"${nVis?" hidden":""}>Ningún hallazgo coincide con la búsqueda.</div>`:`<div class="empty">No hay hallazgos en este filtro.</div>`}
-      <p class="note">Ítems en Parcial o No cumple en la última visita cerrada. Se cierran solos cuando en una visita posterior quedan en Cumple.${cerr?` Ya se han corregido ${cerr}.`:""}</p>`
-    :`<div class="empty">${vv.filter(v=>v.estado==="cerrada").length?`No hay hallazgos abiertos.${cerr?` Se han corregido ${cerr}.`:""}`:"Aún no hay visitas cerradas."}</div>`;
+      <p class="note">Ítems en Parcial o No cumple en la última visita cerrada. Se cierran solos cuando en una visita posterior quedan en Cumple.${cerr?` Ya se han corregido ${cerr}.`:""}${hzRetTxt(H)}</p>`
+    :`<div class="empty">${vv.filter(v=>v.estado==="cerrada").length?`No hay hallazgos abiertos.${cerr?` Se han corregido ${cerr}.`:""}${hzRetTxt(H)}`:"Aún no hay visitas cerradas."}</div>`;
   const panelVis=`${evolHTML(vv)}${visitasListaHTML(p,vs)}
     <h2>Archivos en OneDrive</h2>
     <p class="note" style="margin-top:0">Carpeta <b>Check list de cumplimiento / ${KC().carpeta} / ${esc(p)}</b>: un Excel con todas las visitas (una columna por visita, hoja de hallazgos y hoja de fotos con enlaces) y una carpeta por visita con sus fotos y el informe PDF. El Excel se actualiza solo al cerrar una visita.</p>
@@ -1135,7 +1138,7 @@ function clHallazgoModal(p,k){
       ${(r.acc||r.resp||r.plazo)&&esHallazgo(r.e)?`<div class="hhp">${r.acc?`<b>Acción:</b> ${esc(r.acc)}. `:""}${r.resp?`<b>Resp.:</b> ${esc(r.resp)}. `:""}${r.plazo?`<b>Plazo:</b> ${fmtD(r.plazo)}`:""}</div>`:""}
       ${fotos.length?`<div class="strip">${fotos.map(f=>thumb(f,k,false,false)).join("")}</div>`:""}
       <div class="hhb"><button class="mini" data-m="visita" data-id="${esc(v.id)}">Abrir visita ${esc(v.n)}</button></div></div>`}).filter(Boolean).reverse().join("");
-  const estado=H?(H.estado==="abierto"?`<span class="xp camb">Abierto desde la visita ${H.desde.v} (${fmtD(H.desde.fecha)})${H.visitas>1?` · ${H.visitas} visitas seguidas`:""}</span>`:H.estado==="cerrado"?`<span class="xp ok">Corregido en la visita ${H.cerrado.v} (${fmtD(H.cerrado.fecha)})</span>`:`<span class="xp ok">Sin hallazgo</span>`):"";
+  const estado=H?(H.estado==="abierto"?`<span class="xp camb">Abierto desde la visita ${H.desde.v} (${fmtD(H.desde.fecha)})${H.visitas>1?` · ${H.visitas} visitas seguidas`:""}</span>`:H.estado==="cerrado"?`<span class="xp ok">Corregido en la visita ${H.cerrado.v} (${fmtD(H.cerrado.fecha)})</span>`:H.estado==="retirado"?`<span class="xp neu">Punto retirado del check list</span>`:`<span class="xp ok">Sin hallazgo</span>`):"";
   const m=document.createElement("div");m.className="modal";
   m.innerHTML=`<div class="sheet hzs" role="dialog" aria-modal="true" aria-label="Detalle del hallazgo">
     <div class="nm"><span class="cod">${codigo(it)}${it.star?' <span class="star"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/></svg></span>':""} · ${esc(it.areaName)}</span><button class="thx" data-m="close" aria-label="Cerrar" style="position:static">✕</button></div>
@@ -1388,7 +1391,7 @@ function clXlsxBuild(p,tipo){tipo=tipo||"visitas";
   const H=hallazgos(p,tipo);
   const head=["Área","Tipo","Código","Ítem","Referencia","Cómo verificar"].concat(vs.map(v=>`V${esc(v.n)} ${fmtD(v.fecha)}`)).concat(["Estado hallazgo","Abierto desde","Acción","Responsable","Plazo","Última observación"]);
   const rows=[head];const UNION=catalogoUnion(vs,tipo,p);const SEC=seccionesDe(tipo,UNION);
-  UNION.forEach(it=>{const h=H[it.key];rows.push([it.areaName,it.fam,codigo(it)+(it.star?" ★":"")+(it.retirado?" (retirado)":""),it.txt,it.prot,it.evid].concat(vs.map(v=>{const r=v.items&&v.items[it.key];return r&&r.e?lblE(r.e,it):""})).concat([h?(h.estado==="abierto"?"Abierto":h.estado==="cerrado"?`Corregido en V${h.cerrado.v}`:"OK"):"",h&&h.estado==="abierto"?`V${h.desde.v} ${fmtD(h.desde.fecha)}`:"",h&&h.estado==="abierto"?h.plan.acc:"",h&&h.estado==="abierto"?h.plan.resp:"",h&&h.estado==="abierto"?fmtD(h.plan.plazo):"",h&&h.ultima?h.ultima.obs:""]))});
+  UNION.forEach(it=>{const h=H[it.key];rows.push([it.areaName,it.fam,codigo(it)+(it.star?" ★":"")+(it.retirado?" (retirado)":""),it.txt,it.prot,it.evid].concat(vs.map(v=>{const r=v.items&&v.items[it.key];return r&&r.e?lblE(r.e,it):""})).concat([h?(h.estado==="abierto"?"Abierto":h.estado==="cerrado"?`Corregido en V${h.cerrado.v}`:h.estado==="retirado"?"Punto retirado":"OK"):"",h&&h.estado==="abierto"?`V${h.desde.v} ${fmtD(h.desde.fecha)}`:"",h&&h.estado==="abierto"?h.plan.acc:"",h&&h.estado==="abierto"?h.plan.resp:"",h&&h.estado==="abierto"?fmtD(h.plan.plazo):"",h&&h.ultima?h.ultima.obs:""]))});
   const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:14},{wch:16},{wch:9},{wch:60},{wch:32},{wch:30}].concat(vs.map(()=>({wch:14}))).concat([{wch:18},{wch:16},{wch:40},{wch:22},{wch:12},{wch:40}]);ws["!freeze"]={xSplit:4,ySplit:1};
   XLSX.utils.book_append_sheet(wb,ws,"Check list");
   /* Resumen por visita y área */
@@ -1561,4 +1564,4 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="307"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="308"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
