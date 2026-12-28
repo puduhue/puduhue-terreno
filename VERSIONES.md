@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 309 | 2026-12-28 | [242d4b6](https://github.com/puduhue/puduhue-terreno/tree/242d4b6) | Rendiciones: un solo aviso de documento duplicado, más corto y con la comparación adentro (las dos fotos, N°, fecha, hora y total); se contesta una vez. Quien rinde ve la foto del documento de la otra persona que choca con el suyo (servidor v243.15). Con otro N° u otra hora impresa ya no avisa. |
 | 308 | 2026-12-28 | [eda2119](https://github.com/puduhue/puduhue-terreno/tree/eda2119) | Check list: el hallazgo abierto de un punto que se retiró del check list ya no cuenta como abierto; sigue en la visita, su informe y el Excel («Punto retirado»). |
 | 307 | 2026-12-23 | [f1c7e7d](https://github.com/puduhue/puduhue-terreno/tree/f1c7e7d) | Rendiciones, Contabilidad: la fila «En jefatura» está siempre a la vista; si no hay nada esperando, dice «Ninguna por ahora». |
 | 306 | 2026-12-23 | [6c212be](https://github.com/puduhue/puduhue-terreno/tree/6c212be) | Rendiciones, pestaña Contabilidad por pasos: «Por revisar», «Por contabilizar» y «Por pagar», con solo la lista del paso elegido, lo que más espera primero y una fila por persona; «Contabilizadas» en su propia pantalla y «Siguiente» después de contabilizar. |
