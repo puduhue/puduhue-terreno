@@ -301,6 +301,9 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   guarda `noDup` y `noDup2` y vale para los dos avisos, el del teléfono y el del servidor (`dupResp`). `rdDupPar`: con otra hora impresa,
   o con otro N° y sin la misma hora, no es duplicado. La foto del documento de otra persona la entrega el servidor (`dupTraer`,
   `/od/rend/dupver`) y queda solo en la memoria (`DUPDOC`, `FOTO["d:…"]`). Ya no existen `dupModal`, `dupComp` ni `rdPreguntarDup`.
+  Desde la v310, el posible duplicado que quien rinde ya contestó («No, es otra») sigue arriba para quien revisa (`dupVeDijo`: la
+  jefatura y Contabilidad, con la rendición en jefatura o en revisión contable; quien rinde no), en ámbar (`.dupbox.dijo`): «Pedro dijo
+  que es otra compra» y «Comparar». Se cierra cuando quien revisa toca «No, es otra» (`noDup2.rev`, y queda en `hist`). No impide aprobar.
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con

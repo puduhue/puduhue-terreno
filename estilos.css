@@ -4035,3 +4035,6 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 .dupbanda b{font-size:var(--ds-f-texto)}.dupbanda small{font-size:var(--ds-f-nota);color:var(--ink)}
 .dupbanda em{flex:none;font-style:normal;font-weight:600;text-decoration:underline;font-size:var(--ds-f-texto)}
 @media (min-width:1100px){body.conlat .sheet.dupv{max-width:820px}.dupv-dos .th{max-height:42vh}}
+/* ===== v310: posible duplicado ya contestado por quien rinde, para quien revisa ===== */
+.dupbox.dijo{background:var(--r-bg);color:var(--r-ink);border-color:color-mix(in srgb,var(--r-ink) 30%,transparent)}
+:not(.dupbox)+.dupbox{margin-top:14px} /* estaba pegado a «Revisar los documentos» */
