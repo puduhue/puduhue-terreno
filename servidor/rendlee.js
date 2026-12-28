@@ -178,8 +178,22 @@ export async function devolverDuplicadas(env, avisos, io, ahora = Date.now()) {
   return out;
 }
 
+/* v243.15: el documento que choca con uno propio. Lo busca el servidor en su copia (el teléfono solo dice cuál es el suyo), así
+   nadie puede pedir un documento cualquiera. {no} = por qué no se muestra; {espera} = la rendición o el documento aún no llega aquí. */
+export function dupVisible({ metas, datos, M, L, quien, rid, k }) {
+  const m = metas[rid]; if (!m || m.borrado) return { espera: true };
+  const todo = !!(quien.admin || quien.contab);
+  if (!todo && !correosDueno(M, { cuenta: m.c, persona: { correo: m.pc, rut: m.rut } }).includes(quien.correo)) return { no: "No es una rendición tuya." };
+  const r = datos[rid]; if (!r) return { espera: true };
+  if (r.anulada || (!todo && !["borrador", "observada"].includes(r.estado || "borrador"))) return { no: "La rendición ya se envió." };
+  const x = (r.docs || {})[k]; if (!x) return { espera: true };
+  const o = buscarDups([{ k, tipo: x.tipo, rut: x.rut, folio: x.folio, fecha: x.fecha, total: x.total, creado: x.creado, horaDoc: x.horaDoc }], rid, L, quien.correo)[k];
+  if (!o || !metas[o.rid] || metas[o.rid].borrado) return { espera: true };
+  return { rid: o.rid, k: o.k };
+}
+
 export async function rutasLectura(req, env, ctx, url, { correo, json, crudo, autorizado, esContab, avisos }) {
-  const rutas = ["/od/rend/dups", "/od/rend/comparar", "/od/rend/bajar", "/od/rend/cambios", "/od/rend/leer", "/od/maestros/leer", "/od/permisos/leer", "/od/archivo", "/sync/medida", "/od/medidas"];
+  const rutas = ["/od/rend/dups", "/od/rend/dupver", "/od/rend/comparar", "/od/rend/bajar", "/od/rend/cambios", "/od/rend/leer", "/od/maestros/leer", "/od/permisos/leer", "/od/archivo", "/sync/medida", "/od/medidas"];
   if (!rutas.includes(url.pathname)) return null;
   if (req.method !== "POST" && !(url.pathname === "/od/medidas" && req.method === "GET")) return json({ error: "Usa POST." }, 405);
   if (!odLeeActivo(env) || !avisos) return json({ error: "El servidor no está leyendo rendiciones.", status: 503 }, 503);
@@ -193,6 +207,21 @@ export async function rutasLectura(req, env, ctx, url, { correo, json, crudo, au
       try { await conciliar(env, avisos); } catch (e) {}
       const docs = Array.isArray(b && b.docs) ? b.docs.slice(0, 400) : [], L = avisos.rlDocs ? await avisos.rlDocs() : [];
       return json({ ok: true, dups: buscarDups(docs, String((b && b.rid) || ""), L, correo) });
+    }
+    if (url.pathname === "/od/rend/dupver") { /* v243.15: ver el documento que choca con el propio (solo ese) */
+      const rid = String(b.rid || ""), k = String(b.k || ""); if (!ID_OK.test(rid) || !k) return json({ error: "Pedido no válido." }, 400);
+      const metas = await avisos.rlMetas(), M = await maestrosSrv(env), L = avisos.rlDocs ? await avisos.rlDocs() : [];
+      const o = dupVisible({ metas, datos: await avisos.odDatos([rid]), M, L, quien, rid, k });
+      if (o.no) return json({ error: o.no, status: 403 }, 403);
+      if (o.espera) return json({ ok: true, espera: true });
+      const y = (((await avisos.odDatos([o.rid]))[o.rid] || {}).docs || {})[o.k]; if (!y) return json({ ok: true, espera: true });
+      const f = String(y.foto || ""), hay = /^a:01[A-Z0-9]{20,}$/i.test(f);
+      if (!b.foto) return json({ ok: true, rid2: o.rid, k2: o.k, foto: hay, doc: { tipo: String(y.tipo || ""), folio: String(y.folio || ""), fecha: String(y.fecha || ""), horaDoc: String(y.horaDoc || ""), total: Math.round(Number(y.total) || 0) } });
+      if (!hay) return json({ error: "No tiene foto.", status: 404 }, 404);
+      const u = await avisos.usar("dupver", correo, +env.LIMITE_DUPVER || 60, new Date().toISOString().slice(0, 10)); if (!u.ok) return json({ error: "Llegaste al límite de hoy.", status: 429 }, 429);
+      const r = await graphApp(env, `/drives/${d}/items/${f.slice(2)}/content`); if (!r.ok) return json({ error: "No se pudo leer la foto.", status: r.status }, r.status === 404 ? 404 : 502);
+      const mime = String(r.headers.get("Content-Type") || "image/jpeg").split(";")[0]; if (!/^image\//.test(mime)) return json({ error: "No es una imagen.", status: 415 }, 415);
+      return crudo(r.body, { "Content-Type": mime, "Cache-Control": "no-store" });
     }
     if (url.pathname === "/od/rend/comparar") { /* v235: la inteligencia artificial mira las dos fotos de un posible duplicado */
       const rid = String(b.rid || ""), k = String(b.k || ""), rid2 = String(b.rid2 || rid), k2 = String(b.k2 || "");

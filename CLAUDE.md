@@ -170,6 +170,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   <AAAA-MM>.json). `/ord/generadores` (administrador): GET da el informe del último viernes sin enviarlo; POST lo envía solo a quien lo pide.
   Ojo (v243.13): el archivo de cada mes guarda los controles por «fecha_turno» (con el id adentro); `porId` los deja por su id
   («sala_fecha_turno»), como `ORD.regs` en la app. El v243.12 los buscaba por id en el archivo y el informe decía «Sin control».
+  Desde el v243.15, `/od/rend/dupver` ({rid, k, foto?}; `dupVisible` en rendlee.js): quien rinde, con su rendición en borrador o
+  devuelta, ve el documento que choca con el suyo (N°, fecha, hora, total y foto, nada más de la otra rendición). Cuál es lo busca el
+  servidor en su copia; el teléfono no lo elige. Tope de 60 fotos al día por persona. La v243.14 está reservada (sin publicar).
 - «Tamaño de letra» (v295): con Grande, Más grande o Automático agrandado, el zoom va en el contenido (`#app` menos `.foot`, dentro de
   `.foot` y de cada `.modal`; sección v295 de estilos.css), nunca en algo fijo ni en lo que lo contiene: en el iPhone, lo fijo dentro de
   algo con zoom (antes `body`) se corría al bajar. La barra de abajo no lleva zoom (su texto crece con `--letra`).
@@ -291,6 +294,13 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   acciones nuevas empiezan con «rd» (`rdRcPaso`, `rdRcAb`, `rdHis`) porque index.html solo manda a `rdClick` las que empiezan así. Ya no
   existen `rdSinPagoCard`, `rdSinPagoHTML` ni `sfContHTML`. Estilos `.rc…` en la sección v306 de estilos.css.
   Desde la v307, la fila «En jefatura» de «Esperan a otros» está siempre; sin nada esperando dice «Ninguna por ahora» (`rcNada`).
+  Desde la v309, un solo aviso de documento duplicado (sección «v309: un solo aviso»): `dupInfo` dice con cuál choca (la misma
+  rendición, otra del teléfono o lo que responde el servidor), `dupVer` es la única hoja (las dos fotos, «Las dos | La tuya | La de X»,
+  la tabla de N°, fecha, hora y total, y dos botones según quién mira), `dupAvisar` la abre una vez por documento (`d.dupPreg`),
+  `dupBoxHTML` es el recuadro de la rendición (una fila y «Comparar») y `dupBandaHTML` la línea de la ficha. «No, es otra» (`dupOtro`)
+  guarda `noDup` y `noDup2` y vale para los dos avisos, el del teléfono y el del servidor (`dupResp`). `rdDupPar`: con otra hora impresa,
+  o con otro N° y sin la misma hora, no es duplicado. La foto del documento de otra persona la entrega el servidor (`dupTraer`,
+  `/od/rend/dupver`) y queda solo en la memoria (`DUPDOC`, `FOTO["d:…"]`). Ya no existen `dupModal`, `dupComp` ni `rdPreguntarDup`.
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
