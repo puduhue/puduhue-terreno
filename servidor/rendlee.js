@@ -182,10 +182,11 @@ export async function devolverDuplicadas(env, avisos, io, ahora = Date.now()) {
    nadie puede pedir un documento cualquiera. {no} = por qué no se muestra; {espera} = la rendición o el documento aún no llega aquí. */
 export function dupVisible({ metas, datos, M, L, quien, rid, k }) {
   const m = metas[rid]; if (!m || m.borrado) return { espera: true };
-  const todo = !!(quien.admin || quien.contab);
-  if (!todo && !correosDueno(M, { cuenta: m.c, persona: { correo: m.pc, rut: m.rut } }).includes(quien.correo)) return { no: "No es una rendición tuya." };
+  const todo = !!(quien.admin || quien.contab), rinde = correosDueno(M, { cuenta: m.c, persona: { correo: m.pc, rut: m.rut } }).includes(quien.correo);
+  const jefa = !rinde && !!m.j && m.j === quien.correo; /* v243.16: su jefatura, solo mientras espera su aprobación */
+  if (!todo && !rinde && !jefa) return { no: "No es una rendición tuya." };
   const r = datos[rid]; if (!r) return { espera: true };
-  if (r.anulada || (!todo && !["borrador", "observada"].includes(r.estado || "borrador"))) return { no: "La rendición ya se envió." };
+  if (r.anulada || (!todo && !(jefa ? ["enviada"] : ["borrador", "observada"]).includes(r.estado || "borrador"))) return { no: jefa ? "La rendición no está esperando tu aprobación." : "La rendición ya se envió." };
   const x = (r.docs || {})[k]; if (!x) return { espera: true };
   const o = buscarDups([{ k, tipo: x.tipo, rut: x.rut, folio: x.folio, fecha: x.fecha, total: x.total, creado: x.creado, horaDoc: x.horaDoc }], rid, L, quien.correo)[k];
   if (!o || !metas[o.rid] || metas[o.rid].borrado) return { espera: true };

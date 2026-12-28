@@ -1487,8 +1487,9 @@ const dupNw=t=>esc(t).replace(/\d\d-\d\d/g,"<span class=\"dupnw\">$&</span>"); /
 const esDupTodo=m=>/^(Documento duplicado|Posible duplicado|Posible repetido)/.test(m);
 /* el documento de la otra persona, que entrega el servidor (v243.15). Queda solo en la memoria: no se guarda en el teléfono */
 const DUPDOC={};const dupDocK=(r,d,s)=>`${r.id}|${d.k}|${s.rid}|${s.k}`;
+const dupPideDoc=r=>editaPersona(r)||puedeJefatura(r); /* v311: también la jefatura, mientras espera su aprobación (servidor v243.16) */
 async function dupTraer(r,d,s,sigue){const c=dupDocK(r,d,s);if(DUPDOC[c]&&DUPDOC[c].doc)return DUPDOC[c].doc;const esp=ms=>new Promise(x=>setTimeout(x,ms));
-  if(navigator.onLine===false||typeof odPedir!=="function"||!editaPersona(r))return null;
+  if(navigator.onLine===false||typeof odPedir!=="function"||!dupPideDoc(r))return null;
   for(let i=0;i<8&&sigue();i++){let j=null;try{j=await odPedir("/od/rend/dupver",{rid:r.id,k:d.k})}catch(e){if(!(e&&(e.code==="network"||e.status===409)))return null}
     if(j&&j.doc){if(j.rid2!==s.rid||j.k2!==s.k)return null;const y=Object.assign({},j.doc,{k:s.k,foto:j.foto?"d:"+c:""});DUPDOC[c]={doc:y};
       if(j.foto&&!FOTO[y.foto])(async()=>{try{const q=await srvFetch("/od/rend/dupver",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rid:r.id,k:d.k,foto:true})});if(!q.ok)throw{code:"not_found"};const b=await q.blob();if(!/^image\//.test(b.type)||!b.size)throw{code:"not_found"};FOTO[y.foto]=URL.createObjectURL(b)}catch(e){LOST[y.foto]=true}refrescarRef(y.foto)})();
@@ -1524,7 +1525,7 @@ function dupVer(r,k,o0){const d=r&&(o0&&o0.d||r.docs&&r.docs[k]),o=o0||(d&&dupIn
   const foto=(x,t,m)=>{const src=x&&x.foto?fotoSrc(x.foto):"";return `<figure><button type="button" class="th${src?"":" miss"}" data-m="modo" data-v="${m}"${x&&x.foto&&!src?` data-thref="${esc(x.foto)}"`:""} aria-label="Agrandar la foto: ${esc(t)}">${src?`<img src="${esc(src)}" alt="">`:x&&x.foto?"Cargando…":"Sin foto"}</button>${DUP_LUPA}<figcaption>${esc(t)}</figcaption></figure>`};
   const B=[];if(ed){B.push(`<button class="btn dupdel" data-m="del">${o.seg?"Eliminar":"Sí, eliminar"} ${la.toLowerCase()} ${o.misma?"repetid"+g:g==="a"?"mía":"mío"}</button>`);B.push(o.seg?`<button class="btn" data-m="num">${o.dura?"El N° está mal":"Corregir los datos"}</button>`:`<button class="btn" data-m="otro">No, es otr${g}</button>`)}
   else{if(qu&&r.docs[d.k]===d)B.push(`<button class="btn dupdel" data-m="quitar">${o.seg?"Quitarl":"Sí, quitarl"}${g}</button>`);if(rv&&!(d.noDup2&&d.noDup2.rev)&&!o.dura)B.push(`<button class="btn" data-m="otro">No, es otr${g}</button>`);if(!B.length)B.push(`<button class="btn" data-m="close">Cerrar</button>`)}
-  const m=document.createElement("div");m.className="modal dupmodal";const falta=!y&&!!o.s&&ed;if(falta)y={k:"",foto:"d:"+dupDocK(r,d,o.s),fecha:d.fecha,total:d.total,tipo:d.tipo,_carga:true};
+  const m=document.createElement("div");m.className="modal dupmodal";const falta=!y&&!!o.s&&!o.solo&&dupPideDoc(r);if(falta)y={k:"",foto:"d:"+dupDocK(r,d,o.s),fecha:d.fecha,total:d.total,tipo:d.tipo,_carga:true};
   m.innerHTML=`<div class="sheet dupv" role="alertdialog" aria-modal="true" aria-label="${esc(tit)}"><div class="dupv-cab"><div><h3>${esc(tit)}</h3><p>${dupNw(sub)}</p></div><button type="button" class="dupv-x" data-m="close" aria-label="Cerrar">${VIS_X}</button></div>
     <div class="dupv-p">${dsPestanas([{v:"dos",t:"Las dos"},{v:"a",t:mio},{v:"b",t:suya}],"dos","","Fotos").replace(/role="tab"/g,'role="tab" data-m="modo"')}</div>
     <div class="dupv-f"><div class="dupv-dos">${foto(d,mio,"a")}${y?foto(y,suya,"b"):""}</div><div class="dupv-una" hidden></div></div>
@@ -4232,4 +4233,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="310"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="311"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
