@@ -173,6 +173,7 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   Desde el v243.15, `/od/rend/dupver` ({rid, k, foto?}; `dupVisible` en rendlee.js): quien rinde, con su rendición en borrador o
   devuelta, ve el documento que choca con el suyo (N°, fecha, hora, total y foto, nada más de la otra rendición). Cuál es lo busca el
   servidor en su copia; el teléfono no lo elige. Tope de 60 fotos al día por persona. La v243.14 está reservada (sin publicar).
+  Desde el v243.16, `/od/rend/dupver` lo usa también la jefatura de esa rendición, solo con la rendición en «enviada» (`dupVisible`).
 - «Tamaño de letra» (v295): con Grande, Más grande o Automático agrandado, el zoom va en el contenido (`#app` menos `.foot`, dentro de
   `.foot` y de cada `.modal`; sección v295 de estilos.css), nunca en algo fijo ni en lo que lo contiene: en el iPhone, lo fijo dentro de
   algo con zoom (antes `body`) se corría al bajar. La barra de abajo no lleva zoom (su texto crece con `--letra`).
@@ -304,6 +305,8 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   Desde la v310, el posible duplicado que quien rinde ya contestó («No, es otra») sigue arriba para quien revisa (`dupVeDijo`: la
   jefatura y Contabilidad, con la rendición en jefatura o en revisión contable; quien rinde no), en ámbar (`.dupbox.dijo`): «Pedro dijo
   que es otra compra» y «Comparar». Se cierra cuando quien revisa toca «No, es otra» (`noDup2.rev`, y queda en `hist`). No impide aprobar.
+  Desde la v311 (servidor v243.16), la jefatura también pide al servidor el documento que choca (`dupPideDoc`: quien rinde o la jefatura
+  mientras la rendición espera su aprobación), así que compara con las dos fotos aunque la otra persona no sea de su equipo.
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
