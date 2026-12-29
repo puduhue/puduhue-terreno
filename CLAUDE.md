@@ -315,6 +315,17 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   dice «<nombre> lo tiene en una rendición sin enviar» (`dupSinEnv`, `dupUnoSin`, `dupBor`; `o.bor` en `dupInfo`), el título «… ya está en otra
   rendición» y el recuadro «N documentos repetidos». Sigue bloqueando igual. Contabilidad no ve las rendiciones sin enviar, por eso antes
   parecía un error. La devolución automática del servidor dice lo mismo (`devolucionAuto`).
+  Desde la v314, la rendición abierta es más corta (Benja, 29-12-2026: «¿no encuentras que aparecen demasiadas cosas?»). `renderRDV` elige: quien
+  rinde, `rmVerHTML` (prefijo `rm…`; `rmEs`); quien revisa, `rvVerHTML` (prefijo `rv…`; `rvEs`); las anuladas, la pantalla de antes.
+  Quien rinde: Cámara, Galería y PDF arriba; «Por corregir» y «Otros documentos» en filas (`rmFila`; `rmPend` dice en una línea qué falta, y si es
+  un documento repetido la fila abre «Comparar»); el fondo en una línea (`rmFondo`); una línea por día de colación sobre el tope (`rmCol`, abre la
+  hoja del día); los pasos solo ya enviada. No hay «Guardar borrador»: la app guarda sola, también al volver atrás. Abajo, «Corregir N
+  documentos» o «Enviar a aprobación». Quien revisa: la jefatura ve los documentos (por corregir, por revisar, revisados); Contabilidad,
+  además, la pestaña «Asiento contable» (`RV_ASI`, acción `rdRvAsi`), donde cada cuenta abre sus documentos (`rvDocs`, `RV_LIN`, acción
+  `rdRvLin`, «Ver los N documentos»). Lo que se usa poco está en «⋯» (`rmMenu`): PDF, Excel, marcar contabilizada a mano, volver a revisión,
+  kilometraje a mano, eliminar o anular. Si falta adjuntar algo en FinnegansGO, «Adjuntar N archivos» sale abajo antes que «Siguiente».
+  «Siguiente» y «Está bien» van al siguiente por corregir o por revisar (`rdPorHacer`, `rdSigHacer`, `RD_PEND`), no al que sigue en la lista.
+  En Contabilidad, «N por corregir» cuenta documentos y lo que está listo va sin etiqueta (`rcEst`, `rcFila`). `rdPasosHTML(r,corto)`: corto, sin la frase.
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con

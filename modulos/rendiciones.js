@@ -1900,8 +1900,8 @@ async function rdFinnEnviar(){
     await ask("Falta crear en Finnegans",`Esta rendición espera que se cree en Finnegans: ${falt}. Cuando exista, vuelve a intentarlo.`,"Entendido");return}
   const AX=rdAsientoExcel(r),A=AX.A,nl=A.lineas.length;
   if(rdIdExt(r).length<9){toast("La rendición no tiene un identificador válido: usa el Excel.");return}
-  if(r.exportada&&!(await ask("¿Ya la cargaron con el Excel?",`Esta rendición se exportó a Excel el ${fmtD(r.exportada.fecha)}. Si ya se cargó en FinnegansGO con ese Excel, no la envíes: quedaría dos veces. En ese caso usa «Marcar contabilizada».`,"Enviar igual",true,"","Cancelar")))return;
-  if(AX.distinto&&!(await ask("El asiento cambió desde que se aprobó","Con los maestros de hoy saldría distinto. Se envía el asiento que aprobó Contabilidad. Si corresponde el nuevo, cancela y usa «Volver a revisión contable».","Enviar el aprobado",false,"","Cancelar")))return;
+  if(r.exportada&&!(await ask("¿Ya la cargaron con el Excel?",`Esta rendición se exportó a Excel el ${fmtD(r.exportada.fecha)}. Si ya se cargó en FinnegansGO con ese Excel, no la envíes: quedaría dos veces. En ese caso usa «Marcar contabilizada a mano», en «⋯».`,"Enviar igual",true,"","Cancelar")))return;
+  if(AX.distinto&&!(await ask("El asiento cambió desde que se aprobó","Con los maestros de hoy saldría distinto. Se envía el asiento que aprobó Contabilidad. Si corresponde el nuevo, cancela y usa «Volver a revisión contable», en «⋯».","Enviar el aprobado",false,"","Cancelar")))return;
   if(!(await ask("¿Contabilizar en FinnegansGO?",`Se envía el asiento «${A.desc}» del ${A.fecha}: ${nl} ${nl===1?"línea":"líneas"} y ${fmtP(A.debe)} al debe y al haber. Queda contabilizada con el número que dé FinnegansGO, con el resumen y ${(n=>n===1?"el documento":`los ${n} documentos`)(rdAdjLista(r).length-1)} adjuntos.${alDia?"":" No se pudieron traer los últimos cambios de OneDrive; si otra persona ya la envió, FinnegansGO no la carga dos veces."}`,"Contabilizar")))return;
   RD_FINN=true;render();
   let j=null,err=null;
@@ -1920,7 +1920,7 @@ async function rdFinnEnviar(){
 }
 /* v182: adjuntar en FinnegansGO el Resumen PDF y cada documento (el PDF original si lo tiene; si no, la foto), por el servidor
    (POST /finnegans/adjunto, API uploadFileCustom). r.contab.adj guarda lo ya adjuntado ({clave: fecha}) para no repetirlo; si
-   algo falla, la rendición contabilizada muestra «Adjuntar documentos en FinnegansGO (N)». */
+   algo falla, la rendición contabilizada muestra «Adjuntar N archivos» (v314). */
 const rdAdjIdExt=r=>(r&&r.contab&&r.contab.finnegans&&r.contab.finnegans.idExt)||"";
 function rdAdjLista(r){
   const L=[{k:"resumen",nombre:"Resumen PDF",t:"Resumen de la rendición"}],usados={};
@@ -1952,7 +1952,7 @@ async function rdFinnAdjuntar(r,recien){
   if(rdv&&rdv.id===id)rdv=r;{const t=$(".toast");if(t)t.remove()}render();
   const nA=n=>`${n} ${n===1?"archivo adjunto":"archivos adjuntos"}`;
   if(!mal.length){exito(recien?"Rendición contabilizada":"Documentos adjuntados",recien?`Asiento${as} en FinnegansGO, con ${nA(ok)}.`:`${nA(ok)} en el asiento${as}.`);return}
-  await ask(recien?"Contabilizada, pero faltan adjuntos":"Faltan adjuntos",`${recien?`La rendición quedó contabilizada (asiento${as}). `:""}${ok?`Se adjuntaron ${ok}. `:""}No se ${mal.length===1?"pudo adjuntar 1 archivo":`pudieron adjuntar ${mal.length} archivos`}: ${mal.slice(0,3).map(m=>`«${m.x.nombre}» (${m.e})`).join("; ")}${mal.length>3?"…":""}. Vuelve a intentarlo con «Adjuntar documentos en FinnegansGO».`,"Entendido");
+  await ask(recien?"Contabilizada, pero faltan adjuntos":"Faltan adjuntos",`${recien?`La rendición quedó contabilizada (asiento${as}). `:""}${ok?`Se adjuntaron ${ok}. `:""}No se ${mal.length===1?"pudo adjuntar 1 archivo":`pudieron adjuntar ${mal.length} archivos`}: ${mal.slice(0,3).map(m=>`«${m.x.nombre}» (${m.e})`).join("; ")}${mal.length>3?"…":""}. Vuelve a intentarlo con «Adjuntar», abajo en la rendición.`,"Entendido");
 }
 async function rdExportarListas(RS,marcar,todas){
   toast("Revisando los últimos cambios en OneDrive…");
@@ -1968,7 +1968,7 @@ async function rdExportarListas(RS,marcar,todas){
     if(!(await ask("Algunas rendiciones esperan",`${esperan.length} ${esperan.length===1?"rendición queda":"rendiciones quedan"} fuera porque falta crear en Finnegans: ${falt}. ¿Descargar el Excel con las otras ${listas.length}?`,"Descargar")))return}
   /* v133 (M-18): sale el asiento aprobado; si hoy saldría distinto, se avisa */
   const dist=listas.filter(r=>rdAsientoExcel(r).distinto);
-  if(dist.length&&!(await ask("El asiento cambió desde que se aprobó",`${dist.length===1?"La rendición de "+(dist[0].persona&&dist[0].persona.nombre||"")+" saldría":"Las rendiciones de "+listaNombres(dist.map(r=>r.persona&&r.persona.nombre||""))+" saldrían"} distinto con los maestros de hoy. El Excel lleva el asiento que aprobó Contabilidad. Si corresponde el nuevo, cancela, abre la rendición y usa «Volver a revisión contable».`,"Descargar con el aprobado",false,"","Cancelar")))return;
+  if(dist.length&&!(await ask("El asiento cambió desde que se aprobó",`${dist.length===1?"La rendición de "+(dist[0].persona&&dist[0].persona.nombre||"")+" saldría":"Las rendiciones de "+listaNombres(dist.map(r=>r.persona&&r.persona.nombre||""))+" saldrían"} distinto con los maestros de hoy. El Excel lleva el asiento que aprobó Contabilidad. Si corresponde el nuevo, cancela, abre la rendición y usa «Volver a revisión contable», en «⋯».`,"Descargar con el aprobado",false,"","Cancelar")))return;
   await rdExportar(listas,marcar);
 }
 async function rdExportar(RS,marcar){
@@ -2109,11 +2109,11 @@ function rdEstadoFrase(r){
   return{t:RD_ESTADO[e]||e};
 }
 const RD_ICO={ok:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8"/></svg>`,dev:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6"/><path d="M12 17h.01"/></svg>`,na:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12h10"/></svg>`};
-function rdPasosHTML(r){
+function rdPasosHTML(r,corto){ /* v314: corto, sin la frase (la lee quien tiene que actuar) */
   const S=rdPasos(r),f=rdEstadoFrase(r),txt={ok:"listo",act:"en curso",dev:"devuelta",na:"no aplica",pend:"pendiente"};
   return `<div class="rdst" role="group" aria-label="Seguimiento de la rendición">
     <ol class="rdsteps">${S.map((s,i)=>`<li class="p-${s.st}${i<S.length-1&&s.st!=="pend"&&S[i+1].st!=="pend"?" p-sig":""}" aria-label="${s.t}: ${txt[s.st]}${s.s?`, ${esc(s.s)}`:""}"><span class="rdsc">${RD_ICO[s.st]||(s.st==="act"?"<i></i>":"")}</span><b>${s.t}</b><small>${esc(s.s||"")}</small></li>`).join("")}</ol>
-    <p class="rdsf ${f.k||""}">${esc(f.t)}</p>${fdPagoHTML(r)}</div>`;
+    ${corto?"":`<p class="rdsf ${f.k||""}">${esc(f.t)}</p>`}${fdPagoHTML(r)}</div>`;
 }
 const rdMiniHTML=r=>`<span class="rdmini" aria-hidden="true">${rdPasos(r).map(s=>`<i class="p-${s.st}"></i>`).join("")}</span>`;
 /* documentos: navegación entre ellos */
@@ -2127,11 +2127,24 @@ function rdNavHTML(r,d){const N=rdNavLista(r,d);if(N.keys.length<2||N.i<0)return
     <span class="rdnt"><b>${N.cola?"Nuevo":"Documento"} ${N.i+1} de ${N.keys.length}</b>${N.cola?`<small>Revisa lo que leyó la app y corrige si hace falta</small>`:""}</span>
     <button class="rdna" data-a="rdIrDoc" data-k="${N.sig?esc(N.sig):""}" ${N.sig?"":"disabled"} aria-label="Documento siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
 }
+/* v314: lo que falta en la rendición, para quien la mira. Quien rinde: por corregir. Quien revisa: por corregir (Contabilidad) y por revisar */
+let RD_PEND=null; /* {rid, g:"c" por corregir | "r" por revisar, v:[los que se dejaron pasar]}: se activa al abrir un documento pendiente (rdPieDoc) y termina al volver a la rendición (renderRDV) */
+function rdPorHacer(r){const D=docsDe(r);
+  if(rdRevisa(r)){const A=puedeContab(r)&&D.length?rdAsientoExcel(r).A:null,B=new Set((A?A.al:[]).filter(a=>a.n==="b"&&a.k&&!/^(Documento duplicado|Posible (duplicado|repetido))/.test(a.m)).map(a=>a.k));
+    const mal=D.filter(d=>d.estadoRev!=="obs"&&B.has(d.k)).map(d=>d.k);return{mal,rev:D.filter(d=>!d.estadoRev&&!mal.includes(d.k)).map(d=>d.k)}}
+  if(editaPersona(r))return{mal:D.filter(d=>{const x=rmPend(r,d);return x&&x.k!=="lee"}).map(d=>d.k),rev:[]};
+  return{mal:[],rev:[]}}
+function rdSigHacer(r,d){const H=rdPorHacer(r),K=docsDe(r).map(x=>x.k),i=K.indexOf(d.k);
+  if((!RD_PEND||RD_PEND.rid!==r.id)&&(H.mal.includes(d.k)||H.rev.includes(d.k)))RD_PEND={rid:r.id,g:H.mal.includes(d.k)?"c":"r",v:[]};
+  const P=RD_PEND&&RD_PEND.rid===r.id?RD_PEND:null,L=K.slice(i+1).concat(K.slice(0,i)),m=L.filter(k=>H.mal.includes(k)&&!(P&&P.v.includes(k))),q=L.filter(k=>H.rev.includes(k));
+  const nm=H.mal.length,nr=H.rev.length,cu=(n,t)=>`${n===1?"Queda 1":`Quedan ${n}`} por ${t}`; /* cuentan también el que está abierto */
+  return{on:!!P,sig:(P&&P.g==="c"?m.concat(q):q.concat(m))[0]||null,mal:H.mal,t:!P?"":P.g==="r"&&nr?cu(nr,"revisar"):nm?cu(nm,"corregir"):nr?cu(nr,"revisar"):P.g==="c"?"Nada más por corregir":""}}
+const rdPasa=d=>{if(RD_PEND&&d&&!RD_PEND.v.includes(d.k))RD_PEND.v.push(d.k)};
 async function rdIrDoc(k){if(!rdv||!k||!rdv.docs[k])return;await flush();RD_ELIGE=null;rdd=rdv.docs[k];go("rdd");window.scrollTo(0,0)}
-function rdPieDoc(r,d){const N=rdNavLista(r,d),tot=num(d.total)?fmtDoc(d):"Sin total";
+function rdPieDoc(r,d){const N=rdNavLista(r,d),S=N.cola?null:rdSigHacer(r,d);if(S&&S.on)N.sig=S.sig; /* v314 */const tot=num(d.total)?fmtDoc(d):"Sin total";
   const Pd=editaPersona(r)?problemasDoc2(r,d):null,ley=!!Pd&&DIS_EDK!==d.k&&rdLeyendo(d,Pd); /* v191: mientras lee, no se cuentan */
   const nf=Pd&&!ley?Pd.b.length:0; /* v179 (quien rinde): cuántos datos faltan para enviar */
-  const res=accRes(N.keys.length>1&&N.i>=0?`${N.cola?"Nuevo":"Documento"} ${N.i+1} de ${N.keys.length}`:"Documento",ley?"Leyendo el documento…":nf?`<em>${nf===1?"Falta 1 dato":`Faltan ${nf} datos`} para enviar</em>`:`${esc(d.emisor||"Sin emisor")} · ${tot}`);
+  const res=accRes(S&&S.on&&S.t?S.t:N.keys.length>1&&N.i>=0?`${N.cola?"Nuevo":"Documento"} ${N.i+1} de ${N.keys.length}`:"Documento",ley?"Leyendo el documento…":nf?`<em>${nf===1?"Falta 1 dato":`Faltan ${nf} datos`} para enviar</em>`:`${esc(d.emisor||"Sin emisor")} · ${tot}`);
   if(rdRevisa(r)&&RD_ELIGE===d.k)return accBar("rddbar",accRes("Pedir corrección","Toca el dato que hay que corregir"),`<button class="btn" data-a="rdElCancelar">Cancelar</button>`);
   if(rdRevisa(r))return accBar("rddbar",res,`<button class="btn" data-a="rdRevObs">Pedir corrección</button>`+(d.estadoRev==="ok"?(N.sig?`<button class="btn pri" data-a="rdIrDoc" data-k="${esc(N.sig)}">Siguiente</button>`:`<button class="btn pri" data-a="rdVolver">Listo</button>`):`<button class="btn pri" data-a="rdRevOk">Está bien</button>`));
   return accBar("rddbar",res,N.sig?`<button class="btn pri" data-a="rdIrDoc" data-k="${esc(N.sig)}">Siguiente</button>`:`<button class="btn pri" data-a="rdVolver">Listo</button>`)}
@@ -2427,10 +2440,140 @@ function rdTablaAsiento(lineas,edit){const bu=lineas.some(l=>l.bu);
     return `<div class="ascl${H?" h":""}"><div class="asct"><span class="ascc"><b>${esc(ctaNombre(l.cuenta)||l.cuenta)}</b><small>${esc(l.cuenta)}</small></span><span class="ascm"><small>${H?"Haber":"Debe"}</small><b>${fmtP(l.monto)}</b></span></div>
     <dl>${fila("Centro",centroNombre(l.centro),l.centro)}${fila("Partida",partNombre(l.part)||l.part,l.part)}${l.prod?fila("Producto",prodNombre(l.prod)||l.prod,l.prod):""}${l.bu?fila("Bien de uso",buNombre(l.bu)||l.bu,l.bu):""}${l.ter?fila("Tercero",(orgPorRut(l.ter)||[])[1]||l.ter,"RUT "+l.ter):l.terPend?fila("Tercero","Por crear en Finnegans","RUT "+l.terPend):""}</dl>
     ${l.glosa?`<p class="ascg">${esc(l.glosa)}</p>`:""}${edit&&!l.nc?`<button class="btn" data-a="rdAjLin" data-i="${esc(i)}" style="width:100%;margin-top:8px">✎ Cambiar esta línea</button>`:""}</div>`}).join("")}</div>`}
+/* ---------- v314: la rendición como la ve quien rinde ----------
+   Benja (29-12-2026): se veían demasiadas cosas. Queda lo que hay que hacer: lo que falta corregir, los documentos en filas cortas,
+   los botones para agregar y Enviar. El Excel, el PDF y eliminar están en «⋯» (rmMenu). Quien revisa: rvVerHTML. */
+const rmEs=r=>!!r&&esMiaR(r)&&!puedeJefatura(r)&&!puedeContab(r)&&!puedeContabilizar(r)&&(editaPersona(r)||!esContab())&&!r.anulada;
+const RM_IC={cam:`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`,
+  gal:`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg>`,
+  pdf:`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>`};
+/* lo pendiente de un documento, en pocas palabras. null si no hay nada que hacer */
+function rmPend(r,d){const P=problemasDoc2(r,d),le=(d.lectura||{}).estado;
+  if(rdLeyendo(d,P)){const q=rdcItems(r,d,P,{sinFalta:true}).find(x=>!x.ok&&x.t==="pedido");return q?{t:q.m,k:"mal"}:{t:"Leyendo la foto…",k:"lee"}} /* mientras lee, solo lo que pidió quien revisó */
+  const dup=P.b.concat(P.a).find(m=>/^(Documento duplicado|Posible (duplicado|repetido))/.test(m)),seg=dup&&/^Documento duplicado/.test(dup);
+  if(dup&&!(dupResp(d)&&!seg)){const o=dupInfo(r,d);return{t:o?dupLinea(o,d):dupCorto(dup),k:seg?"mal":"av",dup:!!o,b:o?"Comparar":""}}
+  const L=rdcItems(r,d,P,{}).filter(x=>!x.ok),f=L.filter(x=>x.t!=="aviso");
+  if(f.length)return{t:(f[0].t==="pedido"?f[0].m:msgCorto(f[0].m))+(f.length>1?` y ${f.length-1} más`:""),k:"mal"};
+  if(L.length)return{t:msgCorto(L[0].m),k:"av",sigue:true};
+  return le==="pendiente"?{t:"Se leerá al tener señal",k:"lee"}:null}
+function rmFila(r,d,x){const src=d.foto?fotoSrc(d.foto):"",cat=gastoDe(d),centro=centroDoc(r,d),mal=x&&x.k!=="lee",
+    corr=!mal&&d.estadoRev==="obs"&&r.estado==="observada";
+  const s=mal?x.t:x?x.t:corr?"Corregido":[d.fecha?String(fmtD(d.fecha)).slice(0,5):"",esNC(d)?"Rebaja "+(ncRefTxt(ncRef(r,d))||"(falta el documento)"):cat?cat.n.replace(/ \(.*\)$/,""):"",centro?centroNombre(centro):""].filter(Boolean).join(" · ");
+  return `<button type="button" class="rf rm" data-a="${x&&x.dup?"rdDupComp":"rdDoc"}" data-k="${esc(d.k)}"><span class="rm-f th${src?"":" miss"}"${!src&&d.foto?` data-thref="${esc(d.foto)}"`:""} aria-hidden="true">${src?`<img src="${esc(src)}" alt="">`:""}</span><span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(dupNombre(rdEmi(d.emisor))||"Documento sin emisor")}</b><b class="rf-v">${num(d.total)?fmtDoc(d):"—"}</b></span><span class="rm-s${mal?" "+x.k:corr?" bien":""}">${esc(s)}</span></span>${x&&x.b?`<em class="rm-b">${x.b}</em>`:ICO.arrow}</button>`}
+/* el fondo, en una línea; si falta elegirlo o cambió, la tarjeta de siempre */
+function rmFondo(r){const f=typeof sfDe==="function"?sfDe(r):null;if(!f)return sfRendHTML(r);
+  const q=sfMonto(f)-sfRendido(f)-(r.estado==="borrador"?totalRend(r):0),ed=editaPersona(r)||puedeContab(r),le=esMiaR(r)?"te":"le";
+  const tx=`<span class="ds-fila-t"><b>Fondo: ${esc(sfMotivo(f))}</b><span>${q<-0.5?`${esMiaR(r)?"Gastaste":"Gastó"} ${fmtP(-q)} más; se ${le} reembolsa`:`Con esta rendición ${le} quedan ${fmtP(q)}`}${sfPagado(f)?"":" · el fondo todavía no está pagado"}</span></span>`;
+  return `<div class="ds-lista rm-fon">${ed?`<button type="button" class="ds-fila" data-a="rdSfElegir" aria-label="Cambiar el fondo: ${esc(sfMotivo(f))}">${tx}<em class="rm-b">Cambiar</em></button>`:`<div class="ds-fila">${tx}</div>`}</div>`}
+/* colación sobre el tope: una línea por día; el detalle se abre al tocarla */
+const rmCol=r=>colDiasDe(r).map(x=>`<button type="button" class="rm-col" data-a="rdTopeDia" data-f="${esc(x.f)}"><span>Colación del ${esc(String(fmtD(x.f)).slice(0,5))}: ${fmtP(x.exc)} sobre el tope</span><em>Ver</em></button>`).join("");
+function rmSub(r){const e=r.estado||"borrador",jn=rdJefNombre(r);
+  if(e==="borrador")return `Sin enviar${jn?` · la aprueba ${jn}`:""}`;
+  if(e==="observada"){const h=(r.hist||[]).filter(x=>x.a==="devuelta").pop(),q=h?quien(h.por):"";return `Devuelta${q?` por ${q}`:""}${h?` el ${String(fmtD(isoLocal(h.fecha))).slice(0,5)}`:""}. Corrige lo pedido y reenvíala.`}
+  const n=docsDe(r).length;return `${fmtP(totalRend(r))} · ${n} ${n===1?"documento":"documentos"}`} /* ya enviada: quién la tiene lo dicen los pasos */
+function rmVerHTML(r){
+  const D=docsDe(r),edit=editaPersona(r),X=new Map(D.map(d=>[d.k,edit?rmPend(r,d):null])),mal=D.filter(d=>{const x=X.get(d.k);return x&&x.k!=="lee"}),bien=D.filter(d=>!mal.includes(d)),
+    traba=D.filter(d=>!docCompleto(r,d)),lee=D.some(d=>(X.get(d.k)||{}).k==="lee"&&(d.lectura||{}).estado==="leyendo"),dev=r.estado==="observada",pdf=ESCRITORIO();
+  const lab=(cls,ico,t,at)=>`<label class="ds-btn ${cls} ds-l">${ico}<span>${t}</span><input class="vh" type="file" ${at} data-rdfoto="1"></label>`;
+  const agr=!edit?"":`<p class="rm-lab" id="rmAg">Agregar boleta o factura${pdf?": elige las fotos o los PDF, o arrástralos a esta página":""}</p><div class="rm-ag${pdf?" una":""}" role="group" aria-labelledby="rmAg">${pdf?lab("ds-pri",RM_IC.gal,"Agregar documentos",`accept="image/*,application/pdf,.pdf" multiple`)
+    :lab("ds-pri",RM_IC.cam,"Cámara",`accept="image/*" capture="environment"`)+lab("ds-sec",RM_IC.gal,"Galería",`accept="image/*" multiple`)+lab("ds-sec",RM_IC.pdf,"PDF",`accept="application/pdf,.pdf" multiple`)}</div>`;
+  const lista=L=>`<div class="rflista">${L.map(d=>rmFila(r,d,X.get(d.k))).join("")}</div>`,sec=(t,n)=>`<h2 class="rm-h">${t}<span class="cnt">${n}</span></h2>`;
+  const nT=traba.length,res=accRes(fmtP(totalRend(r)),`${D.length} ${D.length===1?"documento":"documentos"}`);
+  const barra=edit&&D.length?accBar("rdbar",res,nT?`<button class="btn pri" data-a="rdDoc" data-k="${esc(traba[0].k)}">${lee&&traba.every(d=>(X.get(d.k)||{}).k==="lee")?"Leyendo…":`Corregir ${nT===1?"1 documento":nT+" documentos"}`}</button>`:`<button class="btn pri" data-a="rdEnviar">${dev?"Reenviar":"Enviar a aprobación"}</button>`):"";
+  return `<div class="top"><div class="in"><div class="bar" style="padding-bottom:10px"><button class="back" data-a="rd">Rendiciones</button><div class="ttl">${esc(rdTitulo(r))}</div>${estadoChip()}</div></div></div>
+  <main class="wrap rmv"><div class="pendslot">${slotHTML()}</div>
+    <div class="rm-tit"><div><h1>${esc(rdTitulo(r))}</h1><p class="rm-sub${dev?" mal":""}">${esc(rmSub(r))}</p></div><button type="button" class="rm-mas" data-a="rdRmMenu" aria-label="Más opciones de la rendición">${MN_DOTS}</button></div>
+    ${r.comentario?`<div class="ds-aviso ds-av rm-com">${DS_ICO.av||DS_ICO.info}<div><b>${r.devueltaEn==="revcont"?"Contabilidad":"Tu jefatura"} dice</b><span>${esc(r.comentario)}</span></div></div>`:""}
+    ${!edit?rdPasosHTML(r):""}
+    ${rmFondo(r)}
+    ${agr}${edit?kmBotonHTML(r):""}
+    ${!D.length?`<div class="rm-vac">${RM_IC.pdf}<b>Todavía no hay documentos</b><p>Toma la foto de una boleta o factura. La app lee los datos por ti.</p></div>`:""}
+    ${releerBoxHTML(r)}${rmCol(r)}
+    ${mal.length?sec("Por corregir",mal.length)+lista(mal):""}
+    ${bien.length?sec(edit&&mal.length?"Otros documentos":"Documentos",bien.length)+lista(bien):""}
+    ${quitBoxHTML(r)}
+  </main>${barra}`}
+/* «⋯»: lo que se usa poco */
+function rmMenu(r){const n=docsDe(r).length,ops=[];
+  if(n&&(r.estado!=="borrador"||esContab()))ops.push(["rdPdf","Resumen PDF"]);if(n)ops.push(["rdXlsx","Excel de documentos"]);
+  const ct=puedeContabilizar(r);if(ct||(esContab()&&r.estado==="contabilizada"&&!rmEs(r)))ops.push(["rdImpUna","Excel para FinnegansGO"]);
+  if(ct)ops.push(["rdContabilizar","Marcar contabilizada a mano"],["rdReabrir","Volver a revisión contable"]);if(kmContabPuede(r))ops.push(["rdKmManual","Agregar kilometraje a mano"]);
+  if(rdPuedeEliminar(r))ops.push(["rdEliminar","Eliminar rendición",1]);else if(rdPuedeAnular(r))ops.push(["rdAnular","Anular rendición",1]);
+  const m=document.createElement("div");m.className="modal";
+  m.innerHTML=`<div class="sheet vmsheet" role="dialog" aria-modal="true" aria-label="Opciones de la rendición"><h3>${esc(rmEs(r)?rdTitulo(r):rcNom(r)+" · "+rdTitulo(r))}</h3><div class="vmops">${ops.map(o=>`<button class="btn${o[2]?" danger":""}" data-x="${o[0]}">${o[1]}</button>`).join("")}<button class="btn cancel" data-x="no">Cancelar</button></div></div>`;
+  document.body.appendChild(m);
+  m.addEventListener("click",e=>{e.stopPropagation();const t=e.target.closest&&e.target.closest("[data-x]");if(e.target===m||(t&&t.dataset.x==="no")){m.remove();return}
+    if(!t)return;m.remove();Promise.resolve(rdClick(t.dataset.x,{dataset:{id:r.id}})).catch(err=>{console.error(err);toast("Error: "+((err&&err.message)||err))})});
+  const f=m.querySelector("[data-x]");if(f)f.focus()}
+/* ---------- v314: la rendición como la ve quien revisa (jefatura y Contabilidad) ----------
+   Arriba, quién rinde y los pasos. Contabilidad tiene dos pestañas (rdRvAsi): «Documentos» (por corregir, por revisar y revisados) y «Asiento
+   contable». La jefatura ve solo los documentos. Abajo, el total y lo que toca hacer. Lo que se usa poco está en «⋯». Las anuladas siguen con la pantalla de siempre. */
+const rvEs=r=>!!r&&!r.anulada&&!editaPersona(r)&&!rmEs(r);
+let RV_ASI="",RV_REV="";
+/* el asiento: cada línea se abre y muestra los documentos que la suman (rdRvLin); «Cambiar» queda adentro. En el teléfono, una fila corta por
+   línea; en el computador sigue la tabla, con «Ver los N documentos» bajo la glosa. Un asiento ya aprobado se guarda sin sus documentos: se buscan en
+   la línea igual del asiento calculado hoy. */
+let RV_LIN="";
+function rvDocs(r,L){let H=null;return L.map(l=>{let k=l.docs;if(!k&&l.lado==="D"){H=H||rdAsiento(r).lineas;const x=H.find(y=>["lado","cuenta","centro","part","prod","ter","monto"].every(c=>String(y[c]||"")===String(l[c]||"")));k=x&&x.docs}return(k||[]).map(q=>r.docs[q]).filter(Boolean)})}
+const rvNDoc=D=>D.length===1?rdEmi(D[0].emisor)||"1 documento":D.length+" documentos";
+function rvDet(r,l,i,D,ed){const t=D.reduce((n,d)=>n+Math.round(num(d.total)||0),0);
+  return `<div class="rv-det"><div class="rflista">${D.map(d=>rmFila(r,d)).join("")}</div>${t!==l.monto?`<p class="note">Esta línea es una parte de ${D.length===1?"este documento, que se reparte":"estos documentos, que se reparten"} entre varios centros.</p>`:""}${ed&&!l.nc?`<button type="button" class="ds-btn ds-sec ds-m" data-a="rdAjLin" data-i="${i}">Cambiar la cuenta de ${D.length===1?"este documento":`estos ${D.length} documentos`}</button>`:""}</div>`}
+function rvLineas(r,L,ed){const DD=rvDocs(r,L);
+  const f=(l,i)=>{const D=DD[i],n=D.length,ab=n&&RV_LIN===r.id+"|"+i,t=n||(ed&&!l.nc)?"button":"div";
+    return `<${t} class="rf rv-l"${t==="button"?` type="button" data-a="${n?"rdRvLin":"rdAjLin"}" data-i="${i}"${n?` aria-expanded="${!!ab}"`:""}`:""}><span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(ctaNombre(l.cuenta)||l.cuenta)}</b><b class="rf-v">${fmtP(l.monto)}</b></span><span class="rm-s">${esc([l.cuenta,centroNombre(l.centro)||l.centro||"sin centro",partNombre(l.part)||l.part,l.prod?prodNombre(l.prod)||l.prod:""].filter(Boolean).join(" · "))}</span>${n?`<span class="rv-n">${esc(rvNDoc(D))}</span>`:""}</span>${t==="button"?ICO.arrow:""}</${t}>${ab?rvDet(r,l,i,D,ed):""}`};
+  const g=(t,H)=>{const X=L.map((l,i)=>[l,i]).filter(x=>(x[0].lado==="H")===H);return X.length?`<p class="rm-lab">${t}</p><div class="rflista">${X.map(x=>f(...x)).join("")}</div>`:""};
+  return `<div class="asc rv-asc">${g("Debe",false)}${g("Haber",true)}</div>`}
+function rvTabla(r,L,ed){const DD=rvDocs(r,L),P=rdTablaAsiento(L,ed).replace(/<div class="asc">[\s\S]*$/,"").split("</tr>"),nc=(P[0].match(/<th/g)||[]).length-1; /* menos el <thead> */
+  L.forEach((l,i)=>{const D=DD[i];if(!D.length)return;const ab=RV_LIN===r.id+"|"+i;
+    const c=P[i+1].split("</td>"),g=c.length-4; /* la glosa va antes de Debe y Haber */
+    c[g]+=`<br><button type="button" class="lnk rv-nb" data-a="rdRvLin" data-i="${i}" aria-expanded="${ab}">${ab?"Ocultar documentos":D.length===1?"Ver el documento":`Ver los ${D.length} documentos`}</button>`;
+    P[i+1]=c.join("</td>")+(ab?`</tr><tr class="rv-dl"><td colspan="${nc}">${rvDet(r,l,i,D,false)}</td>`:"")});
+  return P.join("</tr>")+rvLineas(r,L,ed)}
+function rvVerHTML(r){
+  const D=docsDe(r),jef=puedeJefatura(r),con=puedeContab(r),ctz=puedeContabilizar(r),rev=rdRevisa(r),fin=r.estado==="contabilizada",cont=esContab();
+  const verAsi=cont&&r.estado!=="borrador"&&contPropiaOk(r)||con||ctz,AX=verAsi&&D.length?rdAsientoExcel(r):null,A=AX?AX.A:null;
+  const al=A?A.al:[],bl=al.filter(a=>a.n==="b"),blD=con?bl.filter(a=>a.k&&r.docs[a.k]):[],nP=al.filter(a=>a.n==="p").length,nV=al.filter(a=>a.n!=="b"&&a.n!=="p").length;
+  const esDup=m=>/^(Documento duplicado|Posible (duplicado|repetido))/.test(m);
+  const mot=d=>{if(d.estadoRev==="obs"&&rev)return{t:`Pediste corregir: ${d.obsRev||"revisa el documento"}`,k:"mal"};const L=blD.filter(a=>a.k===d.k&&!esDup(a.m));return L.length?{t:msgCorto(L[0].m)+(L.length>1?` y ${L.length-1} más`:""),k:"mal"}:null};
+  const X=new Map(D.map(d=>[d.k,mot(d)])),mal=D.filter(d=>X.get(d.k)),resto=D.filter(d=>!X.get(d.k)),porRev=rev?resto.filter(d=>!d.estadoRev):[],listos=resto.filter(d=>!porRev.includes(d)),nObs=D.filter(d=>d.estadoRev==="obs").length;
+  const lista=L=>`<div class="rflista">${L.map(d=>rmFila(r,d,X.get(d.k))).join("")}</div>`,sec=(t,n,x)=>`<h2 class="rm-h">${t}<span class="cnt">${n}</span>${x||""}</h2>`;
+  const res=accRes(fmtP(totalRend(r)),`${D.length} ${D.length===1?"documento":"documentos"}`),nC=new Set(blD.map(a=>a.k)).size,b=(cls,a,t,x)=>`<button class="btn${cls}" data-a="${a}" ${x||""}>${t}</button>`;
+  const nAdj=rdPuedeAdjuntar(r)?rdAdjFaltan(r).length:0;
+  const barra=nObs&&rev?accBar("rdbar",res,b(" pri","rdDevolver",`Devolver (${nObs})`))
+    :jef?accBar("rdbar",res,b("","rdDevolver","Devolver")+b(" pri","rdAprobarJef","Aprobar"))
+    :con?accBar("rdbar",res,b("","rdDevolver","Devolver")+(nC?b(" pri","rdDoc",`Corregir ${nC===1?"1 documento":nC+" documentos"}`,`data-k="${esc(blD[0].k)}"`):bl.length?b(" pri","rdRvAsi","Ver qué falta",`data-v="1"`):b(" pri","rdAprobarCont","Aprobar")))
+    :ctz?accBar("rdbar",res,b(" pri","rdFinnEnviar",RD_FINN?"Enviando…":"Contabilizar",RD_FINN?"disabled":""))
+    :nAdj?accBar("rdbar",res,b(" pri","rdFinnAdj",RD_FINN==="adj"?"Adjuntando…":`Adjuntar ${nAdj} ${nAdj===1?"archivo":"archivos"}`,RD_FINN?"disabled":"")):rcSigBar(r)||""; /* si algo no se pudo adjuntar, primero eso */
+  const nota=cont&&r.estado==="enviada"&&sinJefatura(r)&&!esPropia(r)?`<div class="info netbox"><b>Falta asignar la jefatura.</b> Asígnala en <button class="lnk" data-a="rdCol">Colaboradores y aprobadores</button> y la rendición le llega sola. Si no tiene jefatura (por ejemplo, gerencia), elige «Sin jefatura»: pasa a revisión contable.</div>`
+    :jef&&sinJefatura(r)?`<p class="note">No tiene jefatura asignada: apruebas este paso como Contabilidad.</p>`
+    :cont&&r.estado==="revcont"&&aprobeJef(r)&&!esPropia(r)?`<p class="note">La aprobaste como jefatura: la revisión contable la hace otra persona de Contabilidad.</p>`
+    :con&&esPropia(r)?`<p class="note">Es tu propia rendición: la aprobación queda anotada como propia.</p>`:"";
+  const abre=!!A&&RV_ASI===r.id,lin=A?A.lineas.length:0,cuadra=A&&A.debe===A.haber;
+  const est=!A||con&&A.bloq?"":`<p class="rv-est${cuadra?"":" mal"}">${cuadra?`Cuadra: ${fmtP(A.debe)} · ${lin} líneas · fecha ${esc(String(A.fecha).slice(0,5))}${fin&&rdPuedeAdjuntar(r)&&!nAdj?" · resumen y documentos adjuntos en FinnegansGO":""}`:`No cuadra: debe ${fmtP(A.debe)}, haber ${fmtP(A.haber)}`}</p>`; /* con algo por corregir, lo dice el recuadro de abajo */
+  const tabs=A?dsPestanas([{v:"doc",t:"Documentos",n:D.length},{v:"asi",t:"Asiento contable"}],abre?"asi":"doc","rdRvAsi","Partes de la rendición"):"";
+  const asi=!abre?"":`${est}
+    ${con?`<div class="skf dupla rv-dat"><div class="f"><label for="rdFA">Fecha del asiento</label><input id="rdFA" type="date" data-rdr="fechaAsiento" value="${esc(A.fechaISO)}"></div><div class="f"><label for="rdPer">Persona que rinde</label><select id="rdPer" data-rdr="persona"><option value="">${esc(r.persona&&r.persona.nombre||"Elegir…")}${r.persona&&r.persona.rut?"":" (sin RUT)"}</option>${colabs().slice().sort((a,b)=>cmpEs(a.nombre,b.nombre)).map(x=>`<option value="${esc(x.rut)}" ${r.persona&&normRut(r.persona.rut)===normRut(x.rut)?"selected":""}>${esc(x.nombre)} · ${esc(x.rut)}</option>`).join("")}</select></div></div>`:""}
+    ${AX&&AX.distinto?`<div class="info netbox">Es el asiento que aprobó Contabilidad y es el que va al Excel. Con los maestros de hoy saldría distinto; si corresponde el nuevo, usa «Volver a revisión contable» en «⋯» y apruébala de nuevo.</div>`:""}
+    ${al.length?rdAlertasHTML(al,r):""}${rvTabla(r,A.lineas,con)}`;
+  const crear=nP&&(con||ctz)?`<button type="button" class="rm-col rv-fin" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}><span>${nP===1?"1 proveedor":nP+" proveedores"} por crear en Finnegans</span><em>${ORGS_TRAYENDO?"Buscando…":"Buscar"}</em></button>`:"";
+  const pliega=(mal.length||porRev.length)&&listos.length>3&&RV_REV!==r.id;
+  return `<div class="top"><div class="in"><div class="bar" style="padding-bottom:10px"><button class="back" data-a="rd">Rendiciones</button><div class="ttl">${esc(rcNom(r))}</div>${estadoChip()}</div></div></div>
+  <main class="wrap rmv rvv${abre?" rv-as":""}"><div class="pendslot">${slotHTML()}</div>
+    <div class="rm-tit"><div><h1>${esc(rcNom(r))}</h1><p class="rm-sub">${esc(rdTitulo(r))}${barra?"":` · ${fmtP(totalRend(r))}`}</p></div><button type="button" class="rm-mas" data-a="rdRmMenu" aria-label="Más opciones de la rendición">${MN_DOTS}</button></div>
+    ${rdPasosHTML(r,rev||ctz||fin)}
+    ${r.comentario?`<div class="ds-aviso ds-av rm-com">${DS_ICO.av||DS_ICO.info}<div><b>${r.devueltaEn==="revcont"?"Contabilidad":"La jefatura"} dijo</b><span>${esc(r.comentario)}</span></div></div>`:""}
+    ${nota}${rmFondo(r)}${dupBoxHTML(r)}${rmCol(r)}${releerBoxHTML(r)}${crear}${tabs}
+    ${abre?asi:`${mal.length?sec("Por corregir",mal.length)+lista(mal):""}
+      ${porRev.length?sec("Por revisar",porRev.length,porRev.length>1?`<button type="button" class="rv-uno" data-a="rdRevIni">Revisar uno a uno</button>`:"")+lista(porRev):""}
+      ${listos.length?(pliega?`<div class="ds-lista rv-asi"><button type="button" class="ds-fila" data-a="rdRvRev"><span class="ds-fila-t"><b>Revisados</b><span>${listos.length} documentos · ${fmtP(listos.reduce((t,d)=>t+(num(d.total)||0)*(esNC(d)?-1:1),0))}</span></span><em class="rm-b">Ver</em></button></div>`:(tabs&&!mal.length&&!porRev.length?"":sec(rev&&(mal.length||porRev.length)?"Revisados":"Documentos",listos.length))+lista(listos)):""}`}
+    ${quitBoxHTML(r)}
+  </main>${barra}`}
 function renderRDV(){
   if(sfEs(rdv))return sfVerHTML(rdv); /* v291: una solicitud de fondo */
   if(rdv&&(!DUPSRV[rdv.id]||DUPSRV[rdv.id].h!==dupHuella(rdv)))rdDupSrvLuego(rdv); /* v232 */
+  RD_PEND=null; /* v314 */
   const r=rdv,D=docsDe(r),edit=editaPersona(r),jef=puedeJefatura(r),con=puedeContab(r),ctz=puedeContabilizar(r);
+  if(rmEs(r))return rmVerHTML(r);if(rvEs(r))return rvVerHTML(r); /* v314: pantallas más cortas para quien rinde y para quien revisa */
   const inc=D.filter(d=>!docCompleto(r,d)).length,obs=D.filter(d=>d.estadoRev==="obs").length,adv=D.reduce((n,d)=>n+docAdvertencias(r,d).filter(m=>!esColMsg(m)).length,0);
   const c=colabDe(r),jefE=r.jefatura||(c?jefaturaDe(c):null);
   const verAsi=esContab()&&r.estado!=="borrador"&&contPropiaOk(r)||con||ctz;const AX=verAsi&&D.length?rdAsientoExcel(r):null,A=AX?AX.A:null; /* v133 (M-18) */
@@ -2494,7 +2637,10 @@ function renderRDD(){
   let contHTML="";
   if(verC){const A=rdAsiento(r);const mias=A.lineas.filter(l=>(l.lado==="D"||l.nc)&&l.docs.includes(d.k));const al=A.al.filter(a=>a.k===d.k);const aj=d.aj||{};
     const nm=(v,f)=>v?`<span class="hint">${esc(f(v)||"no está en el maestro")}</span>`:"";
-    contHTML=`<h2>Imputación contable</h2>${mias.length?rdTablaAsiento(mias):`<div class="empty">Este documento todavía no genera línea en el asiento.</div>`}${mias.some(l=>l.docs.length>1)?`<p class="note">Este documento va consolidado con otros del mismo tipo, centro y partida.</p>`:""}${al.length?rdAlertasHTML(al,{docs:{}}):""}${editC&&alertaOrgs(al)?`<div class="btns"><button class="btn" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}>${ORGS_TRAYENDO?"Consultando Finnegans…":"Buscar proveedores nuevos en Finnegans"}</button></div>`:""}
+    const una=editC&&!esNC(d)&&mias.length===1&&!d.dist,im1=una?mias[0]:null; /* v314 */
+    const fi=(f,t,v,n)=>`<button type="button" class="rdok-r" data-a="rdPickAj" data-f="${f}"><span class="rdok-et">${t}</span><span class="rdok-v${v?"":" vacio"}">${v?`${esc(n||v)}<small class="rv-cod">${esc(v)}${aj[f]?" · cambiado":""}</small>`:"Sin dato"}</span>${ICO_CHEV}</button>`;
+    contHTML=una?`<h2>Imputación contable</h2><section class="rdok rdfic rv-imp" aria-label="Imputación contable"><div class="rdok-l">${fi("cuenta","Cuenta",im1.cuenta,ctaNombre(im1.cuenta))}${fi("partida","Partida",im1.part,partNombre(im1.part))}${fi("producto","Producto",im1.prod,prodNombre(im1.prod))}${im1.ter||im1.terPend||aj.tercero||al.some(a=>/tercero|proveedor/i.test(a.m))?fi("tercero","Tercero",im1.ter||im1.terPend||aj.tercero,im1.ter?(orgPorRut(im1.ter)||[])[1]:"Por crear en Finnegans"):""}</div></section>${im1.docs.length>1?`<p class="note">Va en la misma línea que otros documentos del mismo tipo, centro y partida.</p>`:""}${al.length?rdAlertasHTML(al,{docs:{}}):""}${alertaOrgs(al)?`<div class="btns"><button class="btn" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}>${ORGS_TRAYENDO?"Consultando Finnegans…":"Buscar proveedores nuevos en Finnegans"}</button></div>`:""}${d.orig&&Object.keys(d.orig).length?`<p class="note">Cambiado por Contabilidad: ${Object.entries(d.orig).map(([k,v])=>`${esc(k)} (antes: ${esc(String(v||"vacío"))})`).join(" · ")}</p>`:""}`
+      :`<h2>Imputación contable</h2>${mias.length?rdTablaAsiento(mias):`<div class="empty">Este documento todavía no genera línea en el asiento.</div>`}${mias.some(l=>l.docs.length>1)?`<p class="note">Este documento va consolidado con otros del mismo tipo, centro y partida.</p>`:""}${al.length?rdAlertasHTML(al,{docs:{}}):""}${editC&&alertaOrgs(al)?`<div class="btns"><button class="btn" data-a="rdOrgsFinn" ${ORGS_TRAYENDO?"disabled":""}>${ORGS_TRAYENDO?"Consultando Finnegans…":"Buscar proveedores nuevos en Finnegans"}</button></div>`:""}
       ${editC&&!esNC(d)?`<h2>Ajuste contable</h2><p class="note">Si no eliges nada, se usa lo que indica el tipo de gasto (${esc([base.cuenta,base.prod,base.part].filter(Boolean).join(" · ")||"sin imputación")}). Busca por nombre: lo que elijas reemplaza la imputación de este documento y la app guarda el código.</p>
       <div class="skf dupla">${[["cuenta",base.cuenta],["producto",base.prod],["partida",base.part],["tercero",base.ter]].map(([f,b])=>`<div class="f"><label>${esc(AJ_TIT[f])}</label>${ajBtn(f,aj[f]||"",`data-a="rdPickAj" data-f="${esc(f)}"`,b?`Según el tipo de gasto: ${nomAj(f,b)||b}`:"Según el tipo de gasto")}</div>`).join("")}</div>`:""}
       ${d.orig&&Object.keys(d.orig).length?`<p class="note">Cambiado por Contabilidad: ${Object.entries(d.orig).map(([k,v])=>`${esc(k)} (antes: ${esc(String(v||"vacío"))})`).join(" · ")}</p>`:""}`}
@@ -2581,16 +2727,16 @@ function rcEst(r){
   if(r.estado==="enviada"&&sinJefatura(r))return["Sin jefatura","mal"];
   if(r.estado!=="revcont"&&r.estado!=="aprobada")return null;
   const A=rdAsiento(r);
-  return A.bloq?[`${A.bloq} por corregir`,"mal"]:A.pend?[`${A.pend} por crear`,"av"]:r.estado==="aprobada"&&r.exportada?["Exportada","info"]:A.al.length?[`${A.al.length} por revisar`,"av"]:["Lista","ok"]}
+  return A.bloq?[`${new Set(A.al.filter(a=>a.n==="b"&&a.k).map(a=>a.k)).size||A.bloq} por corregir`,"mal"]:A.pend?[`${A.pend} por crear`,"av"]:r.estado==="aprobada"&&r.exportada?["Exportada","info"]:A.al.length?[`${A.al.length} por revisar`,"av"]:["Lista","ok"]}
 const rcChev=ab=>`<span class="rcch${ab?" ab":""}" aria-hidden="true">${ICO.arrow}</span>`;
 function rcFila(r,o={}){const n=docsDe(r).length,e=o.est!==undefined?o.est:rcEst(r),nro=o.corta?"":(r.n||1)>1||o.dentro?`N°${r.n||1}`:"",dias=o.dias||haceDias(rdDesde2(r)),tarde=rdDiasEspera(r)>=3,
     mes=r.periodo===periodoActual()?"":rdTituloCorto(Object.assign({},r,{n:1})); /* el mes, solo si no es el actual */
   const t=o.dentro?rdQue(r):rcNom(r),D=docsDe(r),s=[o.pre||"",o.corta||o.dentro&&o.mismoMes?"":mes,nro,o.corta?"":o.dentro&&n===1&&D[0].fecha?fdF(D[0].fecha):n===1?"1 doc.":`${n} docs`].filter(Boolean).join(" · ")+(D.some(d=>d.moneda&&+d.montoMoneda>0)?" · en dólares":"");
-  return `<button type="button" class="rf${o.dentro?" rcin":""}" data-a="rdAbrir" data-id="${esc(r.id)}">${o.dentro?"":rcAv(rcNom(r))}<span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(t)}</b><b class="rf-v">${o.v||fmtP(totalRend(r))}</b></span><span class="rf-l"><span class="rf-s">${esc(s)}${o.sinEspera?"":rcEspera(dias,tarde)}${esc(rfSubir(r))}</span>${e?dsEstado(e[0],e[1]):""}</span></span>${ICO.arrow}</button>`}
+  return `<button type="button" class="rf${o.dentro?" rcin":""}" data-a="rdAbrir" data-id="${esc(r.id)}">${o.dentro?"":rcAv(rcNom(r))}<span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(t)}</b><b class="rf-v">${o.v||fmtP(totalRend(r))}</b></span><span class="rf-l"><span class="rf-s">${esc(s)}${o.sinEspera?"":rcEspera(dias,tarde)}${esc(rfSubir(r))}</span>${e&&(e[1]!=="ok"||o.est!==undefined)?dsEstado(e[0],e[1]):""}</span></span>${ICO.arrow}</button>`}
 /* las de una misma persona, juntas: 18 boletas sueltas de una persona son una fila */
 function rcGrupos(L,pre,o={}){const G=new Map();L.forEach(r=>{const k=rcKey(r);if(!G.has(k))G.set(k,[]);G.get(k).push(r)});
   return [...G].map(([k,R])=>{if(R.length<3)return R.map(r=>rcFila(r,o)).join("");
-    const id=pre+k,ab=RC_AB.has(id),E=R.map(rcEst),m=E.filter(e=>e&&e[1]==="mal").length,a=E.filter(e=>e&&e[1]==="av").length,est=m?[`${m} por corregir`,"mal"]:a?[`${a} con avisos`,"av"]:E.every(e=>e&&e[1]==="ok")?["Listas","ok"]:null;
+    const id=pre+k,ab=RC_AB.has(id),E=R.map(rcEst),m=E.filter(e=>e&&e[1]==="mal").length,a=E.filter(e=>e&&e[1]==="av").length,est=m?[`${m} por corregir`,"mal"]:a?[`${a} con avisos`,"av"]:null; /* v314: sin etiqueta, se pueden aprobar */
     const viejo=R.reduce((x,r)=>rdDiasEspera(r)>rdDiasEspera(x)?r:x,R[0]),mm=new Set(R.map(r=>r.periodo)).size===1;
     return `<button type="button" class="rf" data-a="rdRcAb" data-k="${esc(id)}" aria-expanded="${ab}">${rcAv(rcNom(R[0]))}<span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(rcNom(R[0]))}</b><b class="rf-v">${fmtP(R.reduce((s,r)=>s+totalRend(r),0))}</b></span><span class="rf-l"><span class="rf-s">${R.length} rendiciones${mm&&R[0].periodo!==periodoActual()?` · ${esc(rdTituloCorto(Object.assign({},R[0],{n:1})))}`:""}${rcEspera(haceDias(rdDesde2(viejo)),rdDiasEspera(viejo)>=3)}</span>${est?dsEstado(est[0],est[1]):""}</span></span>${rcChev(ab)}</button>${ab?`<div class="rcsub">${R.map(r=>rcFila(r,Object.assign({},o,{dentro:1,mismoMes:mm}))).join("")}</div>`:""}`}).join("")}
 const rcFondo=(f,s,v,est,tarde)=>`<button type="button" class="rf" data-a="rdAbrir" data-id="${esc(f.id)}"><span class="rf-i rev" aria-hidden="true">${SF_ICO}</span><span class="rf-x"><span class="rf-l"><b class="rf-t">${esc((f.persona&&f.persona.nombre)||"")}</b><b class="rf-v">${v}</b></span><span class="rf-l"><span class="rf-s">Fondo · ${esc(sfMotivo(f))}${s?` · ${esc(s)}`:""}</span>${est?dsEstado(est[0],est[1]):""}</span></span>${ICO.arrow}</button>`;
@@ -3034,9 +3180,13 @@ async function rdClick(A,b){
     return true}
   if(A==="rdAbrir"){await flush();const r=REND[b.dataset.id];if(!r)return true;RD_ANT=view==="rdant"||view==="rdhis"?r.id:"";if(RD_ANT)RD_ANTV=view;RC_COLA=((view==="rd"&&rdTab==="cont")||(view==="rdv"&&RC_COLA))&&["enviada","revcont","aprobada"].includes(r.estado)?r.id:""; /* v306 */rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};rdd=null;go("rdv");return true}
   if(A==="rdAbrirDoc"){await flush();const r=REND[b.dataset.id];if(!r)return true;rdv=r;RD_COLA=null;if(!rdv.docs)rdv.docs={};const d=rdv.docs[b.dataset.k];RD_ELIGE=null;rdd=d||null;go(d?"rdd":"rdv");return true} /* v257: desde el resumen, directo al documento */
+  if(A==="rdRmMenu"){if(rdv)rmMenu(rdv);return true} /* v314 */
+  if(A==="rdRvAsi"){if(rdv){const v=b.dataset.v;RV_ASI=v==="doc"?"":rdv.id;render();if(v==="1"){const x=document.querySelector(".rvv .ds-pestanas");if(x)x.scrollIntoView({block:"center"})}}return true}
+  if(A==="rdRvLin"){if(rdv){const k=rdv.id+"|"+b.dataset.i;RV_LIN=RV_LIN===k?"":k;render()}return true}
+  if(A==="rdRvRev"){if(rdv){RV_REV=rdv.id;render()}return true}
   if(A==="rdDoc"){const d=rdv&&rdv.docs[b.dataset.k];if(!d)return true;RD_ELIGE=null;rdd=d;go("rdd");return true}
   if(A==="rdTopeDia"){if(rdv)colHoja(rdv,b.dataset.f);return true} /* v298 */
-  if(A==="rdIrDoc"){await rdIrDoc(b.dataset.k);return true}
+  if(A==="rdIrDoc"){if(b.closest("#rddbar"))rdPasa(rdd);await rdIrDoc(b.dataset.k);return true}
   if(A==="rdVolver"){await flush();RD_ELIGE=null;rdd=null;RD_COLA=null;go("rdv");return true}
   if(A==="rdGuardarBorr"){const r=rdv;if(!r||!editaPersona(r))return true;await flush();const id=r.id,dev=r.estado==="observada"; /* v260: dice que se guardó */
     rdv=null;rdd=null;RD_COLA=null;rdTab="mias";go("rd");toast(dev?"Cambios guardados. Recuerda reenviarla cuando esté lista.":"Rendición guardada como borrador. Puedes seguir cuando quieras.",4500);esperarFotos(id);return true}
@@ -3110,7 +3260,7 @@ async function rdClick(A,b){
     if(f.tagName==="BUTTON"&&f.dataset.a!=="rdIrCampo")setTimeout(()=>f.click(),550);return true}
   if(A==="rdIrCampo"){rdIrCampo(b.dataset.c);return true}
   /* v179 (quien revisa): revisar desde la barra de abajo */
-  if(A==="rdRevIni"){if(!rdv)return true;const D=docsDe(rdv),d=D.find(x=>!x.estadoRev)||D[0];if(d)await rdIrDoc(d.k);return true}
+  if(A==="rdRevIni"){if(!rdv)return true;const D=docsDe(rdv),d=rdv.docs[rdPorHacer(rdv).rev[0]]||D.find(x=>!x.estadoRev)||D[0];if(d)await rdIrDoc(d.k);return true}
   if(A==="rdRevQuitar"){if(!rdd||!rdRevisa(rdv))return true;rdd.estadoRev=undefined;rdd.obsRev="";delete rdd.obsCampo;delete rdd.obsValor;rdTouch();render();return true}
   if(A==="rdRevObs"){if(!rdd||!rdRevisa(rdv))return true;RD_ELIGE=rdd.k;render();const c=document.querySelector(".rdfic.elige");if(c)window.scrollTo({top:c.getBoundingClientRect().top+scrollY-76,behavior:"smooth"});return true}
   if(A==="rdElCancelar"){RD_ELIGE=null;render();return true}
@@ -3121,10 +3271,10 @@ async function rdClick(A,b){
       if(!ok||txt.length<3)return true;d.estadoRev="obs";d.obsRev=txt;RD_ELIGE=null;
       if(campo){d.obsCampo=campo;d.obsValor=rdcValor(r,d,campo)}else{delete d.obsCampo;delete d.obsValor}}
     else{d.estadoRev="ok";d.obsRev="";delete d.obsCampo;delete d.obsValor}
-    rdTouch();const K=docsDe(r).map(x=>x.k),i=K.indexOf(d.k),sig=K.slice(i+1).concat(K.slice(0,i)).find(k=>!r.docs[k].estadoRev);
+    rdTouch();rdPasa(d);const S=rdSigHacer(r,d),sig=S.sig;
     if(sig)await rdIrDoc(sig);
     else{await flush();rdd=null;RD_COLA=null;go("rdv");const nO=docsDe(r).filter(x=>x.estadoRev==="obs").length;
-      toast(nO?`Revisaste todos: ${nO} por corregir. Toca «Devolver» para que ${nO===1?"lo":"los"} corrijan.`:"Revisaste todos los documentos. Ya puedes aprobar.",6000)}
+      toast(nO?`Revisaste todos: ${nO} por corregir. Toca «Devolver» para que ${nO===1?"lo":"los"} corrijan.`:S.mal.length?`${S.mal.length===1?"Queda 1 documento":`Quedan ${S.mal.length} documentos`} por corregir.`:"Revisaste todos los documentos. Ya puedes aprobar.",6000)}
     return true}
   if(A==="rdRev"){if(!rdd||!(puedeJefatura(rdv)||puedeContab(rdv)))return true;rdd.estadoRev=b.dataset.v;if(rdd.estadoRev==="ok"){rdd.obsRev="";delete rdd.obsCampo;delete rdd.obsValor}rdTouch();render();return true}
   /* v115: siempre activo y siempre con comentario para la persona (lo ve en su rendición, en «Para hoy» y en el correo) */
@@ -4236,4 +4386,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="313"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="314"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
