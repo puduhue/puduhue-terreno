@@ -326,6 +326,8 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   kilometraje a mano, eliminar o anular. Si falta adjuntar algo en FinnegansGO, «Adjuntar N archivos» sale abajo antes que «Siguiente».
   «Siguiente» y «Está bien» van al siguiente por corregir o por revisar (`rdPorHacer`, `rdSigHacer`, `RD_PEND`), no al que sigue en la lista.
   En Contabilidad, «N por corregir» cuenta documentos y lo que está listo va sin etiqueta (`rcEst`, `rcFila`). `rdPasosHTML(r,corto)`: corto, sin la frase.
+  Desde la v315, en las filas de dos líneas (`.rf`) la etiqueta (`dsEstado`) va siempre a la derecha, bajo el monto: si el texto es largo,
+  se parte el texto (`.rf-s`, mínimo 116 px) y no baja la etiqueta. En la fila de Contabilidad, los documentos en dólares dicen «US$».
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
