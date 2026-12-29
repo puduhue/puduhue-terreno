@@ -1296,7 +1296,7 @@ async function clClick(A,b){
     if(!(await ask("¿Cerrar la visita?",msg,"Cerrar visita")))return true;
     if(tipoDe(clv)==="visitas"&&!clv.sinCasa&&chItems(clv).length)clv.huespFoto=chOcupantes(clv).map(x=>({nombre:x.nombre,rut:x.rut,vivienda:x.vivienda,desde:x.desde,actaId:x.actaId||"",esta:x.esta,sinActa:x.sinActa})); /* v160 */
     if(clv.reabierta&&VIS["bod-"+clv.id])clv.bodPend=true; /* v162: la copia en el check list de bodega se actualiza (traspasarBodega) */
-    clv.estado="cerrada";clv.cerrada=today();clv.actualizado=new Date().toISOString();if(ME)clv.cerradoPor=yo();await saveVis(clv);
+    clv.estado="cerrada";clv.cerrada=today();clv.actualizado=new Date().toISOString();if(ME)clv.cerradoPor=yo();await saveVis(clv);pdfMarca("vis:"+clv.id); /* v312 */
     const vv=clv,p=clv.predio;exito("Visita cerrada","Los hallazgos quedaron en seguimiento.");esperarFotos(vv.id);clv=null;clPredio=p;go("clp");
     if(DB&&navigator.onLine!==false)clTrasCierre(p,vv);return true}
   if(A==="clAnular"){const v=VIS[b.dataset.id];if(!v||!esAdmin()||v.estado!=="cerrada")return true;
@@ -1381,7 +1381,7 @@ async function clMarcarFoto(v,k,ref){
     if(clv===v){clTouch();clRefreshItem(v,k)}else{v.actualizado=new Date().toISOString();saveVis(v)}schedSync(800)},
     ()=>borrarFotoRef(ref));
 }
-async function clTrasCierre(p,v){try{await new Promise(r=>setTimeout(r,2500));await clXlsx(p,false,tipoDe(v));if(v)await clPdf(v,true)}catch(e){console.warn(e)}}
+async function clTrasCierre(p,v){try{await new Promise(r=>setTimeout(r,2500));await clXlsx(p,false,tipoDe(v));if(v)await pdfsEnCola()}catch(e){console.warn(e)}}
 
 /* ---------- OneDrive: carpetas y Excel ---------- */
 const carpetaVisita=v=>[v.predio,`${v.fecha} Visita ${esc(v.n)}`];
@@ -1558,10 +1558,10 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
     d.text("Texto vigente consultado: D.S. N.º 594/1999, Biblioteca del Congreso Nacional (Ley Chile).",L,y);d.setTextColor(0);y+=6}
   const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});const a=autoriaTxt(v);if(a)d.text(d.splitTextToSize("Registro en la app: "+a.charAt(0).toLowerCase()+a.slice(1),150)[0],15,289);d.setTextColor(0)}
   const name=`Informe_${KV.archivo}_${esc(v.n)}_${v.predio.replace(/\s+/g,"_")}${SEC0?"_"+SEC0.name.replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g,"_"):""}_${fmtD(v.fecha)}.pdf`;
-  if(subir){try{await clSubir(carpetaVisita(v),name,d.output("blob"),"application/pdf",TV)}catch(e){console.warn(e)}return}
+  if(subir){await clSubir(carpetaVisita(v),name,d.output("blob"),"application/pdf",TV);return pdfFotosOk(refs,IM)} /* v312: si falla, queda en la lista (pdfsEnCola) */
   await guardarPDF(d,name,"Informe listo.");
 }
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="311"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="312"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

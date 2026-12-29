@@ -3143,7 +3143,7 @@ async function rdClick(A,b){
     const As=rdAsiento(rdv);if(As.bloq){toast("Hay cosas por corregir en el asiento.");render();return true}
     const nr=As.al.filter(a=>a.n==="r").length;
     if(!(await ask("¿Aprobar la imputación?",`Asiento de ${fmtP(As.debe)} con ${As.lineas.length} líneas${nr?` y ${nr} ${nr===1?"alerta revisada":"alertas revisadas"}`:""}. ${As.pend?`Falta crear en Finnegans: ${As.al.filter(a=>a.n==="p").map(a=>`${a.nombre} (${a.rut})`).join(", ")}; se podrá contabilizar cuando exista.`:"Queda lista para contabilizar en FinnegansGO."} ${rdv.persona&&rdv.persona.nombre?primerNombre(rdv.persona.nombre)+" recibirá un aviso por correo.":""}`,"Aprobar")))return true;
-    D.forEach(d=>{d.estadoRev="ok"});rdv.aprobCont={por:yo(),fecha:today()};if(esPropia(rdv))rdv.aprobCont.propia=true;rdv.asiento={lineas:As.lineas.map(l=>({lado:l.lado,cuenta:l.cuenta,prod:l.prod,part:l.part,centro:l.centro,ter:l.ter,bu:l.bu,monto:l.monto,glosa:l.glosa})),fecha:As.fecha,desc:As.desc,debe:As.debe};rdv.estado="aprobada";rdHist(rdv,rdv.aprobCont.propia?"aprobada por Contabilidad (su propia rendición)":"aprobada por Contabilidad");rdv.actualizado=new Date().toISOString();await saveRend(rdv);const rr=rdv;go("rd");rdAvisar(rr,"aprobada","Imputación aprobada.").catch(e=>console.warn("correo",e));if(DB&&navigator.onLine!==false)setTimeout(()=>rdArchivos(rr),2500);return true}
+    D.forEach(d=>{d.estadoRev="ok"});rdv.aprobCont={por:yo(),fecha:today()};if(esPropia(rdv))rdv.aprobCont.propia=true;rdv.asiento={lineas:As.lineas.map(l=>({lado:l.lado,cuenta:l.cuenta,prod:l.prod,part:l.part,centro:l.centro,ter:l.ter,bu:l.bu,monto:l.monto,glosa:l.glosa})),fecha:As.fecha,desc:As.desc,debe:As.debe};rdv.estado="aprobada";rdHist(rdv,rdv.aprobCont.propia?"aprobada por Contabilidad (su propia rendición)":"aprobada por Contabilidad");rdv.actualizado=new Date().toISOString();await saveRend(rdv);const rr=rdv;go("rd");rdAvisar(rr,"aprobada","Imputación aprobada.").catch(e=>console.warn("correo",e));pdfMarca("rend:"+rr.id); /* v312 */if(DB&&navigator.onLine!==false)setTimeout(()=>rdArchivos(rr,true),2500);return true}
   if(A==="rdReabrir"){if(!puedeContabilizar(rdv))return true;const ex=rdv.exportada;
     if(!(await ask("¿Volver a revisión contable?",`Podrás corregir la imputación y aprobarla de nuevo.${ex?` Ya se exportó a Excel el ${fmtD(ex.fecha)}: si ya está cargada en FinnegansGO, corrígela también allá, porque al aprobarla de nuevo vuelve a salir en el Excel.`:""}`,"Volver a revisión")))return true;
     rdv.estado="revcont";delete rdv.aprobCont;delete rdv.exportada; /* v133 (A-07) */rdHist(rdv,"vuelve a revisión contable",ex?"estaba exportada: "+(ex.archivo||""):"");rdv.actualizado=new Date().toISOString();await saveRend(rdv);render();return true}
@@ -3160,7 +3160,7 @@ async function rdClick(A,b){
   if(A==="rdContabTodas"){if(!esContab())return true;const L=rendVals().filter(r=>!r.anulada&&r.estado==="aprobada"&&r.exportada);if(!L.length)return true;
     if(!(await ask("¿Marcar como contabilizadas?",`${L.length} ${L.length===1?"rendición exportada":"rendiciones exportadas"} a Excel. Hazlo cuando ya estén cargadas en FinnegansGO.`,"Marcar contabilizadas")))return true;
     for(const r of L){r.estado="contabilizada";r.contab={asiento:"",fecha:today(),por:yo()};rdHist(r,"contabilizada");r.actualizado=new Date().toISOString();await saveRend(r)}
-    L.forEach((r,i)=>setTimeout(()=>rdArchivos(r),1500+i*4000)); /* v281: el PDF de cada una, como contabilizada */render();toast(`${L.length} ${L.length===1?"rendición contabilizada":"rendiciones contabilizadas"}.`);return true}
+    L.forEach(r=>pdfMarca("rend:"+r.id)); /* v312 */L.forEach((r,i)=>setTimeout(()=>rdArchivos(r,true),1500+i*4000)); /* v281: el PDF de cada una, como contabilizada */render();toast(`${L.length} ${L.length===1?"rendición contabilizada":"rendiciones contabilizadas"}.`);return true}
   if(A==="rdImpUna"){if(!esContab()||!rdv)return true;const As=rdAsiento(rdv);if(As.bloq){toast("El asiento tiene cosas por corregir.");return true}
     /* v133 (A-07): descargar de nuevo una ya exportada o contabilizada pide confirmar */
     if(rdv.estado==="contabilizada"&&!(await ask("¿Descargar de nuevo?",`Esta rendición ya está contabilizada en FinnegansGO${rdv.contab&&rdv.contab.asiento?` (asiento ${rdv.contab.asiento})`:""}. No la cargues otra vez.`,"Descargar de nuevo")))return true;
@@ -3635,9 +3635,8 @@ function rdFirmaMes(p){const L=rendVals().filter(r=>r&&r.periodo===p).map(r=>[r.
   const t=L.join("\n");let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return L.length+":"+(h>>>0).toString(36)}
 async function rdXlsxUpload(periodo){if(!esContab())return;await rdSubir([periodo],`Rendiciones_${periodo}.xlsx`,new Blob([rdXlsxBuild(periodo)]),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
 /* v281: rearmar el Excel cuando cambia algo del mes pasó a excelesAlDia (index.html), para todos los Excel consolidados */
-async function rdArchivos(r){
-  try{if(Object.values(r.docs||{}).some(d=>(d.foto&&QF[d.foto])||(d.pdf&&QF[d.pdf]))){setTimeout(()=>rdArchivos(r),20000);return}
-    await rdPdf(r,true);
+async function rdArchivos(r,marcada){
+  try{if(!marcada)pdfMarca("rend:"+r.id);await pdfsEnCola(); /* v312: el PDF, por la lista de informes por subir (index.html) */
     await subirExcel("rend:"+r.periodo,false,()=>rdXlsxUpload(r.periodo));
   }catch(e){console.warn("archivos rendición",e)}
 }
@@ -3668,7 +3667,7 @@ async function rdPdf(r,subir){
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(110);doc.text(`Página ${i} de ${n}`,195,289,{align:"right"});const a=autoriaTxt(r);if(a)doc.text(doc.splitTextToSize("Registro en la app: "+a.charAt(0).toLowerCase()+a.slice(1),150)[0],15,289);doc.setTextColor(0)}
   const name=`Rendicion_${r.periodo}_${limpiaNombre(r.persona?r.persona.nombre:"").replace(/\s+/g,"_")}${(r.n||1)>1?"_"+r.n:""}.pdf`;
   if(subir==="blob")return{blob:doc.output("blob"),nombre:name}; /* v182: para adjuntarlo en FinnegansGO */
-  if(subir){try{await rdSubir(carpetaRend(r),name,doc.output("blob"),"application/pdf")}catch(e){console.warn(e)}return}
+  if(subir){await rdSubir(carpetaRend(r),name,doc.output("blob"),"application/pdf");return pdfFotosOk(D.map(d=>d.foto),IM)} /* v312 */
   await guardarPDF(doc,name,"Resumen listo.");
 }
 
@@ -4233,4 +4232,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="311"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="312"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
