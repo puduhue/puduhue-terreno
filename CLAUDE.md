@@ -174,6 +174,9 @@ privado puduhue/puduhue-terreno-herramientas: leer su CLAUDE.md y su README ante
   devuelta, ve el documento que choca con el suyo (N°, fecha, hora, total y foto, nada más de la otra rendición). Cuál es lo busca el
   servidor en su copia; el teléfono no lo elige. Tope de 60 fotos al día por persona. La v243.14 está reservada (sin publicar).
   Desde el v243.16, `/od/rend/dupver` lo usa también la jefatura de esa rendición, solo con la rendición en «enviada» (`dupVisible`).
+  Desde el v243.17, la lista de puntos del Check list (Visitas a predios/_config/Catalogo_check_list.xlsx, un solo archivo para todos los
+  tipos) la lee quien ve cualquiera de los check list (`esListaPuntos` en odmod.js, en `/od/mod/info` y `/od/mod/archivo`). Antes, a quien
+  solo ve Bodegas o Camionetas le daba 403 y la app seguía, sin aviso, con la lista inicial del código. Cambiarla es solo del administrador.
 - «Tamaño de letra» (v295): con Grande, Más grande o Automático agrandado, el zoom va en el contenido (`#app` menos `.foot`, dentro de
   `.foot` y de cada `.modal`; sección v295 de estilos.css), nunca en algo fijo ni en lo que lo contiene: en el iPhone, lo fijo dentro de
   algo con zoom (antes `body`) se corría al bajar. La barra de abajo no lleva zoom (su texto crece con `--letra`).
