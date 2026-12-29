@@ -131,11 +131,12 @@ export function devolucionAuto(r, dups, ahora = Date.now()) {
   if (!ks.length) return null;
   const x = JSON.parse(JSON.stringify(r)), f = new Date(ahora).toISOString();
   const lin = ks.map(k => {
-    const d = x.docs[k], s = dups[k], cu = fechaTxt(s.cuando).slice(0, 5), q = s.mia ? "Ya está en otra rendición tuya" : `Ya lo rindió ${s.persona || "otra persona"}${cu ? " el " + cu : ""}`; /* v233: corto */
+    const d = x.docs[k], s = dups[k], cu = fechaTxt(s.cuando).slice(0, 5), q = s.mia ? "Ya está en otra rendición tuya" : s.estado === "borrador" ? `${s.persona || "Otra persona"} lo tiene en una rendición sin enviar` /* v243.18 */ : `Ya lo rindió ${s.persona || "otra persona"}${cu ? " el " + cu : ""}`; /* v233: corto */
     d.estadoRev = "obs"; d.obsCampo = "folio"; d.obsValor = String(d.folio || ""); d.obsRev = `${q}. Elimínalo.`;
     return `${d.emisor || "Documento"}${d.folio ? " N° " + d.folio : ""}${fechaTxt(d.fecha) ? " del " + fechaTxt(d.fecha) : ""} por ${pesos(d.total)}: ${q}`;
   });
-  const com = `Devuelta automáticamente: ${ks.length === 1 ? "1 documento ya estaba rendido" : ks.length + " documentos ya estaban rendidos"}. ${ks.length === 1 ? "Elimínalo" : "Elimínalos"} y vuelve a enviar.`; /* v233: corto; el detalle va en cada documento */
+  const bor = ks.some(k => dups[k].estado === "borrador" && !dups[k].mia); /* v243.18 */
+  const com = `Devuelta automáticamente: ${ks.length === 1 ? `1 documento ya estaba ${bor ? "en otra rendición" : "rendido"}` : `${ks.length} documentos ya estaban ${bor ? "en otras rendiciones" : "rendidos"}`}. ${ks.length === 1 ? "Elimínalo" : "Elimínalos"} y vuelve a enviar.`; /* v233: corto; el detalle va en cada documento */
   x.devueltaEn = x.estado; x.estado = "observada"; x.comentario = com; x.revisadaPor = SISTEMA;
   delete x.aprobJef; delete x.aprobCont; delete x.huellaDev;
   x.hist = (Array.isArray(x.hist) ? x.hist : []).concat([{ a: "devuelta", por: SISTEMA, fecha: f, nota: com }]);

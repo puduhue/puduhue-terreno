@@ -311,6 +311,10 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   que es otra compra» y «Comparar». Se cierra cuando quien revisa toca «No, es otra» (`noDup2.rev`, y queda en `hist`). No impide aprobar.
   Desde la v311 (servidor v243.16), la jefatura también pide al servidor el documento que choca (`dupPideDoc`: quien rinde o la jefatura
   mientras la rendición espera su aprobación), así que compara con las dos fotos aunque la otra persona no sea de su equipo.
+  Desde la v313 (servidor v243.18), si el otro documento está en una rendición que todavía no se envía, el aviso no dice «ya lo rindió»:
+  dice «<nombre> lo tiene en una rendición sin enviar» (`dupSinEnv`, `dupUnoSin`, `dupBor`; `o.bor` en `dupInfo`), el título «… ya está en otra
+  rendición» y el recuadro «N documentos repetidos». Sigue bloqueando igual. Contabilidad no ve las rendiciones sin enviar, por eso antes
+  parecía un error. La devolución automática del servidor dice lo mismo (`devolucionAuto`).
   Tope de colación (v225; personas desde la v238): `colDia(r,fecha)` suma las colaciones de la persona en esa fecha, de todas sus
   rendiciones; desde la v298 el tope del día es el tope por persona por las personas distintas del día (`colGente`: una boleta sin
   personas es de quien rinde; la misma persona en dos boletas cuenta una vez, por RUT o por nombre). Antes era el de la boleta con
