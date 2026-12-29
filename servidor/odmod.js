@@ -95,6 +95,9 @@ export function revisarTipo(P, correos, quien, tipo, op = {}) {
   const nom = { clv: "el check list de visitas a predios", clb: "el check list de bodegas", clc: "el check list de camionetas" }[k];
   return [p === "ver" ? `en ${nom} solo puede ver` : `no tiene acceso a ${nom}`];
 }
+/* v243.17: la lista de puntos es un solo archivo para todos los check list y está en la carpeta de visitas: la lee quien ve cualquiera
+   de ellos (que vea alguno ya lo revisó `negar`). Antes, a quien solo ve bodegas o camionetas no le llegaban los cambios */
+export const esListaPuntos = (tipo, ruta, nombre) => { const x = MODS.cl.especiales[0]; return tipo === x.tipo && nombre === x.nombre && JSON.stringify(ruta) === JSON.stringify(x.ruta); };
 const clParcial = (P, correos, quien) => !quien.admin && CL_SUB.some(k => permDe(P, k, correos) !== "agregar");
 const TIPOS_VISTOS = new Map(); /* v242: id|eTag → tipo, para no volver a leer un registro oculto */
 async function correosDeQuien(env, correo) {
@@ -243,7 +246,7 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
       const mod = String(b.mod || ""), m = MODS[mod], ruta = b.ruta || [], arch = String(b.nombre || ""), tipo = m && m.tipos ? String(b.tipo || "visitas") : "";
       if (!m || (m.tipos && !m.tipos[tipo]) || !Array.isArray(ruta) || ruta.length > (m.prof || 0) + 1 || !ruta.every(RUTA_OK) || !RUTA_OK(arch)) return json({ error: "Archivo no válido." }, 400);
       const no = await negar(mod, ruta.concat([arch]).join("/")); if (no) return no;
-      if (mod === "cl" && !veTipo(P, correos, quien, tipo)) return json({ error: "No tienes acceso a este check list.", status: 403 }, 403); /* v242 */
+      if (mod === "cl" && !veTipo(P, correos, quien, tipo) && !esListaPuntos(tipo, ruta, arch)) return json({ error: "No tienes acceso a este check list.", status: 403 }, 403); /* v242; v243.17 */
       let p = await raizMod(env, mod, tipo);
       for (const sg of ruta) { const q = await graphApp(env, `/drives/${d}/items/${p}:/${encodeURIComponent(sg)}?$select=id`); if (q.status === 404) return json({ error: "No está.", status: 404 }, 404); if (!q.ok) return json({ error: `No se pudo leer (${q.status}).` }, 502); p = (await q.json()).id; }
       const q = await graphApp(env, `/drives/${d}/items/${p}:/${encodeURIComponent(arch)}?$select=id,eTag,webUrl`);
@@ -256,7 +259,7 @@ export async function rutasModulos(req, env, ctx, url, { correo, json, crudo, au
       const u = await ubicar(env, id); if (!u) return json({ error: "No está.", status: 404 }, 404);
       if (!u.mod || u.it.folder) return json({ error: "No es un archivo de un módulo.", status: 403 }, 403);
       const no = await negar(u.mod, u.segs.concat([u.it.name]).join("/")); if (no) return no;
-      if (u.mod === "cl" && !veTipo(P, correos, quien, u.tipo) && !(u.tipo === "bodega" && veTipo(P, correos, quien, "visitas"))) return json({ error: "No tienes acceso a este check list.", status: 403 }, 403); /* v242 (las fotos de la copia de bodega son de la visita) */
+      if (u.mod === "cl" && !veTipo(P, correos, quien, u.tipo) && !esListaPuntos(u.tipo, u.segs, u.it.name) && !(u.tipo === "bodega" && veTipo(P, correos, quien, "visitas"))) return json({ error: "No tienes acceso a este check list.", status: 403 }, 403); /* v242 (las fotos de la copia de bodega son de la visita) */
       const r = await graphApp(env, `/drives/${d}/items/${id}/content`);
       if (r.status === 404) return json({ error: "No está.", status: 404 }, 404);
       if (!r.ok) return json({ error: `No se pudo leer el archivo (${r.status}).`, status: r.status }, 502);
