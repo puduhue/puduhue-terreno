@@ -407,9 +407,9 @@ async function cbClick(A,b){
     if(!R.cont){toast("No se puede cerrar: no hay productos contados.");return true} /* v136 (M-10) */
     const msg=`${R.cont} de ${R.total} productos contados${R.total-R.cont?`; ${R.total-R.cont} quedan sin contar y saldrán así en el informe`:""}. ${R.dif?`${R.dif} con discrepancia (faltante ${fmtP(Math.abs(R.vf))}, sobrante ${fmtP(R.vs)})`:"Sin discrepancias"}${R.tol?`, ${R.tol} dentro de tolerancia`:""}. Al cerrar ya no se podrá modificar.`;
     if(!(await ask("¿Cerrar el conteo?",msg,"Cerrar conteo")))return true;
-    cbv.estado="cerrado";cbv.cerrado=today();cbv.actualizado=new Date().toISOString();if(ME)cbv.cerradoPor=yo();await saveCont(cbv);
+    cbv.estado="cerrado";cbv.cerrado=today();cbv.actualizado=new Date().toISOString();if(ME)cbv.cerradoPor=yo();await saveCont(cbv);pdfMarca("cont:"+cbv.id); /* v312 */
     const cc=cbv;cbv=null;go("cbb");exito("Conteo cerrado","El informe se guarda en OneDrive.");esperarFotos(cc.id);
-    if(DB&&navigator.onLine!==false)setTimeout(()=>cbSubirArchivos(cc),2500);return true}
+    if(DB&&navigator.onLine!==false)setTimeout(pdfsEnCola,2500);return true}
   if(A==="cbAnular"){const c=CONT[b.dataset.id];if(!c||!esAdmin()||c.estado!=="cerrado")return true;
     const ok=await ask(`¿Anular el conteo ${esc(c.n)} de ${c.bodega}?`,"Quedará tachado, con el motivo y tu nombre. Se puede restaurar.","Anular",true,`<div class="f"><label for="motAn">Motivo</label><input id="motAn" data-obl="3" placeholder="Ej.: conteo de prueba"></div>`);if(!ok)return true;
     const mot=(document.querySelector("#motAn")||{}).value||"";c.anulado={por:yo(),fecha:today(),motivo:mot.trim()};c.actualizado=new Date().toISOString();await saveCont(c);render();toast("Conteo anulado.");return true}
@@ -460,11 +460,10 @@ function cbXlsx(c){
   const w2=XLSX.utils.aoa_to_sheet(res);w2["!cols"]=[{wch:22},{wch:30}];res.forEach((r,i)=>{if(r[0]==="Exactitud"){const ex=w2["B"+(i+1)];if(ex&&typeof ex.v==="number")ex.z="0%"}});XLSX.utils.book_append_sheet(wb,w2,"Resumen");
   return XLSX.write(wb,{bookType:"xlsx",type:"array"});
 }
-async function cbSubirArchivos(c){
-  if(!DB||navigator.onLine===false)return;
-  try{if(Object.values(c.items||{}).some(r=>(r.fotos||[]).some(f=>QF[f]))){setTimeout(()=>cbSubirArchivos(c),20000);return}
-    await cbSubir(carpetaConteo(c),`Conteo_${esc(c.n)}_${limpiaNombre(c.bodega).replace(/\s+/g,"_")}.xlsx`,new Blob([cbXlsx(c)]),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    await cbPdf(c,true)}catch(e){console.warn("archivos conteo",e)}
+async function cbSubirArchivos(c){ /* v312: la llama pdfsEnCola, que vuelve a intentar si falla o si las fotos todavía suben */
+  if(Object.values(c.items||{}).some(r=>(r.fotos||[]).some(f=>QF[f])))return"espera";
+  await cbSubir(carpetaConteo(c),`Conteo_${esc(c.n)}_${limpiaNombre(c.bodega).replace(/\s+/g,"_")}.xlsx`,new Blob([cbXlsx(c)]),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  return cbPdf(c,true)
 }
 async function cbPdf(c,subir){
   if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
@@ -501,10 +500,10 @@ async function cbPdf(c,subir){
   chk(30);y+=14;d.setDrawColor(120);d.line(X+5,y,X+75,y);d.line(X+105,y,X+175,y);d.setFontSize(8.5);d.text(c.responsable||"Responsable del conteo",X+40,y+5,{align:"center"});d.text(c.acompanante||"Bodeguero / administrador",X+140,y+5,{align:"center"});
   const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});const a=autoriaTxt(c);if(a)d.text(d.splitTextToSize("Registro en la app: "+a.charAt(0).toLowerCase()+a.slice(1),150)[0],15,289);d.setTextColor(0)}
   const name=`Informe_conteo_${esc(c.n)}_${limpiaNombre(c.bodega).replace(/\s+/g,"_")}_${fmtD(c.fecha)}.pdf`;
-  if(subir){try{await cbSubir(carpetaConteo(c),name,d.output("blob"),"application/pdf")}catch(e){console.warn(e)}return}
+  if(subir){await cbSubir(carpetaConteo(c),name,d.output("blob"),"application/pdf");return true}
   await guardarPDF(d,name,"Informe listo.");
 }
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_BODEGA=true;
-window.MODV=window.MODV||{};window.MODV["bodega"]="311"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["bodega"]="312"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
