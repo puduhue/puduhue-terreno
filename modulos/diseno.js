@@ -112,5 +112,5 @@ function dsClick(A,b){
   if(A==="dsgFil"){DSG.fil=b.dataset.v;render();return true}
   if(A==="dsgNada")return true;
   return false}
-window.MODV=window.MODV||{};window.MODV["diseno"]="313";
+window.MODV=window.MODV||{};window.MODV["diseno"]="314";
 window.MOD_DISENO=true;
