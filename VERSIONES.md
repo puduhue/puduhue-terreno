@@ -7,6 +7,7 @@ Se agrega una fila en cada publicación (ver CLAUDE.md, «Reglas fijas»).
 
 | Versión | Fecha | Commit | Resumen |
 |---|---|---|---|
+| 312 | 2026-12-29 | [13b93e6](https://github.com/puduhue/puduhue-terreno/tree/13b93e6) | Check list, Control de bodega y Rendiciones: si el informe PDF no alcanzó a subir a OneDrive (la app se cerró antes, no había señal o falló), se vuelve a intentar solo la próxima vez que se abre la app con señal. |
 | 311 | 2026-12-28 | [093eab3](https://github.com/puduhue/puduhue-terreno/tree/093eab3) | Rendiciones: al comparar un posible duplicado, la jefatura ve también el documento de la otra persona (foto, N°, fecha, hora y total), aunque no sea de su equipo, mientras la rendición espera su aprobación (servidor v243.16). |
 | 310 | 2026-12-28 | [2ba69f6](https://github.com/puduhue/puduhue-terreno/tree/2ba69f6) | Rendiciones: si quien rinde dice que un posible duplicado es otra compra, el aviso sigue arriba para la jefatura y Contabilidad, con «Comparar», hasta que lo revisen; queda en el historial quién lo revisó. No impide aprobar. |
 | 309 | 2026-12-28 | [242d4b6](https://github.com/puduhue/puduhue-terreno/tree/242d4b6) | Rendiciones: un solo aviso de documento duplicado, más corto y con la comparación adentro (las dos fotos, N°, fecha, hora y total); se contesta una vez. Quien rinde ve la foto del documento de la otra persona que choca con el suyo (servidor v243.15). Con otro N° u otra hora impresa ya no avisa. |
