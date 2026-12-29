@@ -2731,7 +2731,7 @@ function rcEst(r){
 const rcChev=ab=>`<span class="rcch${ab?" ab":""}" aria-hidden="true">${ICO.arrow}</span>`;
 function rcFila(r,o={}){const n=docsDe(r).length,e=o.est!==undefined?o.est:rcEst(r),nro=o.corta?"":(r.n||1)>1||o.dentro?`N°${r.n||1}`:"",dias=o.dias||haceDias(rdDesde2(r)),tarde=rdDiasEspera(r)>=3,
     mes=r.periodo===periodoActual()?"":rdTituloCorto(Object.assign({},r,{n:1})); /* el mes, solo si no es el actual */
-  const t=o.dentro?rdQue(r):rcNom(r),D=docsDe(r),s=[o.pre||"",o.corta||o.dentro&&o.mismoMes?"":mes,nro,o.corta?"":o.dentro&&n===1&&D[0].fecha?fdF(D[0].fecha):n===1?"1 doc.":`${n} docs`].filter(Boolean).join(" · ")+(D.some(d=>d.moneda&&+d.montoMoneda>0)?" · en dólares":"");
+  const t=o.dentro?rdQue(r):rcNom(r),D=docsDe(r),s=[o.pre||"",o.corta||o.dentro&&o.mismoMes?"":mes,nro,o.corta?"":o.dentro&&n===1&&D[0].fecha?fdF(D[0].fecha):n===1?"1 doc.":`${n} docs`].filter(Boolean).join(" · ")+(D.some(d=>d.moneda&&+d.montoMoneda>0)?" · US$":"");
   return `<button type="button" class="rf${o.dentro?" rcin":""}" data-a="rdAbrir" data-id="${esc(r.id)}">${o.dentro?"":rcAv(rcNom(r))}<span class="rf-x"><span class="rf-l"><b class="rf-t">${esc(t)}</b><b class="rf-v">${o.v||fmtP(totalRend(r))}</b></span><span class="rf-l"><span class="rf-s">${esc(s)}${o.sinEspera?"":rcEspera(dias,tarde)}${esc(rfSubir(r))}</span>${e&&(e[1]!=="ok"||o.est!==undefined)?dsEstado(e[0],e[1]):""}</span></span>${ICO.arrow}</button>`}
 /* las de una misma persona, juntas: 18 boletas sueltas de una persona son una fila */
 function rcGrupos(L,pre,o={}){const G=new Map();L.forEach(r=>{const k=rcKey(r);if(!G.has(k))G.set(k,[]);G.get(k).push(r)});
@@ -4386,4 +4386,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="314"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="315"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

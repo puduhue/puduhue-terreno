@@ -4075,3 +4075,6 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 #app .rvv .rdst{margin:0 0 var(--ds-e3)}#app .rv-fin{background:var(--ds-tonal);color:var(--ds-tinta)}#app .rv-fin em{color:var(--ds-enlace)}
 @media (max-width:359px){#app .accbar .accb .btn{padding-left:8px;padding-right:8px}}#app .accbar.dos .accb{flex-wrap:wrap}
 @media (min-width:1100px){body.conlat #app .rm-ag.una{grid-template-columns:auto;justify-content:start}body.conlat #app .rm-ag.una .ds-btn{width:auto;min-width:220px}}
+
+/* ===== v315: en las filas de Rendiciones, la etiqueta siempre a la derecha; si el texto es largo, baja el texto y no la etiqueta ===== */
+#app .rf-l+.rf-l>.rf-s:not(:last-child){flex:1 1 116px;min-width:0}#app .rf-l+.rf-l>.ds-estado{margin-left:auto}
