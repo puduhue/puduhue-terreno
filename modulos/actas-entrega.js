@@ -792,7 +792,7 @@ function axNombre(a){
   if(a.tipo==="capacitacion")return ["Capacitacion",s(a.tema).slice(0,60),fmtD(a.fecha)].filter(Boolean).join("_")+".pdf";
   return (a.tipo==="vehiculo"?[esDev(a)?"Acta_Devolucion_Vehiculo":"Acta_Vehiculo",s((a.veh||{}).patente),s(a.conductor)]:["Entrega_Activos",s(a.recibe),s(((a.activos||[])[0]||{}).tipo)].map((x,i)=>i===0&&esDev(a)?"Devolucion_Activos":x)).concat([fmtD(a.fecha)]).filter(Boolean).join("_")+".pdf";
 }
-async function axImgs(a){const rf=[];for(const r of Object.values(a.items||{}))for(const f of (r.fotos||[]))if(!String(f).startsWith("p:"))rf.push(f);const IM=await pdfImgs(rf,true); /* v248 */
+async function axImgs(a,avisar){const rf=[];for(const r of Object.values(a.items||{}))for(const f of (r.fotos||[]))if(!String(f).startsWith("p:"))rf.push(f);const IM=await pdfImgs(rf,avisar); /* v248; v317: al subirlo solo, sin avisos */
   if(a.tipo==="capacitacion")for(const [k,f] of Object.entries(a.firmas||{}))if(f&&f.img)IM["firma:"+k]=await capFirmaChica(f.img);return IM}
 /* v109: en el registro de capacitaciones van muchas firmas; para el PDF se recortan los márgenes vacíos (la firma se ve más
    grande en su celda) y se achican a 360 × 120 px como máximo: 30 firmas a 600 px pesaban más de 20 MB */
@@ -805,14 +805,15 @@ async function capFirmaChica(src){try{const im=await new Promise((ok,no)=>{const
 async function axDescargar(a){
   if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
   prepAx(a);toast("Preparando el PDF…");await flush();
-  let doc;try{doc=buildAx(a,await axImgs(a))}catch(e){console.error(e);toast("No se pudo generar el PDF.");return}
-  await guardarPDF(doc,axNombre(a),"PDF listo.");
+  if(a.estado==="cerrada"&&await pdfGuardado(a,{mod:"ax",ruta:carpetaActa(a),nombre:axTitulo(a)+".pdf"},axNombre(a),"PDF listo."))return; /* v317 */
+  let doc,IM;try{doc=buildAx(a,IM=await axImgs(a,true))}catch(e){console.error(e);toast("No se pudo generar el PDF.");return}
+  await guardarPDF(doc,axNombre(a),"PDF listo.",IM);
 }
 /* Al cerrar: el PDF queda en la carpeta del acta en OneDrive */
 async function subirPDFsAx(a){
   if(!DB||navigator.onLine===false||!window.jspdf)return;
   try{prepAx(a);if(Object.values(a.items||{}).some(r=>(r.fotos||[]).some(f=>QF[f])))return;
-    const d=buildAx(a,await axImgs(a));await actaSubir(a,null,axTitulo(a)+".pdf",d.output("blob"),"application/pdf");
+    const IM=await axImgs(a,false),d=pdfSello(buildAx(a,IM),a,pdfFotosOk(Object.keys(IM),IM)===true);await actaSubir(a,null,axTitulo(a)+".pdf",d.output("blob"),"application/pdf");
     a.pdfs=new Date().toISOString();if(a.anulada)a.pdfsAnul=a.pdfs;else delete a.pdfsAnul;LOCAL[a.id]=a;await localPut(a);schedSync(500);
   }catch(e){console.warn("pdf acta",e)}
 }
@@ -854,4 +855,4 @@ function axXlsx(tipo,manual){return subirExcel("ax:"+tipo,manual,()=>axXlsxUploa
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_ACTAS_ENTREGA=true;
-window.MODV=window.MODV||{};window.MODV["actas-entrega"]="316"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["actas-entrega"]="317"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

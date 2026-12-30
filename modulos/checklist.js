@@ -1584,9 +1584,11 @@ async function clXlsxUpload(p,tipo){tipo=tipo||"visitas";
 function clXlsx(p,manual,tipo){tipo=tipo||"visitas";return subirExcel(tipo+":"+p,manual,()=>clXlsxUpload(p,tipo))}
 
 /* ---------- Informe PDF de la visita ---------- */
+const clPdfNombre=(v,S)=>`Informe_${CLK[tipoDe(v)].archivo}_${esc(v.n)}_${v.predio.replace(/\s+/g,"_")}${S?"_"+S.name.replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g,"_"):""}_${fmtD(v.fecha)}.pdf`;
 async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del resumen (solo esa) */
   if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
   await flush();if(!subir)toast("Preparando el informe…");
+  if(!subir&&!sec&&v.estado==="cerrada"){const n=clPdfNombre(v);if(await pdfGuardado(v,{mod:"cl",tipo:tipoDe(v),ruta:carpetaVisita(v),nombre:n},n,"Informe listo."))return;toast("Preparando el informe…")} /* v317 */
   const TV=tipoDe(v),KV=CLK[TV];const prev=visitaAnterior(v),H=hallazgos(v.predio,TV);
   const SEC0=sec?seccionesDe(TV,itemsDe(v)).find(x=>x.name===sec)||null:null; /* v241 */
   const ITV=SEC0?itemsDe(v).filter(SEC0.f):itemsDe(v);
@@ -1717,11 +1719,12 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
     titulo("Referencia normativa y aclaración sobre baños mixtos");d.setFont("helvetica","normal");d.setFontSize(8.5);d.setTextColor(60);const nl=d.splitTextToSize(CH_NOTA,W);chk(nl.length*3.8+8);d.text(nl,L,y,{lineHeightFactor:1.25});y+=nl.length*3.8+3;
     d.text("Texto vigente consultado: D.S. N.º 594/1999, Biblioteca del Congreso Nacional (Ley Chile).",L,y);d.setTextColor(0);y+=6}
   const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});const a=autoriaTxt(v);if(a)d.text(d.splitTextToSize("Registro en la app: "+a.charAt(0).toLowerCase()+a.slice(1),150)[0],15,289);d.setTextColor(0)}
-  const name=`Informe_${KV.archivo}_${esc(v.n)}_${v.predio.replace(/\s+/g,"_")}${SEC0?"_"+SEC0.name.replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g,"_"):""}_${fmtD(v.fecha)}.pdf`;
-  if(subir){await clSubir(carpetaVisita(v),name,d.output("blob"),"application/pdf",TV);return pdfFotosOk(refs,IM)} /* v312: si falla, queda en la lista (pdfsEnCola) */
-  await guardarPDF(d,name,"Informe listo.");
+  const name=clPdfNombre(v,SEC0);
+  if(subir){pdfSello(d,v,pdfFotosOk(refs,IM)===true); /* v317 */
+    await clSubir(carpetaVisita(v),name,d.output("blob"),"application/pdf",TV);return pdfFotosOk(refs,IM)} /* v312: si falla, queda en la lista (pdfsEnCola) */
+  await guardarPDF(d,name,"Informe listo.",IM);
 }
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="316"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="317"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

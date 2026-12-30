@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QMNeVS7Wdcd52RUrmaE9ovbWyhosgeczggKl5FBKJF4=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yUnmIV5B7Wg1rOZ+XQUgI86IWXRMTfyf7lQE6IEoF0Y=' 'sha256-jjPGXK+1Dt8olGRwzHISU6pWiiteF+f1zqnd44JxY/M=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://graph.microsoft.com https://login.microsoftonline.com https://login.microsoft.com https://login.windows.net https://*.sharepoint.com https://*.svc.ms https://*.1drv.com https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev https://puduhue-lecheria.benjaminbarrientoscardenas.workers.dev; frame-src 'self' https://login.microsoftonline.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Puduhue Terreno</title>
 <link rel="manifest" href="manifest.json">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Puduhue Terreno">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#17375E">
-<link rel="stylesheet" href="estilos.css?v=316">
+<link rel="stylesheet" href="estilos.css?v=317">
 </head>
 <body>
 <div id="app"><div class="splash" role="status" aria-label="Abriendo Puduhue Terreno"><img src="icon-192.png" alt="" width="88" height="88"><span>Puduhue Terreno</span></div></div>
@@ -24,7 +24,7 @@
 <script src="lib/jspdf-2.5.1/jspdf.umd.min.js"></script>
 <script src="lib/marca-puduhue-2/marcas.js"></script>
 <script>
-const APP_VER="316";
+const APP_VER="317";
 const WORKER="https://puduhue-terreno.benjaminbarrientoscardenas.workers.dev";
 const PWA=true;
 const LOGO_R=420/380; /* v101: MARCA, MARCA_HZ y LOGO están en lib/marca-puduhue-2/marcas.js (v184: MARCA_HZ con el símbolo a color) */
@@ -233,6 +233,7 @@ document.addEventListener("click",e=>{try{if(matchMedia("(prefers-reduced-motion
   const d=t.dataset,sel=".seg button"+["a","k","e","v","t"].filter(x=>d[x]!=null).map(x=>`[data-${x}="${CSS.escape(d[x])}"]`).join("");
   setTimeout(()=>{const n=document.querySelector(sel);if(n&&n.getAttribute("aria-pressed")==="true"){n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop")}},30)}catch(er){}},true);
 let toastT;function toast(m,ms){let t=$(".toast");if(!t){t=document.createElement("div");t.className="toast";t.setAttribute("role","status");document.body.appendChild(t)}t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),ms||3200)}
+function toastFin(){document.querySelectorAll(".toast").forEach(x=>x.remove());clearTimeout(toastT)} /* v317 */
 /* Ventana de confirmación propia (el confirm() del navegador está bloqueado dentro de la app) */
 function ask(title,msg,ok,danger,extraHTML,cancelar){
   return new Promise(res=>{
@@ -2650,20 +2651,24 @@ async function moverFoto(k,ref,nk){
   touch();const keep=window.scrollY;render();window.scrollTo(0,keep);
   const it=ITEMS.find(i=>i.k===nk);toast(`Foto movida a ${SECC[it.s].t}: ${it.n}.`+(dst.v?"":" Recuerda marcar su estado."));
 }
-async function esperarFoto(ref,ms){if(!ref.startsWith("a:")||FOTO[ref])return;pedirFoto(ref);const t0=Date.now();while(!FOTO[ref]&&!LOST[ref]&&Date.now()-t0<ms){await new Promise(r=>setTimeout(r,150))}}
+async function esperarFoto(ref,ms){if(!ref.startsWith("a:")||FOTO[ref])return;pedirFoto(ref);const t0=Date.now();let n=0;
+  while(!FOTO[ref]&&!LOST[ref]&&Date.now()-t0<ms){await new Promise(r=>setTimeout(r,150));
+    /* v317: si falló (ya no se está pidiendo y no llegó), se vuelve a pedir dos veces; antes se esperaba el tiempo completo sin pedirla de nuevo */
+    if(!PIDIENDO[ref]&&!FOTO[ref]&&!LOST[ref]){if(++n>2||!DB||navigator.onLine===false)return;await new Promise(r=>setTimeout(r,n*700));pedirFoto(ref)}}}
 async function pdfImg(ref){
-  try{await esperarFoto(ref,20000);const im=await loadImg(fotoSrc(ref));let w=im.naturalWidth,h=im.naturalHeight;const s=Math.min(1,1100/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+  try{await esperarFoto(ref,20000);if(ref.startsWith("a:")&&!FOTO[ref])return null; /* v317 */const im=await loadImg(fotoSrc(ref));let w=im.naturalWidth,h=im.naturalHeight;const s=Math.min(1,1100/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
     const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);return{data:c.toDataURL("image/jpeg",0.8),w,h}}catch(e){return null}
 }
 /* v248: las fotos de un informe, de a 4 a la vez y con tope total; avisar = muestra el avance (al descargar, no al subir solo) */
 async function pdfImgs(refs,avisar,max){const L=[...new Set([...(refs||[])].filter(Boolean))],IM={},t0=Date.now(),tope=max||60000;let hechas=0,falta=0;
-  const pend=L.filter(r=>!FOTO[r]);if(avisar&&pend.length>2)toast(`Bajando las fotos: 0 de ${L.length}…`,tope);
+  const pend=L.filter(r=>!FOTO[r]),cuenta=avisar&&pend.length>2;if(cuenta)toast(`Bajando las fotos: 0 de ${L.length}…`,tope);
   let i=0;const uno=async()=>{while(i<L.length){const r=L[i++];if(Date.now()-t0>tope){IM[r]=null;falta++;continue}
       IM[r]=await Promise.race([pdfImg(r),new Promise(res=>setTimeout(()=>res(null),Math.max(1000,tope-(Date.now()-t0))))]);if(!IM[r])falta++;hechas++;
-      if(avisar&&pend.length>2)toast(`Bajando las fotos: ${hechas} de ${L.length}…`,tope)}};
+      if(cuenta)toast(`Bajando las fotos: ${hechas} de ${L.length}…`,tope)}};
   await Promise.all([uno(),uno(),uno(),uno()]);
-  if(avisar&&falta)toast(falta===1?"Una foto no se pudo bajar: el informe va sin ella (está en OneDrive).":`${falta} fotos no se pudieron bajar: el informe va sin ellas (están en OneDrive).`,6000);
+  if(avisar&&falta)toast(fotosFaltanTxt(falta),6000);else if(cuenta)toast("Preparando el informe…"); /* v317: el aviso de las fotos no se queda */
   return IM}
+const fotosFaltanTxt=n=>n===1?"Una foto no se pudo bajar: el informe va sin ella (está en OneDrive).":`${n} fotos no se pudieron bajar: el informe va sin ellas (están en OneDrive).`;
 /* ---------- PDF ---------- */
 function pdfKit(d){
   const L=15,W=180,C={band:[141,179,226],head:[221,235,247]};
@@ -2910,25 +2915,53 @@ function nombreArchivo(a){
   const s=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"");
   return ["Acta",a.tipo==="entrega"?"Entrega":"Devolucion",s(predioDe(a)),s(a.vivienda),s(a.trabajador),fmtD(a.fecha)].filter(Boolean).join("_")+".pdf";
 }
-async function guardarPDF(doc,name,ok){
-  const blob=doc.output("blob");
+/* IM (v317): las fotos del informe; si alguna no se pudo bajar, el aviso final lo dice */
+async function guardarPDF(doc,name,ok,IM){const f=IM?Object.values(IM).filter(x=>x===null).length:0;return guardarBlobPDF(doc.output("blob"),name,f?`${ok} ${fotosFaltanTxt(f)}`:ok)}
+async function guardarBlobPDF(blob,name,ok){
+  toastFin(); /* v317: «Bajando las fotos…» no queda encima ni después */
   if(DL){try{await DL.save({filename:name,data:blob});toast(ok)}catch(e){if(e&&e.code==="declined")return;toast(e&&e.code==="rate_limited"?"Espera un momento y vuelve a intentar.":"No se pudo descargar el archivo.")}}
   else{
     /* iPhone/Android: en vez de abrir el PDF como página, se ofrece el menú Compartir (Guardar en Archivos, WhatsApp, correo, imprimir) */
     try{const file=new File([blob],name,{type:"application/pdf"});
       if(!ESCRITORIO()&&navigator.canShare&&navigator.canShare({files:[file]})){compartirListo(file,ok,"PDF listo","Toca Compartir y elige <b>Guardar en Archivos</b>, WhatsApp, correo o Imprimir.","Compartir PDF");return}}catch(e){}
-    doc.save(name);
+    bajarBlob(blob,name);toast(ok.replace(/\blisto\./,"descargado.").replace(/\blista\./,"descargada.").replace(/(descargad[oa]\.)/,"$1 Está en Descargas."),6000);
   }
+}
+/* ---------- v317: el informe que ya está guardado en OneDrive ----------
+   En una visita o un acta cerrada, el informe ya se subió al cerrar: se baja ese archivo, sin volver a bajar las fotos. Solo si corresponde a lo que
+   hay en el registro: el PDF lleva una huella del contenido (pdfSello). Los de antes de la v317 no la tienen: vale si se hizo después del último
+   cambio, con 15 minutos de margen (las fotos que suben después de cerrar cuentan como cambio), sin margen si se anuló o se reabrió. */
+function pdfHuella(o){const NO=/^(id|actualizado|modificadoPor|fotoUrl|pdfs|pdfsAnul|bodPend|_.*)$/;
+  const v=x=>Array.isArray(x)?"["+x.map(v).join()+"]":x&&typeof x==="object"?"{"+Object.keys(x).filter(k=>!NO.test(k)&&x[k]!==undefined).sort().map(k=>k+":"+v(x[k])).join()+"}"
+    :typeof x==="string"&&/^[ap]:[\w-]{4,}$/.test(x)?"foto":String(JSON.stringify(x)); /* una foto cambia de nombre al subir */
+  const t=v(JSON.parse(JSON.stringify(o||{})));let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return t.length.toString(36)+(h>>>0).toString(36)}
+/* entero: si el informe lleva todas sus fotos; si no, no se usa como guardado */
+function pdfSello(d,o,entero){try{d.setProperties({keywords:"pdh-"+(entero?"":"sinfotos-")+pdfHuella(o)})}catch(e){}return d}
+async function pdfVale(blob,o){const t=new TextDecoder("latin1").decode(await blob.arrayBuffer());if(!t.startsWith("%PDF"))return false;
+  const s=/\/Keywords \((pdh-[\w-]+)\)/.exec(t);if(s)return s[1]==="pdh-"+pdfHuella(o);
+  const c=/\/CreationDate \(D:(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(?:([+-]\d\d)'(\d\d)'|Z)?/.exec(t),u=Date.parse(o.actualizado||"");if(!c||!u||t.includes("Las fotos no se pudieron cargar"))return false;
+  const hecho=Date.parse(`${c[1]}-${c[2]}-${c[3]}T${c[4]}:${c[5]}:${c[6]}${c[7]?c[7]+":"+c[8]:"Z"}`);
+  return hecho+999>=u-(o.anulada||(o.reabierta||[]).length?0:9e5)}
+/* donde: {mod, tipo, ruta, nombre} del archivo en OneDrive. Devuelve true si se entregó; false = hay que armarlo */
+async function pdfGuardado(o,donde,name,ok){
+  if(!DB||navigator.onLine===false)return false;
+  const tope=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:"lento"}),ms))]);
+  try{toast("Bajando el informe…",30000);const x=await tope(odPedir("/od/mod/info",donde),8000),b=await tope(odArchivoMod(x.id).then(r=>r.blob()),20000);
+    if(!(await pdfVale(b,o)))return false;
+    await guardarBlobPDF(b.type==="application/pdf"?b:new Blob([b],{type:"application/pdf"}),name,ok);return true}
+  catch(e){console.warn("informe guardado",(e&&(e.code||e.message))||e);return false}
 }
 function prepActa(a){if(!a.firmas)a.firmas={};normFirmas(a);if(!a.obs)a.obs=["","",""];if(!a.items)a.items={};return a}
 async function descargarGeneral(a){
   if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
   prepActa(a);toast("Preparando el informe general…");await flush();
+  const name=nombreArchivo(a).replace(/^Acta_/,"Informe_general_"),ok="Informe general listo.";
+  if(a.estado==="cerrada"&&await pdfGuardado(a,{mod:"ax",ruta:carpetaActa(a),nombre:"Informe general.pdf"},name,ok))return; /* v317 */
   const refs=new Set();Object.values(a.items||{}).forEach(r=>(r.fotos||[]).forEach(f=>{if(!f.startsWith("p:"))refs.add(f)}));
   if(a.tipo==="devolucion"&&a.entregaId)ITEMS.forEach(i=>antesFotos(a,i.k).forEach(f=>refs.add(f)));
   const IM=await pdfImgs(refs,true); /* v248 */
   let doc;try{doc=buildGeneral(a,IM)}catch(e){console.error(e);toast("No se pudo generar el informe.");return}
-  await guardarPDF(doc,nombreArchivo(a).replace(/^Acta_/,"Informe_general_"),"Informe general listo.");
+  await guardarPDF(doc,name,ok,IM);
 }
 async function descargarActa(a){
   if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
@@ -3232,7 +3265,7 @@ async function compartirBlob(blob,name,msg,segs,op){
   let file=null;try{file=new File([blob],name,{type:blob.type})}catch(e){}
   const share=!!(file&&navigator.canShare&&(()=>{try{return navigator.canShare({files:[file]})}catch(e){return false}})());
   if(DL&&!nube){try{await DL.save({filename:name,data:blob});tomar();toast(msg)}catch(e){if(!e||e.code!=="declined")toast("No se pudo descargar el archivo.")}return}
-  let subida=null;const subir=()=>subida||(subida=rdSubir(segs,name,blob,blob.type).catch(e=>{subida=null;throw e}));
+  toastFin(); /* v317 */let subida=null;const subir=()=>subida||(subida=rdSubir(segs,name,blob,blob.type).catch(e=>{subida=null;throw e}));
   const m=document.createElement("div");m.className="modal";
   m.innerHTML=`<div class="sheet" role="alertdialog" aria-modal="true" aria-label="Archivo listo"><h3>Archivo listo</h3><p>${esc(msg)}</p><p class="note" style="margin:-4px 0 10px;word-break:break-all">${esc(name)}</p>
     <div class="btns" style="flex-direction:column;align-items:stretch">
@@ -3254,7 +3287,7 @@ async function compartirBlob(blob,name,msg,segs,op){
       catch(err){if(w)w.close();console.warn(err);nota("No se pudo guardar en OneDrive ("+esc(errMsg(err))+"). Usa <b>Descargar</b>.")}return}
   });
 }
-function compartirListo(file,msg,titulo,texto,boton,onOk){
+function compartirListo(file,msg,titulo,texto,boton,onOk){toastFin(); /* v317 */
   const m=document.createElement("div");m.className="modal";
   m.innerHTML=`<div class="sheet" role="alertdialog" aria-modal="true" aria-label="${esc(titulo||"Archivo listo")}"><h3>${esc(titulo||"Archivo listo")}</h3><p>${esc(msg)} ${texto||"Envíalo por correo o WhatsApp, o guárdalo en Archivos, y cárgalo en la app en línea con <b>Importar actas desde archivo</b>."}</p><div class="btns"><button class="btn" data-m="no">Cerrar</button><button class="btn pri" data-m="yes" style="flex:1">${esc(boton||"Compartir archivo")}</button></div></div>`;
   document.body.appendChild(m);document.body.style.overflow="hidden";
@@ -3428,7 +3461,7 @@ async function subirPDFsActa(a){
     if([...refs].some(f=>QF[f]))return; /* todavía hay fotos por subir: se intenta de nuevo cuando terminen */
     const IM=await pdfImgs(refs,false); /* v248 */
     const d1=buildActa(a);await actaSubir(a,null,"Acta.pdf",d1.output("blob"),"application/pdf");
-    const d2=buildGeneral(a,IM);await actaSubir(a,null,"Informe general.pdf",d2.output("blob"),"application/pdf");
+    const d2=pdfSello(buildGeneral(a,IM),a,pdfFotosOk(refs,IM)===true);await actaSubir(a,null,"Informe general.pdf",d2.output("blob"),"application/pdf");
     a.pdfs=new Date().toISOString();if(a.anulada)a.pdfsAnul=a.pdfs;else delete a.pdfsAnul;LOCAL[a.id]=a;await localPut(a);schedSync(500);
   }catch(e){console.warn("pdf acta",e)}
 }
@@ -4216,12 +4249,12 @@ async function buscarUpdate(manual){
   finally{UPD_CHECKING=false}
 }
 </script>
-<script src="modulos/checklist.js?v=316"></script>
-<script src="modulos/bodega.js?v=316"></script>
-<script src="modulos/rendiciones.js?v=316"></script>
-<script src="modulos/actas-entrega.js?v=316"></script>
-<script src="modulos/ordena.js?v=316"></script>
-<script src="modulos/diseno.js?v=316"></script>
+<script src="modulos/checklist.js?v=317"></script>
+<script src="modulos/bodega.js?v=317"></script>
+<script src="modulos/rendiciones.js?v=317"></script>
+<script src="modulos/actas-entrega.js?v=317"></script>
+<script src="modulos/ordena.js?v=317"></script>
+<script src="modulos/diseno.js?v=317"></script>
 <script>
 /* v102: arranque. Va después de los módulos (modulos/*.js), para que todo el código esté cargado al iniciar. */
 const MOD_OK=["MOD_CHECKLIST","MOD_BODEGA","MOD_RENDICIONES","MOD_ACTAS_ENTREGA","MOD_ORDENA","MOD_DISENO"].every(k=>window[k]===true); /* v103: todos los módulos; v268: Ordeña; v274: sistema de diseño */

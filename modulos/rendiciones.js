@@ -3822,7 +3822,7 @@ async function rdPdf(r,subir){
   const name=`Rendicion_${r.periodo}_${limpiaNombre(r.persona?r.persona.nombre:"").replace(/\s+/g,"_")}${(r.n||1)>1?"_"+r.n:""}.pdf`;
   if(subir==="blob")return{blob:doc.output("blob"),nombre:name}; /* v182: para adjuntarlo en FinnegansGO */
   if(subir){await rdSubir(carpetaRend(r),name,doc.output("blob"),"application/pdf");return pdfFotosOk(D.map(d=>d.foto),IM)} /* v312 */
-  await guardarPDF(doc,name,"Resumen listo.");
+  await guardarPDF(doc,name,"Resumen listo.",IM); /* v317 */
 }
 
 /* ---------- v254: «Resumen» para jefaturas en el computador (Benja, 01-12-2026) ----------
@@ -4387,4 +4387,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="316"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="317"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
