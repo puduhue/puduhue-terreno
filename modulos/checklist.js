@@ -599,13 +599,21 @@ function renderCL(){
    Pantalla «clrk» (desde el inicio del Check list y desde cada lista), informe PDF y Excel. Las visitas anuladas y las que
    siguen en curso no cuentan. */
 let rkTipo="visitas",rkPer="todo",rkVolver="clHub",clPVolver=null,rkMD="",rkMH="";
+/* v316 (Benja, 30-12-2026): Lechería y Crianza por separado. Crianza son estos cuatro predios; los demás son Lechería. */
+const RK_GRUPOS=[["lecheria","Lechería"],["crianza","Crianza"]],RK_CRIANZA=["cadenasso crianza","san miguel","coipomo","san francisco"];
+/* predios sin bodega propia: en Consolidado su nota sale solo de sus otras secciones */
+const RK_SIN_BODEGA=[];
+let rkGrupo="lecheria";
+const rkGrupoDe=u=>RK_CRIANZA.includes(hzNorm(u))?"crianza":"lecheria",rkGrupoNom=g=>(RK_GRUPOS.find(x=>x[0]===g)||["",""])[1];
+const rkVolNom=()=>{const k=Object.values(CLK).find(x=>x.act===rkVolver);return k?clNom(k.tipo):"Check list"};
+const rkConGrupo=t=>t!=="camionetas",rkG=t=>rkConGrupo(t)?rkGrupo:""; /* las camionetas no son de un predio: sin separar */
 /* período: [clave, texto largo, texto del botón]; «Meses» (pedido de Benja): de un mes a otro, elegidos en dos listas */
 const RK_PER=[["todo","Desde el inicio","Todo"],["anio","Este año","Este año"],["90","Últimos 90 días","90 días"],["meses","Elegir meses","Meses"]];
 const RK_MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const rkMesTxt=k=>RK_MES[+k.slice(5,7)-1]+" "+k.slice(0,4);
 /* meses que se pueden elegir: desde el de la primera visita cerrada de ese check list hasta el mes actual */
 function rkMesesDisp(tipo){
-  const f=Object.values(VIS).filter(v=>v&&!v.anulada&&v.estado==="cerrada"&&tipoDe(v)===tipo&&/^\d{4}-\d\d/.test(String(v.fecha||""))).map(v=>String(v.fecha).slice(0,7)).sort();
+  const f=Object.values(VIS).filter(v=>v&&!v.anulada&&v.estado==="cerrada"&&(tipo==="cons"?["visitas","bodega"].includes(tipoDe(v)):tipoDe(v)===tipo)&&/^\d{4}-\d\d/.test(String(v.fecha||""))).map(v=>String(v.fecha).slice(0,7)).sort();
   const b=today().slice(0,7);let a=f[0]&&f[0]<b?f[0]:b;const L=[];
   while(a<=b&&L.length<240){L.push(a);let y=+a.slice(0,4),m=+a.slice(5,7)+1;if(m>12){m=1;y++}a=`${y}-${String(m).padStart(2,"0")}`}
   return L}
@@ -618,8 +626,9 @@ function rkRango(per,tipo){
   return{desde:"",hasta:""}}
 const rkPerTxt=(per,R)=>{const g=R&&R.rg||{};return per==="anio"?`Año ${today().slice(0,4)}`:per==="90"?"Últimos 90 días":per==="meses"&&g.md?(g.md===g.mh?rkMesTxt(g.md):`De ${rkMesTxt(g.md)} a ${rkMesTxt(g.mh)}`):`Desde el inicio${R&&R.desde?` (${fmtD(R.desde)})`:""}`};
 const rkNum=x=>x===null||x===undefined?"–":(Math.round(x*10)/10).toLocaleString("es-CL",{minimumFractionDigits:1,maximumFractionDigits:1});
-const rkTipos=()=>clHubVer().map(x=>x[0]);
-const RK_CORTO={visitas:"Predios",bodega:"Bodegas",camionetas:"Camionetas",huespedes:"Casas"};
+/* v316: «Consolidado» junta Visitas a predios y Bodegas: solo para quien ve los dos */
+const rkTipos=()=>{const T=clHubVer().map(x=>x[0]);return T.includes("visitas")&&T.includes("bodega")?["cons",...T]:T};
+const RK_CORTO={cons:"Consolidado",visitas:"Predios",bodega:"Bodegas",camionetas:"Camionetas",huespedes:"Casas"};
 const rkFc=f=>{const t=fmtD(f);return t.length===10?t.slice(0,6)+t.slice(8):t}; /* 19-11-26 */
 const rkFcH=f=>`<span class="rknw">${esc(rkFc(f))}</span>`; /* en pantalla, sin cortar la fecha en el guion */
 const RK_ICO=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5.5a4 4 0 0 1-8 0V4z"/><path d="M8 6.5H5.2v1.2A3.3 3.3 0 0 0 8.4 11M16 6.5h2.8v1.2a3.3 3.3 0 0 1-3.2 3.3M12 13.5V17M9 20h6M10 17h4v3h-4z"/></svg>`;
@@ -630,10 +639,11 @@ function rkUnidad(u,tipo,rg){
   return{u,vis:L,s,n,acc:n?s/n*100:null,ult,ant,pri,dif:ult&&ant?ult.pct-ant.pct:null,mejora:ult&&pri&&C.length>1?ult.pct-pri.pct:null,
     mejor:C.length?Math.max(...C.map(x=>x.pct)):null,peor:C.length?Math.min(...C.map(x=>x.pct)):null,ha:abiertos(u,tipo).length};
 }
-function rkDatos(tipo,per){
+function rkDatos(tipo,per,grupo){ /* v316: grupo («lecheria» o «crianza»); sin grupo, todos */
+  if(tipo==="cons")return rkConsDatos(per,grupo);
   const rg=rkRango(per,tipo),U=new Set(unidadesCL(tipo));
   Object.values(VIS).forEach(v=>{if(v&&!v.anulada&&v.estado==="cerrada"&&tipoDe(v)===tipo&&v.predio)U.add(v.predio)});
-  const all=[...U].map(u=>rkUnidad(u,tipo,rg));
+  const all=[...U].filter(u=>!grupo||rkGrupoDe(u)===grupo).map(u=>rkUnidad(u,tipo,rg));
   const con=all.filter(x=>x.acc!==null).sort((a,b)=>(b.acc-a.acc)||((b.ult?b.ult.pct:0)-(a.ult?a.ult.pct:0))||a.u.localeCompare(b.u,"es"));
   let pos=0,prev=null;con.forEach((x,i)=>{const r=Math.round(x.acc*10);if(r!==prev){pos=i+1;prev=r}x.pos=pos});
   const sin=all.filter(x=>x.acc===null).map(x=>x.u).sort((a,b)=>a.localeCompare(b,"es"));
@@ -642,13 +652,86 @@ function rkDatos(tipo,per){
   const meses=Object.values(M).sort((a,b)=>a.k.localeCompare(b.k)).map(m=>Object.assign(m,{pct:m.n?m.s/m.n*100:null}));
   const fechas=V.map(v=>v.fecha).filter(Boolean).sort();
   const mej=con.filter(x=>x.mejora!==null&&x.mejora>0).sort((a,b)=>b.mejora-a.mejora)[0]||null;
-  return{tipo,per,rg,con,sin,gen:N?S/N*100:null,nv:V.length,V,meses,desde:fechas[0]||"",hasta:fechas[fechas.length-1]||"",mej,
+  return{tipo,per,rg,grupo:grupo||"",con,sin,gen:N?S/N*100:null,nv:V.length,V,meses,desde:fechas[0]||"",hasta:fechas[fechas.length-1]||"",mej,
     bajo:con.filter(x=>Math.round(x.acc)<80).length,sobre:con.filter(x=>Math.round(x.acc)>=90).length};
 }
+/* ---------- v316: «Consolidado»: Visitas a predios y Bodegas en una sola nota ----------
+   La bodega cuenta como una sección más (idea de Benja, 30-12-2026). Nota = promedio de las secciones revisadas del predio, todas con el mismo
+   peso; cada sección junta los puntos de todas sus visitas cerradas del período. Solo secciones con puntos en el check list de hoy («Predio
+   general» ya no tiene). El ranking se arma cuando todos los predios del grupo tienen visita de predio y de bodega cerradas. */
+const RK_SEC_CORTO={oficina:"Oficina",sala:"Ordeña",ternerera:"Ternerera",casa:"Casa",unico:"Predio",bodega:"Bodega"};
+const rkSecNom=a=>a===AREA_UNICA.id?"Predio (San Francisco)":(AREA_NAME[a]||a); /* «Predio» es la lista propia de San Francisco (v198) */
+function rkConsUnidad(u,rg){
+  const P=rkUnidad(u,"visitas",rg),B=rkUnidad(u,"bodega",rg),act=new Set(catalogoActivo().map(i=>i.area)),M={};
+  [[P,rkSec],[B,()=>"bodega"]].forEach(([x,f])=>x.vis.forEach(q=>{const v=VIS[q.id];itemsDe(v).forEach(it=>{const a=f(it),r=v.items&&v.items[it.key];if(!r||!r.e||r.e==="NA"||(a!==AREA_UNICA.id&&!act.has(a)))return;
+    const m=M[a]||(M[a]={id:a,s:0,n:0});m.s+=SCORE[r.e];m.n++})}));
+  const orden=AREAS.map(a=>a.id).filter(a=>a!=="bodega").concat([AREA_UNICA.id,"bodega"]),sec=Object.values(M).sort((a,b)=>orden.indexOf(a.id)-orden.indexOf(b.id)).map(m=>Object.assign(m,{nom:rkSecNom(m.id),corto:RK_SEC_CORTO[m.id]||rkSecNom(m.id),pct:m.s/m.n*100}));
+  const sinBod=RK_SIN_BODEGA.includes(hzNorm(u)),falta=!P.n?"visita":!B.n&&!sinBod?"bodega":"";
+  const ab=falta?visitaAbierta(u,falta==="visita"?"visitas":"bodega"):null;
+  return{u,P,B,sec,sinBod,falta,enCurso:ab?{rev:puntaje(ab).rev,tot:itemsDe(ab).length}:null,acc:falta||!sec.length?null:sec.reduce((t,x)=>t+x.pct,0)/sec.length};
+}
+function rkConsDatos(per,grupo){
+  const rg=rkRango(per,"cons"),U=new Set(unidadesCL("visitas"));Object.values(VIS).forEach(v=>{if(v&&!v.anulada&&v.estado==="cerrada"&&tipoDe(v)==="visitas"&&v.predio)U.add(v.predio)});
+  const all=[...U].filter(u=>!grupo||rkGrupoDe(u)===grupo).map(u=>rkConsUnidad(u,rg));
+  const con=all.filter(x=>x.acc!==null).sort((a,b)=>(b.acc-a.acc)||a.u.localeCompare(b.u,"es")),falt=all.filter(x=>x.acc===null).sort((a,b)=>(b.enCurso?1:0)-(a.enCurso?1:0)||a.u.localeCompare(b.u,"es"));
+  let pos=0,prev=null;con.forEach((x,i)=>{const r=Math.round(x.acc*10);if(r!==prev){pos=i+1;prev=r}x.pos=pos});
+  const listo=!!con.length&&!falt.length,SEC=[];
+  all.forEach(x=>x.sec.forEach(q=>{let z=SEC.find(y=>y.id===q.id);if(!z)SEC.push(z={id:q.id,nom:q.nom,corto:q.corto,t:0,c:0});z.t+=q.pct;z.c++}));
+  const orden=AREAS.map(a=>a.id).filter(a=>a!=="bodega").concat([AREA_UNICA.id,"bodega"]);SEC.sort((a,b)=>orden.indexOf(a.id)-orden.indexOf(b.id)).forEach(z=>z.pct=z.t/z.c);
+  const F=[].concat(...all.map(x=>x.P.vis.concat(x.B.vis))).map(v=>v.fecha).filter(Boolean).sort(),dist=L=>new Set(L).size>1;
+  return{tipo:"cons",per,rg,grupo:grupo||"",con,falt,sin:[],tot:all.length,listo,SEC,gen:con.length?con.reduce((t,x)=>t+x.acc,0)/con.length:null,
+    disparejo:dist(con.map(x=>x.P.vis.length))||dist(con.filter(x=>!x.sinBod).map(x=>x.B.vis.length)),nP:all.reduce((t,x)=>t+x.P.vis.length,0),nB:all.reduce((t,x)=>t+x.B.vis.length,0),
+    desde:F[0]||"",hasta:F[F.length-1]||"",sobre:con.filter(x=>Math.round(x.acc)>=90).length,bajo:con.filter(x=>Math.round(x.acc)<80).length,
+    V:[].concat(...all.map(x=>x.P.vis.concat(x.B.vis).map(v=>Object.assign({u:x.u},v))))};
+}
+const rkLista=L=>L.length<2?L.join(""):L.slice(0,-1).join(", ")+" y "+L[L.length-1];
+const rkConsVis=x=>`${x.P.vis.length} ${x.P.vis.length===1?"visita":"visitas"} de predio`+(x.sinBod?" · sin bodega propia":x.B.vis.length?` · ${x.B.vis.length} de bodega`:"");
+const rkConsFalta=x=>x.enCurso?`${x.falta==="visita"?"Visita al predio":"Bodega"} en curso: ${x.enCurso.rev} de ${x.enCurso.tot} puntos`:x.falta==="visita"?"Falta la visita al predio":"Falta la bodega";
+const rkSecChips=x=>`<span class="rkvs rksc">${x.sec.map(q=>`<span class="rkv ${semColor(Math.round(q.pct))}">${esc(q.corto)} <b>${Math.round(q.pct)}</b></span>`).join("")}</span>`;
+function rkConsFila(x,listo){const c=x.acc===null?"n":semColor(Math.round(x.acc));
+  return `<button class="rkrow rkcf${listo?"":" sinpos"}" data-a="clRkCons" data-p="${esc(x.u)}">${listo?`<span class="rkpos${x.pos<=3?" p"+x.pos:""}">${x.pos}</span>`:""}
+    <span class="rkt"><b>${esc(x.u)}</b><span class="rks">${esc(x.enCurso?rkConsFalta(x):rkConsVis(x))}</span>${rkSecChips(x)}</span>
+    <span class="rkp">${x.acc===null?dsEstado(x.enCurso?"En curso":x.falta==="visita"?"Falta visita":"Falta bodega",x.enCurso?"info":"av"):`<b class="${c}">${rkNum(x.acc)}<small> %</small></b>`}</span></button>`}
+function rkConsHTML(R){
+  if(!R.tot)return`<div class="empty">Todavía no hay visitas cerradas.</div>`;
+  const G=rkGrupoNom(R.grupo),n=R.con.length;
+  const hero=R.listo?`<div class="rkhero"><div class="rkg"><span class="rkgl">Nota de ${esc(G)}</span><b class="${semColor(Math.round(R.gen))}">${rkNum(R.gen)}<small> %</small></b>
+      <span class="rkgs">Promedio de ${R.tot===1?"1 predio":`los ${R.tot} predios`} · ${R.nP} visitas de predio y ${R.nB} de bodega</span></div>
+      <div class="smres rkres"><div><b class="v">${R.sobre}</b><span>con 90 % o más</span></div><div${R.bajo?' class="rr"':""}><b>${R.bajo}</b><span>bajo 80 %</span></div>${(z=>`<div><b class="${semColor(Math.round(z.pct))}">${Math.round(z.pct)}%</b><span>sección más baja: ${esc(z.corto)}</span></div>`)(R.SEC.slice().sort((a,b)=>a.pct-b.pct)[0])}</div></div>`
+    :`<div class="rkhero"><div class="rkg"><span class="rkgl">Predios listos en ${esc(G)}</span><b>${n}<small> de ${R.tot}</small></b><span class="rkbar" aria-hidden="true"><i class="v" style="width:${(n/R.tot*100).toFixed(1)}%"></i></span>
+      <span class="rkgs">El ranking se arma cuando los ${R.tot} tengan su visita de predio y su bodega cerradas. ${R.falt.length===1?"Falta":"Faltan"}: ${esc(rkLista(R.falt.map(x=>x.u).sort((a,b)=>a.localeCompare(b,"es"))))}.</span></div></div>`;
+  const av=R.listo&&R.disparejo?dsAviso("No todos tienen la misma cantidad de visitas. Cada fila dice cuántas lleva.","info"):"";
+  const ley=`<div class="smley"><span><i class="v"></i>90 % o más</span><span><i class="a"></i>80 a 89 %</span><span><i class="r"></i>menos de 80 %</span></div>`;
+  return hero+av+(R.listo?`${rkPodio(R.con).replace(/data-a="clRkPredio"/g,'data-a="clRkCons"')}<h2 class="rkh">Ranking</h2>${ley}<div class="list rklist">${R.con.map(x=>rkConsFila(x,true)).join("")}</div>`
+    :`${n?`<h2 class="rkh">Listos (${n})</h2>${ley}<div class="list rklist">${R.con.map(x=>rkConsFila(x,false)).join("")}</div>`:""}<h2 class="rkh">Por completar (${R.falt.length})</h2><div class="list rklist">${R.falt.map(x=>rkConsFila(x,false)).join("")}</div>`)+rkConsSecHTML(R);
+}
+/* secciones del grupo: promedio de los predios y, al tocar, los puntos que se revisan */
+const rkConsAreas=R=>[].concat(rkAreas({tipo:"visitas",V:R.V.filter(x=>VIS[x.id]&&tipoDe(VIS[x.id])==="visitas")}),rkAreas({tipo:"bodega",V:R.V.filter(x=>VIS[x.id]&&tipoDe(VIS[x.id])==="bodega")})).map(a=>Object.assign(a,{z:R.SEC.find(z=>z.id===a.id)||null})).filter(a=>a.z);
+function rkConsSecHTML(R){const A=rkConsAreas(R);if(!A.length)return"";
+  return `<h2 class="rkh">Secciones de ${esc(rkGrupoNom(R.grupo))}</h2><p class="rksub">Promedio de los predios en cada sección. Toca una para ver sus puntos.</p>
+    <div class="rkareas">${A.map(a=>{const p=Math.round(a.z.pct),c=semColor(p);let g0="";
+      return `<details class="rkar"><summary><span class="rkat"><b>${esc(a.z.nom)}</b><span>${a.n} ${a.n===1?"punto":"puntos"} · ${a.z.c} ${a.z.c===1?"predio":"predios"}</span>
+        <span class="rkbar" aria-hidden="true"><i class="${c}" style="width:${Math.max(2,p)}%"></i></span></span><span class="rkap ${c}">${p} %</span></summary>
+        <div class="rkai">${a.items.map(it=>{const h=it.group!==g0?`${g0?"</ul>":""}<p class="rkag">${esc(it.group||"")}</p><ul>`:"";g0=it.group;return `${h}<li><span class="rkcod">${esc(codigo(it))}</span>${esc(it.txt)}</li>`}).join("")}</ul></div></details>`}).join("")}</div>`}
+/* hoja de un predio: de dónde sale su nota */
+function rkConsHoja(u){if(document.querySelector(".rkcm"))return;const R=rkDatos("cons",rkPer,rkGrupo),x=R.con.concat(R.falt).find(y=>y.u===u);if(!x)return;
+  const m=document.createElement("div");m.className="modal rkcm";
+  m.innerHTML=`<div class="sheet rkcs" role="dialog" aria-modal="true" aria-label="Nota de ${esc(u)}"><div class="jrs-cab"><div><h3>${esc(u)}</h3><p>${esc(rkGrupoNom(R.grupo))}${R.listo?` · ${x.pos}.º de ${R.tot}`:""} · ${esc(rkConsVis(x))}</p></div><button type="button" class="btn" data-m="cerrar">Cerrar</button></div>
+    ${x.falta?dsAviso(rkConsFalta(x)+". Su nota sale cuando se cierre.","av"):`<div class="rkg rkcn"><span class="rkgl">Nota consolidada</span><b class="${semColor(Math.round(x.acc))}">${rkNum(x.acc)}<small> %</small></b></div>`}
+    <div class="rkcl">${x.sec.map(q=>{const c=semColor(Math.round(q.pct));return `<div class="rkcq"><span class="rkat"><b>${esc(q.nom)}</b><span class="rkbar" aria-hidden="true"><i class="${c}" style="width:${Math.max(2,q.pct).toFixed(1)}%"></i></span></span><span class="rkap ${c}">${rkNum(q.pct)} %</span></div>`}).join("")}</div>
+    ${x.falta?"":`<p class="ds-f-nota rkcx">Promedio de sus ${x.sec.length} secciones: (${x.sec.map(q=>rkNum(q.pct)).join(" + ")}) ÷ ${x.sec.length} = ${rkNum(x.acc)} %.</p>`}
+    <div class="btns rkbtns"><button type="button" class="btn" data-m="visitas">Visitas al predio</button>${x.sinBod?"":`<button type="button" class="btn" data-m="bodega">Bodega</button>`}</div></div>`;
+  document.body.appendChild(m);document.body.style.overflow="hidden";const cerrar=()=>{m.remove();document.body.style.overflow=""};
+  m.addEventListener("click",e=>{e.stopPropagation();const a=e.target.closest("[data-m]"),v=a&&a.dataset.m;if(!v){if(e.target===m)cerrar();return}
+    cerrar();if(v!=="cerrar"){clTipo=v;clPredio=u;clPTab="vis";clHzF="todos";clHzQ="";clPVolver="rk";go("clp");window.scrollTo(0,0)}});
+  m.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();cerrar()}});const b=m.querySelector('[data-m="cerrar"]');if(b)b.focus()}
 /* tarjeta de acceso (inicio del Check list y cada lista) */
 function rkEntrada(tipo,corta){
-  let top=[];try{top=rkDatos(tipo,"todo").con.slice(0,3)}catch(e){console.warn(e)}
-  const sub=top.length?top.map(x=>`${x.pos}.º ${esc(x.u)} ${rkNum(x.acc)} %`).join(" · "):`Se arma con las visitas cerradas de cada ${esc(CLK[tipo].uni)}`;
+  /* v316: una línea por grupo; en el inicio, si Consolidado todavía no está completo, cuántos predios van listos */
+  if(!corta&&rkTipos()[0]==="cons")tipo="cons";
+  const lin=(g,n)=>{const R=rkDatos(tipo,"todo",g),T=R.con.slice(0,n);if(tipo==="cons"&&!R.listo)return R.tot?`${R.con.length} de ${R.tot} predios listos`:"";return T.map(x=>`${x.pos}.º ${esc(x.u)} ${rkNum(x.acc)} %`).join(" · ")};
+  let sub="";try{sub=rkConGrupo(tipo)?RK_GRUPOS.map(([g,n])=>(t=>t?`<span class="rkeg"><b>${n}:</b> ${t}</span>`:"")(lin(g,2))).join(""):lin("",3)}catch(e){console.warn(e)}
+  sub=sub||`Se arma con las visitas cerradas de cada ${esc(CLK[tipo]?CLK[tipo].uni:"predio")}`;
   return `<button class="rkent${corta?" corta":""}" data-a="clRk" data-t="${esc(tipo)}"><span class="rkico">${RK_ICO}</span><span class="rkxt"><b>Ranking${corta?"":" de cumplimiento"}</b><span>${sub}</span></span>${SEM_CHEV}</button>`;
 }
 function rkVisChips(x){
@@ -667,10 +750,10 @@ function rkPodio(con){
   if(con.length<3)return"";const P=[con[1],con[0],con[2]];
   return `<div class="rkpod" aria-label="Primeros lugares">${P.map(x=>`<button class="rkpd p${x.pos<=3?x.pos:3}" data-a="clRkPredio" data-p="${esc(x.u)}"><span class="rkmed">${x.pos}</span><b>${esc(x.u)}</b><span class="rkpv">${rkNum(x.acc)} %</span><i aria-hidden="true"></i></button>`).join("")}</div>`;
 }
-function rkMesesHTML(meses){
+function rkMesesHTML(meses,GN){
   const L=meses.slice(-12);if(L.length<2)return"";const anios=new Set(L.map(m=>m.k.slice(0,4))).size>1;
   const alto=p=>p===null?0:Math.min(100,Math.max(4,(p-40)/60*100));
-  return `<div class="evo rkevo"><div class="evt"><span>Puntaje general por mes · Compañía</span><span class="evl">- - meta 90 %</span></div>
+  return `<div class="evo rkevo"><div class="evt"><span>Puntaje general por mes · ${esc(GN||"Compañía")}</span><span class="evl">- - meta 90 %</span></div>
     <div class="evb">${L.map(m=>{const p=m.pct===null?null:Math.round(m.pct),k=semColor(p),mm=RK_MES[+m.k.slice(5,7)-1]+(anios?" "+m.k.slice(2,4):"");
       return `<div class="evc" role="img" aria-label="${mm}: ${p===null?"sin puntaje":p+" %"}, ${m.c} ${m.c===1?"visita":"visitas"}"><span class="evp ${k}">${p===null?"–":p}</span><span class="evr"><i class="${esc(k)}" style="height:${alto(p)}%"></i></span><span class="evn">${mm}</span></div>`}).join("")}</div></div>`;
 }
@@ -702,13 +785,26 @@ function rkAreasHTML(R){
         <div class="rkai">${a.items.map(it=>{const h=it.group!==g0?`${g0?"</ul>":""}<p class="rkag">${esc(it.group||"")}</p><ul>`:"";g0=it.group;return `${h}<li><span class="rkcod">${esc(codigo(it))}</span>${esc(it.txt)}</li>`}).join("")}</ul></div></details>`}).join("")}</div>`;
 }
 function renderCLRank(){
-  const T=rkTipos().includes(rkTipo)?rkTipo:"visitas",K=CLK[T],R=rkDatos(T,rkPer),tipos=rkTipos();
+  const T=rkTipos().includes(rkTipo)?rkTipo:"visitas",CO=T==="cons",K=CLK[CO?"visitas":T],R=rkDatos(T,rkPer,rkG(T)),tipos=rkTipos(),GN=rkGrupoNom(rkG(T));
   const g=R.rg,op=(L,v)=>L.map(k=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(rkMesTxt(k))}</option>`).join("");
   const per=`<div class="smord rkper" role="group" aria-label="Período">${RK_PER.map(([k,t,c])=>`<button data-a="clRkPer" data-o="${k}" aria-pressed="${k===rkPer}" title="${esc(t)}">${c}</button>`).join("")}</div>${rkPer==="meses"&&g.L?`<div class="rkmeses">
       <div class="f"><label for="rkMD">Desde</label><select id="rkMD" data-rk="md">${op(g.L,g.md)}</select></div><div class="f"><label for="rkMH">Hasta</label><select id="rkMH" data-rk="mh">${op(g.L,g.mh)}</select></div></div>`:""}`;
-  const sel=tipos.length>1?`<div class="smord rktipo" role="group" aria-label="Check list" style="grid-template-columns:repeat(${tipos.length},minmax(0,1fr))">${tipos.map(t=>`<button data-a="clRkTipo" data-t="${t}" aria-pressed="${t===T}">${esc(RK_CORTO[t]||clNom(t))}</button>`).join("")}</div>`:"";
+  const sel=tipos.length>1?`<div class="smord rktipo n${tipos.length}" role="group" aria-label="Check list" style="grid-template-columns:repeat(${tipos.length},auto)">${tipos.map(t=>`<button data-a="clRkTipo" data-t="${t}" aria-pressed="${t===T}">${esc(RK_CORTO[t]||clNom(t))}</button>`).join("")}</div>`:"";
+  const gru=rkConGrupo(T)?`<div class="filt rkgru" role="group" aria-label="Lechería o Crianza">${RK_GRUPOS.map(([k,n])=>`<button class="fb" data-a="clRkGru" data-g="${k}" aria-pressed="${k===rkGrupo}">${n}</button>`).join("")}</div>`:""; /* v316 */
+  if(CO)return `${band("Ranking",rkVolver,rkVolNom())}
+  <main class="wrap rkwrap"><div class="pendslot">${slotHTML()}</div>
+    <h1>Ranking de cumplimiento</h1>
+    <p class="lead">Predio y bodega en una sola nota · ${esc(rkPerTxt(rkPer,R))}</p>
+    ${gru}${sel}${per}${rkConsHTML(R)}
+    <details class="info rkcomo"><summary><b>¿Cómo se calcula?</b></summary>
+      <p>La bodega cuenta como <b>una sección más</b>, junto a Oficina, Sala de ordeña, Ternerera y Casa de huéspedes. La nota es el promedio de las secciones revisadas del predio: todas pesan lo mismo.</p>
+      <p>Cada sección junta los puntos de todas sus visitas cerradas: <b>Cumple</b> 1, <b>Parcial</b> 0,5 y <b>No cumple</b> 0. Los <b>N/A</b> no cuentan.</p>
+      ${rkGrupo==="crianza"?`<p>San Francisco tiene una sola lista de predio, así que su nota es el promedio de «Predio» y «Bodega».</p>`:""}
+      <p>En las pestañas Predios y Bodegas el puntaje se calcula por puntos, como siempre: por eso puede variar un poco con el de sus secciones. Las visitas en curso y las anuladas no cuentan.</p></details>
+    <div class="btns rkbtns"><button class="btn pri" data-a="clRkPdf" ${R.con.length?"":"disabled"}>Informe PDF</button><button class="btn" data-a="clRkXlsx" ${R.con.length?"":"disabled"}>Excel</button></div>
+  </main>`;
   const gc=semColor(R.gen===null?null:Math.round(R.gen));
-  const hero=R.con.length?`<div class="rkhero"><div class="rkg"><span class="rkgl">Puntaje general</span><b class="${gc}">${rkNum(R.gen)}<small> %</small></b>
+  const hero=R.con.length?`<div class="rkhero"><div class="rkg"><span class="rkgl">${GN?`Puntaje de ${esc(GN)}`:"Puntaje general"}</span><b class="${gc}">${rkNum(R.gen)}<small> %</small></b>
       <span class="rkgs">${R.nv} ${R.nv===1?"visita cerrada":"visitas cerradas"} en ${R.con.length} ${R.con.length===1?K.uni:K.unis}${R.desde?` · ${R.desde===R.hasta?rkFcH(R.desde):`${rkFcH(R.desde)} al ${rkFcH(R.hasta)}`}`:""}</span></div>
       <div class="smres rkres"><div><b class="v">${R.sobre}</b><span>con 90 % o más</span></div><div${R.bajo?' class="rr"':""}><b>${R.bajo}</b><span>bajo 80 %</span></div><div><b>${R.mej?`+${R.mej.mejora}`:"–"}</b><span>${R.mej?`mayor mejora: ${esc(R.mej.u)}`:"mayor mejora"}</span></div></div></div>`:"";
   const lista=R.con.length?`${rkPodio(R.con)}<h2 class="rkh">Ranking</h2>
@@ -716,11 +812,11 @@ function renderCLRank(){
       <div class="list rklist">${R.con.map(rkFila).join("")}</div>`
     :`<div class="empty">${rkPer==="todo"?`Todavía no hay visitas cerradas en ${esc(clNom(T))}.`:"No hay visitas cerradas en este período."}</div>`;
   const sin=R.sin.length&&R.con.length?`<div class="smsep">${rkPer==="todo"?"Sin visitas cerradas":"Sin visitas cerradas en el período"} <b>${R.sin.length}</b></div><div class="smsin">${R.sin.map(u=>`<button class="smsc" data-a="clRkPredio" data-p="${esc(u)}">${esc(u)}</button>`).join("")}</div>`:"";
-  return `${band("Ranking",rkVolver,rkVolver==="clHub"?"Check list":clNom(T))}
+  return `${band("Ranking",rkVolver,rkVolNom())}
   <main class="wrap rkwrap"><div class="pendslot">${slotHTML()}</div>
     <h1>Ranking de cumplimiento</h1>
     <p class="lead">${esc(clNom(T))} · ${esc(rkPerTxt(rkPer,R))}</p>
-    ${sel}${per}${hero}${lista}${rkAreasHTML(R)}${rkMesesHTML(R.meses)}${sin}
+    ${gru}${sel}${per}${hero}${lista}${rkAreasHTML(R)}${rkMesesHTML(R.meses,GN)}${sin}
     <details class="info rkcomo"><summary><b>¿Cómo se calcula?</b></summary>
       <p>Cada punto revisado vale: <b>Cumple</b> 1, <b>Parcial</b> 0,5 y <b>No cumple</b> 0. Los <b>N/A</b> no cuentan.</p>
       <p>El <b>puntaje a la fecha</b> junta todos los puntos de todas las visitas cerradas del ${esc(K.uni)} en el período: puntos obtenidos dividido por puntos revisados. Es un promedio ponderado: cada punto pesa lo mismo, así una visita con más puntos revisados pesa más.</p>
@@ -738,7 +834,7 @@ function rkXlsxBuild(R){
   const r1=[["Posición",U,"Visitas cerradas","Puntaje a la fecha","Puntos obtenidos","Puntos revisados","Primera visita","Última visita","Última visita: cumplimiento","Visita anterior: cumplimiento","Cambio (puntos)","Mejor visita","Peor visita","Mejora desde la primera (puntos)","Hallazgos abiertos hoy"]];
   R.con.forEach(x=>r1.push([x.pos,x.u,x.vis.length,pct(x.acc),Math.round(x.s*10)/10,x.n,x.pri?fmtD(x.pri.fecha):"",x.ult?fmtD(x.ult.fecha):"",x.ult?x.ult.pct/100:"",x.ant?x.ant.pct/100:"",x.dif===null?"":x.dif,x.mejor===null?"":x.mejor/100,x.peor===null?"":x.peor/100,x.mejora===null?"":x.mejora,x.ha]));
   R.sin.forEach(u=>r1.push(["",u,0,"","","","","","","","","","","",""]));
-  r1.push([]);r1.push(["Puntaje general","",R.nv,pct(R.gen)]);r1.push(["Período",rkPerTxt(R.per,R)]);r1.push(["Emitido",fmtD(today())]);
+  r1.push([]);r1.push(["Puntaje general","",R.nv,pct(R.gen)]);if(R.grupo)r1.push(["Grupo",rkGrupoNom(R.grupo)]);r1.push(["Período",rkPerTxt(R.per,R)]);r1.push(["Emitido",fmtD(today())]);
   r1.push(["Cálculo","Cumple 1, Parcial 0,5, No cumple 0; N/A no cuenta. Puntaje a la fecha = puntos obtenidos ÷ puntos revisados de todas las visitas cerradas del período."]);
   const w1=XLSX.utils.aoa_to_sheet(r1);w1["!cols"]=[8,22,10,12,12,12,13,13,14,14,10,11,11,14,12].map(w=>({wch:w}));
   for(let r=1;r<r1.length;r++)[3,8,9,11,12].forEach(c=>{const cell=w1[XLSX.utils.encode_cell({r,c})];if(cell&&typeof cell.v==="number")cell.z=c===3?"0.0%":"0%"});
@@ -762,10 +858,30 @@ function rkXlsxBuild(R){
     const w5=XLSX.utils.aoa_to_sheet(r5);w5["!cols"]=[{wch:20},{wch:24},{wch:8},{wch:80},{wch:30}];XLSX.utils.book_append_sheet(wb,w5,"Puntos del check list")}
   return XLSX.write(wb,{bookType:"xlsx",type:"array"});
 }
-const rkArchivo=(R,ext)=>`Ranking_check_list_${(RK_CORTO[R.tipo]||R.tipo).toLowerCase()}_${R.per==="todo"?"desde_el_inicio":R.per==="anio"?today().slice(0,4):R.per==="meses"&&R.rg.md?(R.rg.md===R.rg.mh?R.rg.md:R.rg.md+"_a_"+R.rg.mh):"90_dias"}_${fmtD(today())}.${ext}`.replace(/[\/\\]/g,"-");
+const rkArchivo=(R,ext)=>`Ranking_check_list_${(RK_CORTO[R.tipo]||R.tipo).toLowerCase()}_${R.grupo?R.grupo+"_":""}${R.per==="todo"?"desde_el_inicio":R.per==="anio"?today().slice(0,4):R.per==="meses"&&R.rg.md?(R.rg.md===R.rg.mh?R.rg.md:R.rg.md+"_a_"+R.rg.mh):"90_dias"}_${fmtD(today())}.${ext}`.replace(/[\/\\]/g,"-");
+/* v316: Excel de «Consolidado», un grupo por archivo */
+function rkConsXlsx(R){
+  const wb=XLSX.utils.book_new(),pct=x=>x===null||x===undefined?"":Math.round(x*10)/1000,S=R.SEC,G=rkGrupoNom(R.grupo);
+  const hoja=(rows,w,nom,cp)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=w.map(x=>({wch:x}));for(let r=1;r<rows.length;r++)cp.forEach(([c,z])=>{const q=ws[XLSX.utils.encode_cell({r,c})];if(q&&typeof q.v==="number")q.z=z});XLSX.utils.book_append_sheet(wb,ws,nom)};
+  const r1=[["Lugar","Predio","Visitas de predio","Visitas de bodega"].concat(S.map(z=>z.nom),["Nota","Estado"])];
+  R.con.concat(R.falt).forEach(x=>r1.push([R.listo?x.pos:"",x.u,x.P.vis.length,x.B.vis.length].concat(S.map(z=>{const q=x.sec.find(a=>a.id===z.id);return q?pct(q.pct):""}),[pct(x.acc),x.falta?rkConsFalta(x):x.sinBod?"Listo (sin bodega propia)":"Listo"])));
+  r1.push(["","Promedio","",""].concat(S.map(z=>pct(z.pct)),[R.listo?pct(R.gen):"",""]));
+  r1.push([],["Grupo",G],["Período",rkPerTxt(R.per,R)],["Emitido",fmtD(today())]);if(!R.listo)r1.push(["Aviso",`En preparación: ${R.con.length} de ${R.tot} predios listos. El ranking se arma cuando todos tengan su visita de predio y su bodega cerradas.`]);
+  r1.push(["Cálculo","Nota = promedio de las secciones revisadas del predio; la bodega es una más y todas pesan lo mismo. Cada sección: Cumple 1, Parcial 0,5, No cumple 0; N/A no cuenta."]);
+  hoja(r1,[9,24,10,10].concat(S.map(()=>14),[10,34]),"Consolidado",S.map((z,i)=>[4+i,"0.0%"]).concat([[4+S.length,"0.0%"]]));
+  const r2=[["Predio","Sección","Puntos obtenidos","Puntos revisados","Cumplimiento"]];R.con.concat(R.falt).forEach(x=>x.sec.forEach(q=>r2.push([x.u,q.nom,Math.round(q.s*10)/10,q.n,pct(q.pct)])));
+  hoja(r2,[24,24,12,12,13],"Por sección",[[4,"0.0%"]]);
+  const r3=[["Predio","Check list","Visita","Fecha","Revisor","Cumplimiento","Puntos obtenidos","Puntos revisados"]];
+  R.con.concat(R.falt).forEach(x=>[["Predio",x.P],["Bodega",x.B]].forEach(([t,y])=>y.vis.forEach(v=>r3.push([x.u,t,v.n,fmtD(v.fecha),v.revisor,v.pct===null?"":v.pct/100,Math.round(v.s*10)/10,v.nn]))));
+  hoja(r3,[24,11,8,12,24,13,12,12],"Todas las visitas",[[5,"0%"]]);
+  const A=rkConsAreas(R),r4=[["Sección","Puntos","Qué incluye","Promedio de los predios"]],r5=[["Sección","Grupo","Código","Punto","Cómo verificar"]];
+  A.forEach(a=>{r4.push([a.z.nom,a.n,a.resumen,pct(a.z.pct)]);a.items.forEach(it=>r5.push([a.z.nom,it.group||"",codigo(it),it.txt,it.evid||""]))});
+  hoja(r4,[24,8,70,14],"Qué se revisa",[[3,"0.0%"]]);hoja(r5,[22,24,8,80,30],"Puntos del check list",[]);
+  return XLSX.write(wb,{bookType:"xlsx",type:"array"});
+}
 async function rkXlsx(){
-  const R=rkDatos(rkTipo,rkPer);if(!R.con.length)return;
-  const buf=rkXlsxBuild(R);await compartirBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),rkArchivo(R,"xlsx"),"Excel del ranking listo.");
+  const R=rkDatos(rkTipo,rkPer,rkG(rkTipo));if(!R.con.length)return;
+  const buf=(R.tipo==="cons"?rkConsXlsx:rkXlsxBuild)(R);await compartirBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),rkArchivo(R,"xlsx"),"Excel del ranking listo.");
 }
 /* Informe PDF: resumen, ranking, todas las visitas y puntaje por mes */
 /* v241: datos de una sección (área) para el ranking: cada predio con sus visitas y el puntaje de esa sección */
@@ -886,20 +1002,20 @@ function rkPdfBuild(R){ /* v241: más grande; consolidado, tendencias en gráfic
     d.setFont("helvetica","normal");y+=6};
   /* encabezado */
   try{d.addImage(MARCA,"PNG",L,y,22.5,20.3)}catch(e){}
-  d.setFont("helvetica","bold");d.setFontSize(16);d.setTextColor(...AZ);d.text("Ranking de cumplimiento · "+clNom(R.tipo),L+28,y+9);
+  d.setFont("helvetica","bold");d.setFontSize(16);d.setTextColor(...AZ);d.text("Ranking de cumplimiento · "+clNom(R.tipo)+(R.grupo?" · "+rkGrupoNom(R.grupo):""),L+28,y+9);
   d.setTextColor(...GR);d.setFontSize(10.5);d.setFont("helvetica","normal");
   d.text(`${rkPerTxt(R.per,R)}${R.hasta?` · última visita ${fmtD(R.hasta)}`:""} · emitido el ${fmtD(today())}`,L+28,y+16);d.setTextColor(0);
   d.setFillColor(...AZ);d.rect(L,y+23.5,W*0.5,1.6,"F");d.setFillColor(...VE);d.rect(L+W*0.5,y+23.5,W*0.3,1.6,"F");d.setFillColor(...CA);d.rect(L+W*0.8,y+23.5,W*0.2,1.6,"F");y+=33;
   /* 1. consolidado */
   const A=rkAreas(R);
   const conCampo=A.length>1;let np=1;
-  titulo(`${np++}. Consolidado`,`Todas las secciones del check list juntas.${conCampo?` Después, cada ${K.uni} con el puntaje de sus secciones en cada visita.`:""}`);
+  titulo(`${np++}. Resultado general`,`Todas las secciones del check list juntas.${conCampo?` Después, cada ${K.uni} con el puntaje de sus secciones en cada visita.`:""}`);
   resumen(R.gen,R.nv,R.con.length,R.con[0],R.sobre,R.bajo,R.mej);
   sub2(`Ranking (${R.con.length})`);tabla(R.con);
   if(R.sin.length)nota(`Sin visitas cerradas${R.per==="todo"?"":" en el período"}: ${R.sin.join(", ")}.`);
   { /* v247: por visita (1.ª de todos, 2.ª de todos…), en vez de por mes */
     const RON=[];R.con.forEach(x=>x.vis.forEach((q,i)=>{const o=RON[i]||(RON[i]={k:"v"+(i+1),i:i+1,s:0,n:0,c:0});o.s+=q.s;o.n+=q.nn;o.c++}));RON.forEach(o=>{o.pct=o.n?o.s/o.n*100:null});
-    sub2("Puntaje general por visita · Compañía",`todos los ${K.unis} · línea punteada: meta 90 %`,40);lineaMeses(RON,m=>[`${m.i}.ª visita`,`${m.c} ${m.c===1?K.uni:K.unis}`])}
+    sub2(`Puntaje general por visita · ${rkGrupoNom(R.grupo)||"Compañía"}`,`todos los ${K.unis} · línea punteada: meta 90 %`,40);lineaMeses(RON,m=>[`${m.i}.ª visita`,`${m.c} ${m.c===1?K.uni:K.unis}`])}
   cuadro(R.con);
   /* 2. por campo */
   if(conCampo){const ACC=AC(A);chk(Math.min(236,36+R.con.length*8));y+=2;titulo(`${np++}. Cada ${K.uni} por sección`,`Puntaje a la fecha de cada sección (todas las visitas cerradas del período). Un guion (-) es una sección que no se revisó.`); /* v244 */
@@ -925,10 +1041,52 @@ function rkPdfBuild(R){ /* v241: más grande; consolidado, tendencias en gráfic
   for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});d.text(por,15,289);d.setTextColor(0)}
   return d;
 }
+/* v316: informe PDF de «Consolidado», un grupo por informe (Lechería o Crianza) */
+/* en una hoja: si no entra, se arma de nuevo con las filas más bajas (fino) */
+function rkConsPdf(R,fino){
+  const {jsPDF}=window.jspdf;const d=new jsPDF({unit:"mm",format:"a4"});const L=15,W=180;let y=10;const G=rkGrupoNom(R.grupo);
+  const COL={v:[30,110,50],a:[150,110,20],r:[170,40,40],n:[110,110,110]},FILL={v:[226,240,224],a:[244,236,206],r:[246,222,222],n:[240,240,240]},AZ=[44,76,164],VE=[36,140,60],CA=[100,60,20],GR=[90,90,90],MED=[[201,162,39],[150,160,170],[184,115,51]];
+  const sc=p=>semColor(p===null||p===undefined?null:Math.round(p)),chk=h=>{if(y+h>282){d.addPage();y=16;return true}return false};
+  const F=(b,s,c)=>{d.setFont("helvetica",b?"bold":"normal");d.setFontSize(s);d.setTextColor(...(Array.isArray(c)?c:[c||0,c||0,c||0]))};
+  const titulo=(t,sub)=>{chk(34);F(1,15,AZ);d.text(t,L,y);y+=4;d.setFillColor(...AZ);d.rect(L,y,W,0.7,"F");y+=5;if(sub){F(0,9.5,GR);const l=d.splitTextToSize(sub,W);d.text(l,L,y);y+=l.length*4.3+2}};
+  try{d.addImage(MARCA,"PNG",L,y,22.5,20.3)}catch(e){}
+  F(1,16,AZ);d.text("Ranking de cumplimiento · "+G,L+28,y+9);F(0,10.5,GR);d.text(`Predio y bodega en una sola nota · ${rkPerTxt(R.per,R)} · emitido el ${fmtD(today())}`,L+28,y+16);
+  d.setFillColor(...AZ);d.rect(L,y+23.5,W*0.5,1.6,"F");d.setFillColor(...VE);d.rect(L+W*0.5,y+23.5,W*0.3,1.6,"F");d.setFillColor(...CA);d.rect(L+W*0.8,y+23.5,W*0.2,1.6,"F");y+=33;
+  /* resumen */
+  if(R.listo){const low=R.SEC.slice().sort((a,b)=>a.pct-b.pct)[0];d.setFillColor(242,245,248);d.roundedRect(L,y-2,W,29,2,2,"F");F(0,9,GR);d.text("Nota de "+G,L+4,y+3.5);F(1,24,COL[sc(R.gen)]);d.text(rkNum(R.gen)+" %",L+4,y+14);F(0,8.8,GR);d.text(`${R.tot} predios · ${R.nP+R.nB} visitas cerradas`,L+4,y+21.5);
+    const KP=[["Primer lugar",R.con[0].u,rkNum(R.con[0].acc)+" %",COL.v],["Con 90 % o más",String(R.sobre),R.sobre===1?"predio":"predios",COL.v],["Bajo 80 %",String(R.bajo),R.bajo===1?"predio":"predios",R.bajo?COL.r:GR],["Sección más baja",low.nom,rkNum(low.pct)+" %",COL[sc(low.pct)]]],w0=(W-62)/KP.length;
+    KP.forEach(([t,v,s2,c],i)=>{const x=L+62+i*w0;d.setFillColor(255);d.roundedRect(x,y,w0-1.5,23,1.5,1.5,"F");F(0,7.5,GR);d.text(t,x+(w0-1.5)/2,y+4.8,{align:"center"});let fs=v.length>4?10:17;F(1,fs,c);while(d.getTextWidth(v)>w0-4&&fs>6.5){fs-=0.5;d.setFontSize(fs)}d.text(v,x+(w0-1.5)/2,y+(v.length>4?13:14),{align:"center"});F(0,7.5,GR);d.text(s2,x+(w0-1.5)/2,y+19.5,{align:"center"})});y+=35}
+  else{F(0,9.5,[110,80,10]);const l=d.splitTextToSize(`En preparación: ${R.con.length} de ${R.tot} predios tienen su visita de predio y su bodega cerradas. El ranking se arma cuando estén todos. ${R.falt.length===1?"Falta":"Faltan"}: ${rkLista(R.falt.map(x=>x.u).sort((a,b)=>a.localeCompare(b,"es")))}.`,W-8);d.setFillColor(250,243,222);d.roundedRect(L,y-2,W,l.length*4.4+6,2,2,"F");d.text(l,L+4,y+3.5);y+=l.length*4.4+12}
+  /* tabla: un predio por fila y una sección por columna */
+  const S=R.SEC,wN=R.listo?11:2,wU=36,wV=17,wT=17,wc=(W-wN-wU-wV-wT)/S.length;let fc=7.8;F(1,fc);while(fc>5.5&&S.some(z=>z.nom.split(" ").some(w=>d.getTextWidth(w)>wc-1)))F(1,fc-=0.2); /* que ninguna palabra se corte */
+  const NL=S.map(z=>d.splitTextToSize(z.nom,wc-0.6)),hh=Math.max(...NL.map(l=>l.length),2)*3.5+4;
+  titulo(R.listo?"1. Ranking":"1. Cómo va cada predio","Cada columna es una sección del check list. La bodega cuenta como una más. La nota es el promedio de las secciones del predio; un guion (-) es una sección que el predio no tiene o no se ha revisado.");
+  const th=()=>{d.setFillColor(228,234,248);d.rect(L,y,W,hh,"F");F(1,7.8,30);if(R.listo)d.text("N.º",L+wN/2,y+hh/2+1.2,{align:"center"});d.text("Predio",L+wN+1.5,y+hh/2+1.2);const xv=L+wN+wU;d.text("Visitas",xv+wV/2,y+hh/2-0.4,{align:"center"});F(0,6.2,60);d.text("predio y bod.",xv+wV/2,y+hh/2+2.8,{align:"center"});F(1,7.8,30);
+    F(1,fc,30);NL.forEach((l,i)=>d.text(l,xv+wV+i*wc+wc/2,y+hh/2+1.2-(l.length-1)*1.75,{align:"center"}));F(1,7.8,30);d.text("Nota",L+W-wT/2,y+hh/2+1.2,{align:"center"});y+=hh};
+  chk(hh+20);th();
+  const fila=x=>{const h=fino?7.4:8.8;if(chk(h))th();const xv=L+wN+wU,yc=y+h/2+1.2;if(R.listo){if(x.pos<=3){d.setFillColor(...MED[x.pos-1]);d.circle(L+wN/2,yc-1.4,3.2,"F");F(1,9,255)}else F(1,9,60);d.text(String(x.pos),L+wN/2,yc,{align:"center"})}
+    F(1,9.6,20);d.text(d.splitTextToSize(x.u,wU-2)[0],L+wN+1.5,yc);F(0,9,60);d.text(x.sinBod?`${x.P.vis.length}`:`${x.P.vis.length} y ${x.B.vis.length}`,xv+wV/2,yc,{align:"center"});
+    S.forEach((z,i)=>{const q=x.sec.find(a=>a.id===z.id),cx=xv+wV+i*wc;if(!q){if(z.id==="bodega"&&x.falta==="bodega"){F(1,7.4,[150,110,20]);d.text(x.enCurso?"En curso":"Falta",cx+wc/2,yc,{align:"center"})}else{F(0,9,170);d.text("-",cx+wc/2,yc,{align:"center"})}return}
+      const k=sc(q.pct);d.setFillColor(...FILL[k]);d.roundedRect(cx+0.6,y+0.9,wc-1.2,h-1.8,1,1,"F");F(1,8.6,COL[k]);d.text(rkNum(q.pct)+" %",cx+wc/2,yc,{align:"center"})});
+    if(x.acc!==null){F(1,11,COL[sc(x.acc)]);d.text(rkNum(x.acc)+" %",L+W-wT/2,yc,{align:"center"})}else{F(0,9,170);d.text("-",L+W-wT/2,yc,{align:"center"})}d.setDrawColor(225);d.line(L,y+h,L+W,y+h);y+=h};
+  R.con.concat(R.falt).forEach(fila);
+  { const h=fino?7.4:8.8;chk(h);d.setFillColor(244,246,250);d.rect(L,y,W,h,"F");const xv=L+wN+wU,yc=y+h/2+1.2;F(1,8.8,40);d.text("Promedio",L+wN+1.5,yc);S.forEach((z,i)=>{F(1,8.8,COL[sc(z.pct)]);d.text(rkNum(z.pct)+" %",xv+wV+i*wc+wc/2,yc,{align:"center"})});if(R.listo){F(1,10.5,COL[sc(R.gen)]);d.text(rkNum(R.gen)+" %",L+W-wT/2,yc,{align:"center"})}y+=h+5}
+  if(R.listo&&R.disparejo){F(0,8.5,GR);d.setFont("helvetica","italic");d.text("No todos tienen la misma cantidad de visitas (columna «Visitas»).",L,y);y+=6}
+  y+=3;
+  /* qué se revisa */
+  const A=rkConsAreas(R);titulo(`2. Qué se revisa (${A.length} secciones)`,"Promedio de los predios en cada sección. Los puntos, con su código y cómo verificarlos, están en el Excel.");
+  A.forEach(a=>{F(0,8.4);const tl=d.splitTextToSize(a.resumen.charAt(0).toUpperCase()+a.resumen.slice(1)+".",98),h=Math.max(9.6,tl.length*3.7+(fino?2.8:3.2));chk(h);const yc=y+5.2,k=sc(a.z.pct);F(1,9.5,20);d.text(a.z.nom,L+1.5,yc);F(0,8,GR);d.text(`${a.n} puntos`,L+1.5,yc+3.6);
+    F(0,8.4,60);d.text(tl,L+42,yc,{lineHeightFactor:1.22});d.setFillColor(236,239,243);d.roundedRect(L+143,yc-3,20,3.4,1,1,"F");d.setFillColor(...COL[k]);d.roundedRect(L+143,yc-3,20*a.z.pct/100,3.4,1,1,"F");F(1,9.5,COL[k]);d.text(rkNum(a.z.pct)+" %",L+W-1,yc,{align:"right"});d.setDrawColor(225);d.line(L,y+h,L+W,y+h);y+=h});
+  y+=fino?4.5:6;F(0,8.2);
+  const nl=d.splitTextToSize(`Cada punto revisado vale: Cumple 1, Parcial 0,5 y No cumple 0; los N/A no cuentan. Cada sección junta los puntos de todas sus visitas cerradas del período. La nota del predio es el promedio de sus secciones: todas pesan lo mismo y la bodega es una más, aunque tenga menos visitas.${R.grupo==="crianza"?" San Francisco tiene una sola lista de predio, así que su nota es el promedio de «Predio» y «Bodega».":""} El ranking se arma cuando todos los predios del grupo tienen su visita de predio y su bodega cerradas. Las visitas en curso y las anuladas no cuentan.`,W);chk(nl.length*3.55+2);F(1,9,60);d.text("Cómo se calcula",L,y);y+=4;F(0,8.2,80);d.text(nl,L,y,{lineHeightFactor:1.22});
+  if(!fino&&d.getNumberOfPages()>1)return rkConsPdf(R,true);
+  const n=d.getNumberOfPages(),por=ME&&ME.nombre?`Emitido por ${ME.nombre} el ${fmtD(today())}`:`Emitido el ${fmtD(today())}`;for(let i=1;i<=n;i++){d.setPage(i);F(0,7.5,110);d.text(`Página ${i} de ${n}`,195,289,{align:"right"});d.text(por,15,289)}
+  return d;
+}
 async function rkPdf(){
   if(!window.jspdf){toast("No se pudo cargar el generador de PDF.");return}
-  const R=rkDatos(rkTipo,rkPer);if(!R.con.length)return;toast("Preparando el informe…");
-  let d;try{d=rkPdfBuild(R)}catch(e){console.error(e);toast("No se pudo generar el informe: "+((e&&e.message)||e),8000);return} /* v242: con el motivo */
+  const R=rkDatos(rkTipo,rkPer,rkG(rkTipo));if(!R.con.length)return;toast("Preparando el informe…");
+  let d;try{d=(R.tipo==="cons"?rkConsPdf:rkPdfBuild)(R)}catch(e){console.error(e);toast("No se pudo generar el informe: "+((e&&e.message)||e),8000);return} /* v242: con el motivo */
   await guardarPDF(d,rkArchivo(R,"pdf"),"Informe listo.");
 }
 
@@ -1239,6 +1397,8 @@ async function clClick(A,b){
   if(A==="clRk"){await flush();clv=null;const t=b.dataset.t||rkTipo;rkTipo=rkTipos().includes(t)?t:(rkTipos()[0]||"visitas"); /* v264 */
     if(view==="cl")rkVolver=KC().act;else if(view==="clhub")rkVolver="clHub";go("clrk");return true}
   if(A==="clRkTipo"){if(rkTipos().includes(b.dataset.t))rkTipo=b.dataset.t;render();return true}
+  if(A==="clRkGru"){if(RK_GRUPOS.some(x=>x[0]===b.dataset.g))rkGrupo=b.dataset.g;render();return true} /* v316 */
+  if(A==="clRkCons"){rkConsHoja(b.dataset.p);return true}
   if(A==="clRkPer"){if(RK_PER.some(x=>x[0]===b.dataset.o))rkPer=b.dataset.o;render();return true}
   if(A==="clRkPredio"){clTipo=rkTipo;clPredio=b.dataset.p;clPTab="vis";clHzF="todos";clHzQ="";clPVolver="rk";go("clp");window.scrollTo(0,0);return true}
   if(A==="clRkPdf"){await rkPdf();return true}
@@ -1398,8 +1558,8 @@ function clXlsxBuild(p,tipo){tipo=tipo||"visitas";
   const CMX=tipo==="camionetas",CHX=tipo==="huespedes",CHV=tipo==="visitas"&&vs.some(chEval); /* v152: casa de huéspedes en visitas */
   const res=[["Visita","Fecha",CHX?CLK[tipo].rev:"Revisor",CLK[tipo].acompX].concat(SEC.map(a=>a.name)).concat(["Total","Ítems revisados",CHX?"Puntos en No":"Hallazgos (P/N)"]).concat(CMX?["Predio","Kilometraje","Recorrido desde la entrega"]:[]).concat(CHX?["Resultado de inspección","Casa","Capacidad (personas)","Tipo de uso","Ocupación"]:[]).concat(CHV?["Casa de huéspedes: resultado","Casa","Capacidad (personas)","Tipo de uso","Ocupación"]:[]).concat(CHV?["Personas en la casa"]:[]).concat(["Reabierta"])]; /* v162 */
   vs.forEach(v=>{const t=puntaje(v),ki=CMX?cmKmInfo(v):null;res.push([`V${esc(v.n)}`,fmtD(v.fecha),v.revisor||"",v.administrador||""].concat(SEC.map(a=>{const s=puntaje(v,a.f);return s.pct===null?"":s.pct/100})).concat([t.pct===null?"":t.pct/100,t.rev,itemsDe(v).filter(i=>{const r=v.items&&v.items[i.key];return r&&esHallazgo(r.e)}).length]).concat(CMX?[v.predioCampo||"",ki?ki.k:"",ki&&ki.rec!=null?ki.rec:""]:[]).concat(CHX?[CH_RES[chRes(v)],v.casa||"",v.capacidad?+v.capacidad:"",v.uso||"",v.ocup||""]:[]).concat(CHV?(chEval(v)?[CH_RES[chRes(v)],v.casa||"",v.capacidad?+v.capacidad:"",v.uso||"",v.ocup||""]:[v.sinCasa?"No tiene":"","","","",""]):[]).concat(CHV?[Array.isArray(v.huespFoto)?v.huespFoto.filter(x=>x.esta!==false).length:""]:[]).concat([v.reabierta&&v.reabierta.length?(r=>`${fmtD(r.fecha)} por ${quien(r.por)}${r.motivo?": "+r.motivo:""}`)(v.reabierta[v.reabierta.length-1]):""]))});
-  const wr=XLSX.utils.aoa_to_sheet(res);for(let r=1;r<res.length;r++)for(let c=4;c<4+SEC.length+1;c++){const cell=wr[XLSX.utils.encode_cell({r,c})];if(cell&&typeof cell.v==="number")cell.z="0%"}
   if(anul.length){res.push([]);res.push(["Visitas anuladas (no cuentan)"]);anul.forEach(v=>res.push([`V${esc(v.n)}`,fmtD(v.fecha),v.revisor||"",`Anulada el ${fmtD(v.anulada.fecha)} por ${quien(v.anulada.por)}${v.anulada.motivo?": "+v.anulada.motivo:""}`]))}
+  const wr=XLSX.utils.aoa_to_sheet(res);for(let r=1;r<=vs.length;r++)for(let c=4;c<4+SEC.length+1;c++){const cell=wr[XLSX.utils.encode_cell({r,c})];if(cell&&typeof cell.v==="number")cell.z="0%"}
   XLSX.utils.book_append_sheet(wb,wr,"Resumen");
   /* Hallazgos abiertos */
   const hz=[["Área","Código","Ítem","Estado","Abierto desde","Visitas seguidas","Última observación","Acción","Responsable","Plazo","Vencido"]];
@@ -1564,4 +1724,4 @@ async function clPdf(v,subir,sec){ /* v241: sec = nombre de una sección del res
 
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_CHECKLIST=true;
-window.MODV=window.MODV||{};window.MODV["checklist"]="315"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["checklist"]="316"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

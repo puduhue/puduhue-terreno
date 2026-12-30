@@ -4078,3 +4078,19 @@ html.letra-gr #tabbar .tbt{font-size:calc(var(--ds-f-etiqueta) * var(--letra,1))
 
 /* ===== v315: en las filas de Rendiciones, la etiqueta siempre a la derecha; si el texto es largo, baja el texto y no la etiqueta ===== */
 #app .rf-l+.rf-l>.rf-s:not(:last-child){flex:1 1 116px;min-width:0}#app .rf-l+.rf-l>.ds-estado{margin-left:auto}
+
+/* ===== v316: ranking consolidado (predio y bodega) y Lechería separada de Crianza ===== */
+#app .rkgru{margin:var(--ds-e3) 0 0}#app .rkwrap .rkh+.rklist{margin-top:var(--ds-e2)}
+@media (max-width:1099px){#app .rkgru{display:grid;grid-template-columns:1fr 1fr;gap:var(--ds-e2);overflow:visible;padding:0}#app .rkgru .fb{width:100%;min-height:var(--ds-b-m);font-size:var(--ds-f-texto)}}
+#app .rktipo button{padding-left:var(--ds-e1);padding-right:var(--ds-e1)}
+#app .rkxt .rkeg{display:block;-webkit-line-clamp:none}#app .rkxt .rkeg b{font-size:inherit;font-weight:var(--ds-w-negrita)}
+#app .rkhero .rkg>.rkbar{margin:var(--ds-e2) 0}
+#app .rksc{gap:6px;margin-top:4px}#app .rksc .rkv{display:inline-block;min-width:0;padding:3px 9px;font-size:var(--ds-f-etiqueta);font-weight:var(--ds-w-media,600);white-space:nowrap}#app .rksc .rkv b{font-size:inherit;font-weight:var(--ds-w-negrita)}
+#app .rkwrap>.ds-aviso{margin-top:var(--ds-e3)}
+.rkcs .rkcn{margin:var(--ds-e2) 0}.rkcs .rkcn b{font-size:var(--ds-f-cifra)}
+.rkcl{display:flex;flex-direction:column}.rkcq{display:flex;align-items:center;gap:var(--ds-e3);padding:10px 0;border-bottom:1px solid var(--line)}.rkcq:last-child{border-bottom:0}.rkcx{color:var(--muted);margin:var(--ds-e2) 0 0}
+@media (max-width:359px){#app .rktipo.n4{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* con «Tamaño de letra» agrandado, de a dos: en cuatro columnas se cortaban */
+@media (max-width:767px){html.letra-gr #app .rktipo.n4{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+#app .rkres b{white-space:nowrap}
+html.letra-gr #app .rksc .rkv{white-space:normal}

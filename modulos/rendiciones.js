@@ -3990,6 +3990,7 @@ function renderJefR(){
   let RK=null;if(verCl)try{RK=rkDatos("visitas","todo")}catch(e){console.warn("resumen, ranking",e)}
   const hall=p=>{try{return abiertos(p,"visitas")}catch(e){return[]}};
   const CL=RK?RK.con.map(x=>({x,H:hall(x.u),ult:x.vis.length?x.vis[x.vis.length-1].fecha:""})):[];
+  const CLG=RK?RK_GRUPOS.map(([g,n])=>{const pos={};rkDatos("visitas","todo",g).con.forEach(x=>pos[x.u]=x.pos);return{n,L:CL.filter(y=>pos[y.x.u]).map(y=>Object.assign({pos:pos[y.x.u]},y))}}).filter(z=>z.L.length):[]; /* v316: Lechería y Crianza */
   const nh=CL.reduce((s,y)=>s+y.H.length,0);
   const viejo=porAp.length?jrDias(porAp[0].enviada):null;
   const tile=(et,val,sub,cls)=>`<div class="jr-k${cls?" "+cls:""}"><span class="jr-ke">${et}</span><b class="jr-kv">${val}</b><span class="jr-ks">${sub}</span></div>`;
@@ -4014,8 +4015,8 @@ function renderJefR(){
     <p class="jr-nota">Promedio de las rendiciones de los últimos 3 meses.</p>
     <p class="jr-dev"><b>${dev.length}</b> ${dev.length===1?"rendición devuelta":"rendiciones devueltas"} en ${esc(mesTxt)}${dev.length?`: ${esc(dev.slice(0,4).map(jrNom).join(", "))}${dev.length>4?"…":""}`:""}.</p>`;
   /* check list */
-  const cl=CL.length?`<div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Predio")}${JR_TH("Puntaje","n","jr-num")}${JR_TH("Visitas","n","jr-num")}${JR_TH("Última visita")}${JR_TH("Hallazgos abiertos","n","jr-num")}</tr></thead><tbody>${CL.map(({x,H,ult})=>`<tr><td data-v="${esc(x.u)}"><b>${x.pos}. ${esc(x.u)}</b></td>
-      <td class="jr-num" data-v="${x.acc}"><span class="rkv ${semColor(Math.round(x.acc))} jr-pt">${rkNum(x.acc)} %</span></td><td class="jr-num">${x.vis.length}</td><td class="jr-nw" data-v="${esc(ult||"")}">${ult?esc(fmtD(ult)):""}</td><td class="jr-num">${H.length?`<b class="jr-h">${H.length}</b>`:"0"}</td></tr>`).join("")}</tbody></table></div>`
+  const cl=CL.length?CLG.map(Z=>`<h3 class="jr-h3">${esc(Z.n)}</h3><div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Predio")}${JR_TH("Puntaje","n","jr-num")}${JR_TH("Visitas","n","jr-num")}${JR_TH("Última visita")}${JR_TH("Hallazgos abiertos","n","jr-num")}</tr></thead><tbody>${Z.L.map(({x,H,ult,pos})=>`<tr><td data-v="${esc(x.u)}"><b>${pos}. ${esc(x.u)}</b></td>
+      <td class="jr-num" data-v="${x.acc}"><span class="rkv ${semColor(Math.round(x.acc))} jr-pt">${rkNum(x.acc)} %</span></td><td class="jr-num">${x.vis.length}</td><td class="jr-nw" data-v="${esc(ult||"")}">${ult?esc(fmtD(ult)):""}</td><td class="jr-num">${H.length?`<b class="jr-h">${H.length}</b>`:"0"}</td></tr>`).join("")}</tbody></table></div>`).join("")
     :vacio("Todavía no hay visitas cerradas.");
   const hoy=today(),VENC=[];CL.forEach(({x,H})=>H.forEach(h=>{const pz=h.plan&&h.plan.plazo;if(pz&&pz<hoy)VENC.push({p:x.u,h,d:jrDias(pz)})}));VENC.sort((a,b)=>b.d-a.d);
   const venc=VENC.length?`<div class="jr-tw"><table class="jr-t"><thead><tr>${JR_TH("Predio")}${JR_TH("Punto")}${JR_TH("Responsable")}${JR_TH("Plazo")}${JR_TH("Vencido","n","jr-num")}</tr></thead><tbody>${VENC.slice(0,10).map(y=>`<tr><td><b>${esc(y.p)}</b></td><td><span class="jr-cod">${esc(codigo(y.h.it))}</span> ${esc(String(y.h.it.txt||"").slice(0,60))}${String(y.h.it.txt||"").length>60?"…":""}</td><td>${esc(y.h.plan.resp||"Sin responsable")}</td><td class="jr-nw" data-v="${esc(y.h.plan.plazo)}">${esc(fmtD(y.h.plan.plazo))}</td><td class="jr-num"><b class="jr-h">${y.d} ${y.d===1?"día":"días"}</b></td></tr>`).join("")}</tbody></table></div>${VENC.length>10?`<p class="jr-nota">Y ${VENC.length-10} más.</p>`:""}`
@@ -4386,4 +4387,4 @@ async function sfClick(A,b){
   return false}
 /* marca de que el módulo cargó completo (la revisa el arranque en index.html) */
 window.MOD_RENDICIONES=true;
-window.MODV=window.MODV||{};window.MODV["rendiciones"]="315"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */
+window.MODV=window.MODV||{};window.MODV["rendiciones"]="316"; /* v137 (M-29): versión del módulo (se sube con APP_VER en cada versión) */

@@ -229,6 +229,14 @@ Ordenado por versión. Donde salió un módulo queda una línea `/* v102/v103: �
   Desde la v308, el hallazgo abierto de un punto retirado del catálogo queda con estado «retirado» (`hallazgos0`): no cuenta como abierto
   en ninguna pantalla ni en la hoja «Hallazgos abiertos» del Excel (en «Check list» dice «Punto retirado»), y la pantalla del predio dice
   cuántos hay (`hzRetTxt`). Si el punto se reactiva, vuelve a contar. La firma del Excel (`xlsLista`) los incluye para que se rearme.
+  Desde la v316, el ranking (`clrk`) va por grupo (Benja, 30-12-2026): Crianza son Cadenasso Crianza, San Miguel, Coipomó y San Francisco
+  (`RK_CRIANZA`, sin acentos ni mayúsculas) y todo lo demás es Lechería (`rkGrupoDe`, `rkGrupo`, acción `clRkGru`); las camionetas no se separan
+  (`rkG`). La pestaña «Consolidado» (tipo `cons`, solo para quien ve Predios y Bodegas) junta las dos: la bodega es una sección más y la nota es
+  el promedio de las secciones revisadas del predio (`rkConsUnidad`, `rkConsDatos`; solo secciones con puntos en el catálogo). Se arma cuando
+  todos los predios del grupo tienen visita de predio y bodega cerradas (`R.listo`); antes muestra «Listos» y «Por completar», sin lugares.
+  `RK_SIN_BODEGA`: predios sin bodega propia (vacío). Al tocar un predio, `rkConsHoja` dice de dónde sale su nota. PDF en una hoja
+  (`rkConsPdf`) y Excel (`rkConsXlsx`), uno por grupo. Predios y Bodegas se calculan por puntos, como siempre. El Resumen de tu equipo también
+  separa los grupos. El Excel de cada check list ahora sí muestra «Visitas anuladas (no cuentan)» (`clXlsxBuild`).
 - `bodega.js`: 6 `MÓDULO: Stock` · 122 `MÓDULO: Control de bodega` · 171 pantallas · 269 acciones · 345 OneDrive, Excel e informe.
 - `rendiciones.js`: 7 fondo por rendir (v94) · 192 botón «Rendir» y tarjeta (v96) · 270 lectura de boletas (v98) · 496 `MÓDULO:
   Rendiciones` (tipos de gasto, maestros, roles) · 665 avisos por correo (v78) y agenda (v84) · 823 link ?rd=, motor contable, lectura
